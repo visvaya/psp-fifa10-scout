@@ -54,6 +54,8 @@ export const createSaveMemory = (withStore: WithStore) => {
       return { save };
     },
     kept: () => (kept === null ? {} : { save: kept }),
+    /** The save whose career shows, for download; a pick still loading or failed is not it. */
+    current: () => kept,
     started: (requestId: number) => {
       [unsaved, picked, latest] = [picked ?? unsaved, null, requestId];
     },

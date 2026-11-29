@@ -19,6 +19,7 @@ interface StartScreenProps {
   readonly onGame: (file: File) => void;
   readonly onSave: (files: readonly File[]) => void;
   readonly onForgetSave: () => void;
+  readonly onDownloadSave: () => void;
   readonly onLocale: (files: readonly File[]) => void;
   readonly dispatch: Dispatch<ScoutAction>;
   /** The app is stored for offline use, or will be: false after a failed registration. */
@@ -210,7 +211,11 @@ const SaveStep = ({
   ready,
   onSave,
   onForgetSave,
-}: Pick<StartScreenProps, "state" | "ready" | "onSave" | "onForgetSave">): JSX.Element => (
+  onDownloadSave,
+}: Pick<
+  StartScreenProps,
+  "state" | "ready" | "onSave" | "onForgetSave" | "onDownloadSave"
+>): JSX.Element => (
   <FileStep
     state={state}
     ready={ready}
@@ -222,9 +227,14 @@ const SaveStep = ({
     onFiles={onSave}
     after={
       state.career === null ? null : (
-        <button type="button" className="button" onClick={onForgetSave}>
-          {TEXT.forgetSave}
-        </button>
+        <>
+          <button type="button" className="button" onClick={onDownloadSave}>
+            {TEXT.downloadSave}
+          </button>
+          <button type="button" className="button" onClick={onForgetSave}>
+            {TEXT.forgetSave}
+          </button>
+        </>
       )
     }
     help={<p>{TEXT.saveHelp}</p>}
