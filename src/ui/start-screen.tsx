@@ -6,6 +6,7 @@ import { listedCount } from "../logic/effective-filters.ts";
 import { isRestoring } from "../logic/scout-state.ts";
 import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
 import { About } from "./about.tsx";
+import type { SaveFileName } from "./download-save.ts";
 import { FieldHelp } from "./field-help.tsx";
 import { TEXT } from "./text.ts";
 import { LOAD_TEXT } from "./text-loading.ts";
@@ -19,7 +20,7 @@ interface StartScreenProps {
   readonly onGame: (file: File) => void;
   readonly onSave: (files: readonly File[]) => void;
   readonly onForgetSave: () => void;
-  readonly onDownloadSave: () => void;
+  readonly onDownloadSave: (name: SaveFileName) => void;
   readonly onLocale: (files: readonly File[]) => void;
   readonly dispatch: Dispatch<ScoutAction>;
   /** The app is stored for offline use, or will be: false after a failed registration. */
@@ -205,6 +206,9 @@ const CurrencyStep = ({
   );
 };
 
+/** One button per file: Safari on the iPhone keeps one download per tap. */
+const SAVE_FILE_NAMES: readonly SaveFileName[] = ["DATA.BIN", "PARAM.SFO"];
+
 /** The career save: what it holds once loaded, and how to forget it. */
 const SaveStep = ({
   state,
@@ -228,9 +232,18 @@ const SaveStep = ({
     after={
       state.career === null ? null : (
         <>
-          <button type="button" className="button" onClick={onDownloadSave}>
-            {TEXT.downloadSave}
-          </button>
+          {SAVE_FILE_NAMES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              className="button"
+              onClick={() => {
+                onDownloadSave(name);
+              }}
+            >
+              {TEXT.downloadSaveFile(name)}
+            </button>
+          ))}
           <button type="button" className="button" onClick={onForgetSave}>
             {TEXT.forgetSave}
           </button>

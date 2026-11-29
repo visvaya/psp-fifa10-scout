@@ -13,7 +13,8 @@ import type { WatchEntry } from "../logic/watchlist.ts";
 import { openScoutStore } from "../logic/scout-store.ts";
 import type { ScoutStore, StoredScout } from "../logic/scout-store.ts";
 import { detectBackend } from "./browser-store.ts";
-import { downloadSaveFiles } from "./download-save.ts";
+import { downloadSaveFile } from "./download-save.ts";
+import type { SaveFileName } from "./download-save.ts";
 import { createGameMemory, createSaveMemory } from "./load-memory.ts";
 import type { LoadStarted } from "./load-memory.ts";
 
@@ -100,14 +101,14 @@ const requestSigned = (
 
 /**
  * The career save's own actions: forget drops it from the session and the store, then forgotten
- * reloads the game without it; download hands the save in use back as picked.
+ * reloads the game without it; download hands a file of the save in use back as picked.
  */
 const saveActions = (saveMemory: ReturnType<typeof createSaveMemory>, forgotten: () => void) => ({
   forgetSave: () => {
     saveMemory.forget();
     forgotten();
   },
-  downloadSave: () => downloadSaveFiles(saveMemory.current()),
+  downloadSave: (name: SaveFileName) => downloadSaveFile(saveMemory.current(), name),
 });
 
 export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: () => void) => {
