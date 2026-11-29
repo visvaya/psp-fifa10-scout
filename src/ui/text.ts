@@ -220,7 +220,7 @@ export const TEXT = {
   saveFolders: pl`DATA.BIN kariery ma około 540 KB. Foldery kończące się na 001 (profil, około 36 KB) i 021 (składy, około 270 KB) to inne zapisy.`,
   careerLoaded: ({ managerName, clubName, lastGameDate }: CareerSummary): string =>
     `Kariera: ${managerName}, ${clubName ?? "bez klubu"}, ${lastGame(lastGameDate)}`,
-  downloadSave: "Pobierz zapis kariery",
+  downloadSaveFile: (name: string): string => `Pobierz ${name}`,
   forgetSave: "Usuń zapis kariery",
   languageStep: pl`3. Język nazw`,
   languageSelect: pl`Nazwy klubów, lig i krajów`,
