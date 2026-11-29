@@ -41,6 +41,21 @@ const graphics = (requestId: number, byte: number | null): WorkerMessage => ({
 const save = (byte: number) => ({ dataBin: new Blob([Uint8Array.of(byte)]), paramSfo: new Blob() });
 
 describe("createSaveMemory", () => {
+  it("offers for download the save in use: restored, then a picked one that loaded, none once forgotten", () => {
+    const { withStore } = recordingStore();
+    const memory = createSaveMemory(withStore);
+    const [stored, picked] = [save(1), save(2)];
+    expect(memory.current()).toBeNull();
+    memory.restored(stored);
+    memory.picked(picked);
+    memory.started(1);
+    expect(memory.current()).toBe(stored);
+    memory.finished(done(1));
+    expect(memory.current()).toBe(picked);
+    memory.forget();
+    expect(memory.current()).toBeNull();
+  });
+
   it("stores a picked save once the latest load succeeds, even after a newer load took over", async () => {
     const { writes, withStore, settled } = recordingStore();
     const memory = createSaveMemory(withStore);
