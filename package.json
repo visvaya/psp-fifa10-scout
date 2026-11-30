@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",
-    "@tanstack/react-virtual": "3.14.26",
+    "@tanstack/react-virtual": "3.14.28",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
