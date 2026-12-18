@@ -18,15 +18,30 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Old-browser check: ES5 on purpose (the script runs where the app's module cannot), and its hash is in
+         public/_headers; scripts/index-html.test.ts keeps both true. Lookbehind is what Safari 16.4 added. -->
+    <script>
+      try {
+        new RegExp("(?<=a)b");
+      } catch (error) {
+        document.documentElement.setAttribute("data-unsupported-browser", "");
+      }
+    </script>
   </head>
   <body>
+    <p class="old-browser" role="status">
+      Ta przeglądarka jest za stara, żeby uruchomić narzędzie. Zaktualizuj ją albo otwórz tę stronę
+      w nowszej. Poniżej jest opis narzędzia.
+    </p>
     <div id="root">
       <!-- Replaced by the app once its script runs; stays when the script cannot load. -->
       <div class="app" aria-busy="true">
         <header class="topbar"><h1>PSP FIFA 10 Scout</h1></header>
         <main class="main">
           <div class="start">
-            <p>Wczytywanie… Jeśli aplikacja się nie pojawia, <a href="./">odśwież stronę</a>.</p>
+            <p class="loading-note">
+              Wczytywanie… Jeśli aplikacja się nie pojawia, <a href="./">odśwież stronę</a>.
+            </p>
             <div class="skeleton skeleton-heading" aria-hidden="true"></div>
             <div class="skeleton skeleton-step" aria-hidden="true"></div>
             <div class="skeleton skeleton-step" aria-hidden="true"></div>
