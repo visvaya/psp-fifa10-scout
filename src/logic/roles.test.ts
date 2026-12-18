@@ -262,10 +262,10 @@ describe("playerRoles: edges of the queues", () => {
 
   it("puts a player placed outside the formation's slots after its slots", () => {
     const roles = playerRoles([KEEPER, STOPPER, STRIKER], new Map(PLACED_SHEET), [5, 30]);
-    const [stopper, striker, keeper] = [STOPPER, STRIKER, KEEPER].map((p) => roles(p).role ?? 0);
+    const roleOf = (player: Player) => roles(player).role ?? 0;
     expect(roles(KEEPER).roleName).toBe("1. GK");
-    expect(stopper).toBeLessThan(striker);
-    expect(striker).toBeLessThan(keeper);
+    expect(roleOf(STOPPER)).toBeLessThan(roleOf(STRIKER));
+    expect(roleOf(STRIKER)).toBeLessThan(roleOf(KEEPER));
   });
 
   it("leaves a goalkeeper a role in a formation without a goalkeeper slot", () => {
