@@ -19,10 +19,12 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Old-browser check: ES5 on purpose (the script runs where the app module cannot), and its hash is in
-         public/_headers; scripts/index-html.test.ts keeps both true. Lookbehind is what Safari 16.4 added. -->
+         public/_headers; scripts/index-html.test.ts keeps both true. Lookbehind is what Safari 16.4 added;
+         Object.hasOwn rules out Chrome before 93 and Firefox before 92, which have it. -->
     <script>
       try {
         new RegExp("(?<=a)b");
+        if (!Object.hasOwn) throw new Error();
       } catch (error) {
         document.documentElement.setAttribute("data-unsupported-browser", "");
       }

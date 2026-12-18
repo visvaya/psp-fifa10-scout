@@ -54,6 +54,8 @@ jobs:
             dist
             dist.sha256
           if-no-files-found: error
+          # dist holds .well-known, which the checksums list and the action leaves out by default.
+          include-hidden-files: true
           retention-days: 7
           # A rerun of this job uploads the same name again.
           overwrite: true

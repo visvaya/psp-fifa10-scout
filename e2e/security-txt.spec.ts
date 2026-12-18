@@ -17,6 +17,7 @@ test("the worker keeps serving the security contact as plain text", async ({ pag
     await navigator.serviceWorker.ready;
   });
   const response = await page.goto(PATH);
+  expect(response?.fromServiceWorker()).toBe(true);
   expect(response?.headers()["content-type"]).toMatch(/^text\/plain/);
   await expect(page.locator("body")).toContainText("Contact: https://");
 });

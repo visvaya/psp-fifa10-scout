@@ -13,8 +13,11 @@ const inlineScripts =
     tag.slice("<script>".length, -"</script>".length),
   ) ?? [];
 
-/** Runs the page's inline script in a page whose regular expressions lack lookbehind or not. */
-const attributeAfterRunning = (script: string, lookbehind: boolean): string | null => {
+/** Runs the page's inline script in a browser with or without lookbehind and Object.hasOwn. */
+const attributeAfterRunning = (
+  script: string,
+  { lookbehind = true, hasOwn = true } = {},
+): string | null => {
   const attributes = new Map<string, string>();
   const documentElement = {
     setAttribute: (name: string, value: string) => attributes.set(name, value),
@@ -26,7 +29,11 @@ const attributeAfterRunning = (script: string, lookbehind: boolean): string | nu
       super(source);
     }
   }
-  vm.runInNewContext(script, { document: { documentElement }, RegExp: OldRegExp });
+  vm.runInNewContext(script, {
+    document: { documentElement },
+    RegExp: OldRegExp,
+    Object: hasOwn ? Object : {},
+  });
   return attributes.get(UNSUPPORTED_ATTRIBUTE) ?? null;
 };
 
@@ -53,10 +60,11 @@ describe("the inline scripts of index.html", () => {
     }
   });
 
-  it("marks the page when the browser lacks the regular-expression lookbehind of the target", () => {
+  it("marks the page when the browser lacks lookbehind or Object.hasOwn", () => {
     const [script = ""] = inlineScripts;
-    expect(attributeAfterRunning(script, false)).toBe("");
-    expect(attributeAfterRunning(script, true)).toBeNull();
+    expect(attributeAfterRunning(script, { lookbehind: false })).toBe("");
+    expect(attributeAfterRunning(script, { hasOwn: false })).toBe("");
+    expect(attributeAfterRunning(script)).toBeNull();
   });
 });
 
