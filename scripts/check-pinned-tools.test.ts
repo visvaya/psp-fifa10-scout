@@ -38,6 +38,17 @@ describe("extractPins", () => {
   });
 });
 
+describe("the gitleaks pins", () => {
+  it("name one version, for the history scan's image and the artifact scan's archive", () => {
+    const image = /gitleaks:v([\d.]+)@/.exec(readFileSync(".github/gitleaks/Dockerfile", "utf8"));
+    const archive = /gitleaks_([\d.]+)_/.exec(
+      readFileSync(".github/gitleaks/linux-x64.sha256", "utf8"),
+    );
+    expect(image?.[1]).toBeDefined();
+    expect(archive?.[1]).toBe(image?.[1]);
+  });
+});
+
 /** The latest releases: the pins in formatReport's tests, except where a test says otherwise. */
 const latestReleases = (changed: Readonly<Record<string, string>> = {}) =>
   new Map(Object.entries({ zizmor: "1.30.1", ...changed }));

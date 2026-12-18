@@ -3,9 +3,10 @@ version: 2
 # Weekly, grouped updates keep the pull request count low on a single-maintainer repository. Security
 # updates are not grouped: they arrive on their own as soon as an advisory lands.
 #
-# `cooldown` waits a week after a version is published before proposing it. pnpm-workspace.yaml waits
-# three days (minimumReleaseAge); zizmor's dependabot-cooldown audit asks for seven, and a longer wait
-# here costs nothing because security updates skip the cooldown.
+# `cooldown` waits a week after a version is published before proposing it, as long as pnpm-workspace.yaml
+# does (minimumReleaseAge). Security updates skip the cooldown.
+#
+# `versioning-strategy: increase` keeps the exact versions in package.json exact.
 #
 # Group names stay short: they end up in the pull request title, which CI holds to commitlint's
 # 72 characters. A longer title is shortened by pr-title.yml (directory count, group name, old version).
@@ -17,6 +18,7 @@ updates:
       day: monday
       timezone: Europe/Warsaw
     open-pull-requests-limit: 5
+    versioning-strategy: increase
     cooldown:
       default-days: 7
     commit-message:
@@ -48,6 +50,7 @@ updates:
       day: monday
       timezone: Europe/Warsaw
     open-pull-requests-limit: 2
+    versioning-strategy: increase
     cooldown:
       default-days: 7
     commit-message:

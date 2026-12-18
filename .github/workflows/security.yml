@@ -1,8 +1,8 @@
 name: Security
 
-# Checks that look at the repository itself rather than at the app: the workflows (actionlint, zizmor)
-# and the whole git history (gitleaks). The weekly run also catches advisories published against
-# dependencies that have not changed.
+# Checks that look at the repository itself rather than at the app: the workflows (actionlint, zizmor),
+# the whole git history (gitleaks) and, on a pull request, the dependencies it adds. The weekly run also
+# catches advisories published against dependencies that have not changed.
 #
 # One job with one step per scanner: GitHub bills every job rounded up to a full minute and each scan
 # takes seconds. Later steps run even when an earlier one fails, so every scanner reports.
@@ -46,6 +46,11 @@ jobs:
           docker build --quiet --tag gitleaks .github/gitleaks
           docker run --rm --volume "$GITHUB_WORKSPACE:/repo" gitleaks \
             git /repo --redact --no-banner --log-opts=--all
+      - name: New dependencies have no known vulnerabilities
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
       # actionlint checks that the workflows are correct (expressions, action inputs, ShellCheck on the
       # run scripts); zizmor checks that they are safe.
       - name: Workflows pass actionlint
