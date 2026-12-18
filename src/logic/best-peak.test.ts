@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bestPeakFields, movedRule, otherPeakChoices, TIE_RULES, tieOrderOf } from "./best-peak.ts";
+import {
+  bestPeakFields,
+  isDefaultOrder,
+  movedRule,
+  otherPeakChoices,
+  TIE_RULES,
+  tieOrderOf,
+} from "./best-peak.ts";
 import type { PeakInput, TieRule } from "./best-peak.ts";
 import { FOUR_FOUR_TWO } from "./test-support/player-fixtures.ts";
 
@@ -191,6 +198,22 @@ describe("the order of the tie rules", () => {
     ]);
     expect(movedRule(TIE_RULES, "formation", -1)).toEqual(TIE_RULES);
     expect(movedRule(TIE_RULES, "preferredPosition", 1)).toEqual(TIE_RULES);
+  });
+
+  it("moves the first rule down, and leaves an order without the rule as it is", () => {
+    expect(movedRule(TIE_RULES, "formation", 1).slice(0, 2)).toEqual([
+      "weakFootCentre",
+      "formation",
+    ]);
+    const without = ["formation", "betterFootSide"] as const;
+    expect(movedRule(without, "preferredPosition", 1)).toBe(without);
+    expect(movedRule(without, "preferredPosition", -1)).toBe(without);
+  });
+
+  it("knows the default order from any other", () => {
+    expect(isDefaultOrder(TIE_RULES)).toBe(true);
+    expect(isDefaultOrder(movedRule(TIE_RULES, "formation", 1))).toBe(false);
+    expect(isDefaultOrder(movedRule(TIE_RULES, "preferredPosition", -1))).toBe(false);
   });
 });
 
