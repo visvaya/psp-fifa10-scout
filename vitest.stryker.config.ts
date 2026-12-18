@@ -11,5 +11,7 @@ export default defineConfig({
     include: ["src/data/**/*.test.ts", "src/logic/**/*.test.ts"],
     // Instrumented code runs several times slower than the plain suite.
     testTimeout: 60_000,
+    // On GitHub Vitest adds a reporter that appends a job summary per run, so one per mutant: over the limit.
+    reporters: ["default"],
   },
 });

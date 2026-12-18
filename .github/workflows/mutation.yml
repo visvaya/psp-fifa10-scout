@@ -31,7 +31,14 @@ jobs:
           check-latest: true # newest patch of the .nvmrc line; no bot updates .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm mutation
+      - name: Run Stryker
+        shell: bash # with pipefail, so a score under the threshold fails the step
+        run: |
+          mkdir -p reports/mutation
+          pnpm mutation --allowConsoleColors false | tee reports/mutation/output.txt
+      - name: Write the job summary
+        if: ${{ !cancelled() }}
+        run: node scripts/mutation-summary.ts reports/mutation/output.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Scan the artifact for secrets
         id: artifact-scan
         if: always()
