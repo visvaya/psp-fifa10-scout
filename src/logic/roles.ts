@@ -88,7 +88,7 @@ const roleValue = (number: number, index: number, code: number): number =>
 
 /**
  * A club player the best eleven leaves out: after every slot.
- * @internal
+ * @internal The tests need the stored value.
  */
 export const OUTSIDE_ELEVEN = NUMBER_SPAN - 1;
 

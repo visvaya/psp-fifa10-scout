@@ -132,7 +132,7 @@ export type Curves = ReadonlyMap<number, readonly number[]>;
 
 /**
  * The `curves` columns for ages 15..45.
- * @internal
+ * @internal The sample database and the fixtures build the table with it.
  */
 export const CURVE_COLUMNS =
   "a b c d e f g h i j k l m n o p q r s t u v w x y z aa bb cc dd ee".split(" ");

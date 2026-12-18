@@ -50,7 +50,7 @@ import { isFiniteNumber, isRecord, recordOf, versioned } from "./stored-record.t
  * match rating itself; 6: one list choice for the two list flags, more club statuses. Game
  * database 2: the game file's name. Languages 2: position abbreviations; 3: full position names.
  * Watchlist 2: the notes moved to their own record.
- * @internal
+ * @internal The tests write stored records of a given version.
  */
 export const SCHEMA_VERSION = {
   gameDb: 2,
@@ -390,7 +390,7 @@ const writesInOrder = () => {
   };
 };
 
-/** @internal */
+/** @internal The tests use the store over a memory backend. */
 export const createScoutStore = (backend: StorageBackend) => {
   // The list and the notes share the notes record while a version 1 list moves its notes out.
   const inOrder = writesInOrder();

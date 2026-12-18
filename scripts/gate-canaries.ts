@@ -147,7 +147,8 @@ const CANARIES: readonly Canary[] = [
     expected: [`src/logic/${MARK}.ts`],
   },
   {
-    // Only `knip --production` sees it: to the default run the test is a user.
+    // Only `knip --production` sees it: to the default run the test is a user. This plants a whole unused file;
+    // an unused export of a used file would need an edit of an existing one.
     name: "dead code kept alive by its test",
     files: {
       [`src/logic/${MARK}.ts`]: lines("export const canary = 1;"),

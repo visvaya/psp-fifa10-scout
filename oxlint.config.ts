@@ -314,8 +314,13 @@ export default defineConfig({
       ],
       rules: {
         complexity: "off",
-        "no-await-in-loop": "off",
         "oxc/no-map-spread": "off",
+      },
+    },
+    {
+      files: ["scripts/check-freshness.test.mjs"],
+      rules: {
+        "no-await-in-loop": "off",
       },
     },
     {

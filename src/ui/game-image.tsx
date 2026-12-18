@@ -28,7 +28,7 @@ const pngUrl = async ({ width, height, rgba }: DecodedImage): Promise<string> =>
  * cannot be decoded. nearest names the composed portrait nearest to one the pack lacks, from the pack's
  * composed portraits listed once, each answer kept. revoke frees the URLs made, drops those still being made, and starts afresh, so
  * a provider mounted again (StrictMode, a remount) makes them again on the next ask.
- * @internal
+ * @internal Tested alone: it runs in an effect, and the real image maker needs a canvas.
  */
 export const imageUrls = (
   pack: GraphicsPack,
@@ -209,7 +209,7 @@ export const columnImageWidth = (column: SortKey): number =>
 
 /**
  * The first of the entries whose image can be made, or null; tried in order.
- * @internal
+ * @internal Tested alone: it runs in an effect.
  */
 export const firstUrl = (
   source: ImageSource,

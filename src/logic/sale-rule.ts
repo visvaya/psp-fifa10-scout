@@ -36,7 +36,7 @@ interface ClubSquad {
 
 /**
  * The squad of each club from its players' links.
- * @internal
+ * @internal The tests check the exact thresholds without a database for each case.
  */
 export const squadsOf = (
   links: readonly {
@@ -61,7 +61,7 @@ export const squadsOf = (
 
 /**
  * Why the club refuses to sell a player of this position (his own count included), or null.
- * @internal
+ * @internal The tests check the exact thresholds without a database for each case.
  */
 export const squadRefusal = (
   squad: ClubSquad,

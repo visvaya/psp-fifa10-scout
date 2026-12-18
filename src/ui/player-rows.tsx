@@ -332,7 +332,7 @@ const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortK
 
 /**
  * One phone row: the name with what has no column of its own, then the columns.
- * @internal
+ * @internal Tested alone: the list around it measures the page.
  */
 export const PhoneRow = (
   props: ListMarks & {

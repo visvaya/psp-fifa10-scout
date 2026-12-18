@@ -209,7 +209,7 @@ const ChosenEleven = (props: {
   </>
 );
 
-/** @internal */
+/** @internal Tested alone: the dialog shows it only after a click. */
 export const ClubView = (props: ClubProps): JSX.Element => {
   const { players, myTeamId, career, showPotential } = props;
   const [kind, setKind] = useState<ValueKind>("now");
