@@ -38,8 +38,8 @@
     "mutation": "stryker run"
   },
   "dependencies": {
-    "@noble/ciphers": "2.4.0",
-    "@tanstack/react-virtual": "3.14.26",
+    "@noble/ciphers": "2.5.0",
+    "@tanstack/react-virtual": "3.14.34",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
