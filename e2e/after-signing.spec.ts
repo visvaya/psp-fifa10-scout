@@ -21,7 +21,7 @@ test.describe("values after signing", () => {
     // The game adds learning speed plus potential mod 5: 1 to 9.
     await expect.poll(highest).toBeGreaterThan(before);
     expect(await highest()).toBeLessThanOrEqual(before + 9);
-    await expect(page.getByText("Liczę profil po transferze…")).toBeHidden();
+    await expect(page.getByText("Liczę profil zawodników…")).toBeHidden();
     // The contract length his price after the transfer is for: the one he wants until chosen.
     const years = page.getByLabel("Długość kontraktu po transferze");
     await expect(years).toHaveValue("");
