@@ -21,6 +21,7 @@
     "lint:md": "markdownlint-cli2",
     "lint:md:fix": "markdownlint-cli2 --fix",
     "check:links": "docker build --quiet --tag lychee .github/lychee && git ls-files -z \"*.md\" | xargs -0 docker run --rm --volume \"$PWD:/repo:ro\" --workdir /repo lychee --offline --include-fragments --no-progress",
+    "gate:canaries": "node scripts/gate-canaries.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "check:text": "node scripts/check-text.ts",

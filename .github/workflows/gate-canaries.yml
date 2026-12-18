@@ -1,0 +1,54 @@
+name: Gate canaries
+
+# Every gate must fail on one planted violation (scripts/gate-canaries.ts). What the gates are made of changes
+# rarely, so this runs weekly and on pull requests that change it, not on every pull request.
+on:
+  pull_request:
+    paths:
+      - ".github/gitleaks/**"
+      - ".github/lychee/**"
+      - ".github/workflows/**"
+      - ".gitignore" # several gates skip what it lists
+      - ".jscpd.json"
+      - ".markdownlint-cli2.jsonc"
+      - ".oxfmtrc.json"
+      - "knip.config.ts"
+      - "oxlint.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "scripts/check-comment-language.mjs"
+      - "scripts/check-text.ts"
+      - "scripts/comment-language.json"
+      - "scripts/gate-canaries.ts"
+      - "scripts/test-support/console-guard.ts"
+      - "tsconfig.json"
+      - "vite.config.ts"
+  workflow_dispatch:
+  schedule:
+    - cron: "43 5 * * 2" # Tuesdays 05:43 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canaries:
+    name: canaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          check-latest: true # newest patch of the .nvmrc line; no bot updates .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Every gate fails on its planted violation
+        run: pnpm gate:canaries
