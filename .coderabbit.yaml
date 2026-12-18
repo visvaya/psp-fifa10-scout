@@ -16,10 +16,12 @@ reviews:
   # skipped or rate limited, failure when the review stops on an error.
   commit_status: true
   fail_commit_status: true
+  # No "Review skipped" comment on every pull request; the check still reports the result.
+  review_status: false
   auto_review:
-    # The default pauses automatic reviews after 5 reviewed commits, and a paused review still ends with a
-    # green `CodeRabbit` check, so later fix rounds could merge unreviewed. 0 never pauses.
-    auto_pause_after_reviewed_commits: 0
+    # Reviews on request only (`@coderabbitai review`), for key pull requests: the open-source plan allows
+    # one review an hour below ten stars. Without a request the CodeRabbit check ends as skipped.
+    enabled: false
   pre_merge_checks:
     # The project has no docstring rule; the PR title is checked by the `title` job (pr-title.yml).
     docstrings:
