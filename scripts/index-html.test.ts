@@ -8,10 +8,9 @@ const HTML = readFileSync("index.html", "utf8");
 const UNSUPPORTED_ATTRIBUTE = "data-unsupported-browser";
 
 /** The content of every inline classic script of the page, as the browser hashes it. */
-const inlineScripts =
-  HTML.match(/<script>[\s\S]*?<\/script>/g)?.map((tag) =>
-    tag.slice("<script>".length, -"</script>".length),
-  ) ?? [];
+const inlineScripts = HTML.split("<script>")
+  .slice(1)
+  .map((rest) => rest.slice(0, rest.indexOf("</script>")));
 
 /** Runs the page's inline script in a browser with or without lookbehind and Object.hasOwn. */
 const attributeAfterRunning = (
