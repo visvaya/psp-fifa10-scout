@@ -66,13 +66,19 @@ jobs:
         continue-on-error: true
 
   # Browser tests (Chromium and WebKit, axe included) against a synthetic fifa.db, plus the installable
-  # app: offline start after one visit and the new-version prompt. A separate job because it takes a few
-  # minutes; a required check.
+  # app: offline start after one visit and the new-version prompt. A separate job because it takes
+  # minutes; the ci job requires both shards.
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    # A run takes about 3 minutes; a stuck one fails within this rather than holding the PR.
+    # The whole suite took 8 to 10 minutes in one job (2026-12-18). Playwright splits it in the order of the
+    # projects, so shard 1 is Chromium and shard 2 WebKit, the slower one: about 4 of the 7 minutes of tests.
+    # A stuck run fails within this limit rather than holding the PR.
     timeout-minutes: 12
+    strategy:
+      fail-fast: false # a failure in one browser does not hide the other's results
+      matrix:
+        shard: [1, 2]
     permissions:
       contents: read
     # Playwright's image holds the browsers and their system packages. Installing those packages on the
@@ -92,7 +98,9 @@ jobs:
           check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard="$SHARD/2"
+        env:
+          SHARD: ${{ matrix.shard }}
       - name: Scan the artifact for secrets
         id: artifact-scan
         if: failure()
@@ -102,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure() && steps.artifact-scan.outcome == 'success'
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
