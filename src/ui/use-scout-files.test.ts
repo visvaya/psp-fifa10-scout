@@ -1,52 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkerMessage, WorkerRequest } from "../logic/load-scout.ts";
-import { EMPTY_LOAD_RESULT } from "../logic/test-support/player-fixtures.ts";
-import type { ScoutAction } from "../logic/scout-state.ts";
-import { createSession } from "./use-scout-files.ts";
+import { initialScoutState, scoutReducer } from "../logic/scout-state.ts";
+import type { Preferences } from "../logic/scout-state.ts";
+import { memoryBackend } from "../logic/scout-store.ts";
+import {
+  done,
+  failed,
+  gameFile,
+  openSession,
+  saveFiles,
+  storedCareer,
+} from "./test-support/session.ts";
 
-/** A session over a stand-in worker that records its requests and replies when told. */
-const openSession = async () => {
-  const posted: Exclude<WorkerRequest, { type: "signed" }>[] = [];
-  /** The requestIds the list after signing was asked for. */
-  const signedAsked: number[] = [];
-  const worker = Object.assign(new EventTarget(), {
-    postMessage: (request: WorkerRequest) => {
-      if ("type" in request) signedAsked.push(request.requestId);
-      else posted.push(request);
-    },
-    terminate: () => undefined,
-  });
-  // A constructor function: the session calls `new Worker(...)`, which returns this stand-in.
-  vi.stubGlobal(
-    "Worker",
-    vi.fn(function fakeWorker() {
-      return worker;
-    }),
-  );
-  const actions: ScoutAction[] = [];
-  const session = createSession(
-    (action) => {
-      actions.push(action);
-    },
-    () => undefined,
-  );
-  await session.open(() => false);
-  const reply = (message: WorkerMessage) => {
-    worker.dispatchEvent(new MessageEvent("message", { data: message }));
-  };
-  return { session, worker, posted, signedAsked, actions, reply };
-};
+vi.mock("./browser-store.ts");
 
-const saveFiles = (byte: number) => [
-  new File([Uint8Array.of(byte)], "DATA.BIN"),
-  new File([], "PARAM.SFO"),
-];
-const localeFiles = () => [new File([], "de.loc"), new File([], "string.idx")];
-const saveFailed = (requestId: number): WorkerMessage => ({
-  type: "failed",
-  requestId,
-  error: { stage: "save", kind: "damaged" },
-});
+const WORKER_FAILURE = { stage: "game", kind: "unexpected" } as const;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,51 +22,98 @@ afterEach(() => {
 describe("createSession", () => {
   // error: the worker fails to start or to run; messageerror: its reply cannot be read.
   it.each(["error", "messageerror"])("reports a worker's %s as a failed load", async (type) => {
-    const { session, worker, actions } = await openSession();
-    session.pickGame(new File(["g"], "game.iso"));
-    worker.dispatchEvent(new Event(type));
-    expect(actions.at(-1)).toEqual({
-      type: "load-failed",
-      requestId: 1,
-      error: { stage: "game", kind: "unexpected" },
-    });
+    const { session, workers, actions } = await openSession();
+    session.pickGame(gameFile());
+    workers[0]?.dispatchEvent(new Event(type));
+    expect(actions.at(-1)).toEqual({ type: "load-failed", requestId: 1, error: WORKER_FAILURE });
   });
 
-  it("fails a later load at once when the worker failed to start before it", async () => {
-    const { session, worker, posted, actions } = await openSession();
-    worker.dispatchEvent(new Event("error"));
-    session.pickGame(new File(["g"], "game.iso"));
-    expect(posted).toEqual([]);
-    expect(actions.at(-1)).toEqual({
-      type: "load-failed",
-      requestId: 1,
-      error: { stage: "game", kind: "unexpected" },
-    });
+  it("starts a new worker for the load after one failed", async () => {
+    const { session, workers, posted, actions, reply } = await openSession();
+    workers[0]?.dispatchEvent(new Event("error"));
+    session.pickGame(gameFile());
+    expect(workers).toHaveLength(2);
+    expect(posted).toHaveLength(1);
+    reply(done(1));
+    expect(actions.at(-1)).toMatchObject({ type: "load-succeeded", requestId: 1 });
   });
 
-  it("goes back to the earlier good save when a newly picked save fails", async () => {
-    const { session, posted, reply } = await openSession();
-    session.pickGame(new File(["g"], "game.iso"));
-    reply({ type: "done", requestId: 1, result: EMPTY_LOAD_RESULT });
+  it("ignores a late error of a worker it has replaced", async () => {
+    const { session, workers, actions } = await openSession();
+    workers[0]?.dispatchEvent(new Event("error"));
+    session.pickGame(gameFile());
+    const count = actions.length;
+    workers[0]?.dispatchEvent(new Event("error"));
+    workers[0]?.dispatchEvent(new Event("messageerror"));
+    expect(actions).toHaveLength(count);
     session.pickSave(saveFiles(1));
-    reply({ type: "done", requestId: 2, result: EMPTY_LOAD_RESULT });
-    const good = posted.at(-1)?.save;
+    expect(workers).toHaveLength(2);
+  });
+
+  it("does not load over and over while the worker keeps failing", async () => {
+    const { session, workers, posted, actions } = await openSession(await storedCareer(1));
+    workers[0]?.dispatchEvent(new Event("error"));
     session.pickSave(saveFiles(2));
-    reply(saveFailed(3));
-    session.pickLocale(localeFiles());
-    expect(good).toBeDefined();
-    expect(posted.at(-1)?.save).toBe(good);
+    session.pickGame(gameFile());
+    workers.at(-1)?.dispatchEvent(new Event("error"));
+    expect(posted).toHaveLength(2);
+    expect(actions.at(-1)).toMatchObject({ type: "load-failed", error: WORKER_FAILURE });
   });
 
   it("loads the game again with a corrected save after the save failed on the first load", async () => {
     const { session, posted, reply } = await openSession();
-    const game = new File(["g"], "game.iso");
+    const game = gameFile();
     session.pickSave(saveFiles(1));
     session.pickGame(game);
-    reply(saveFailed(1));
+    reply(failed(1, "save"));
     session.pickSave(saveFiles(2));
     expect(posted).toHaveLength(2);
     expect(posted[1]?.game).toBe(game);
+  });
+
+  it("says that a save picked before any game waits for it, in place of an earlier error", async () => {
+    const { session, actions } = await openSession();
+    session.pickSave(saveFiles(1).slice(0, 1));
+    expect(actions.reduce(scoutReducer, initialScoutState).error).toEqual({
+      stage: "save",
+      kind: "missing-file",
+    });
+    session.pickSave(saveFiles(1));
+    const waiting = actions.reduce(scoutReducer, initialScoutState);
+    expect(waiting.error).toBeNull();
+    expect(waiting.unusedSave).toBe(true);
+    session.forgetSave();
+    expect(actions.reduce(scoutReducer, initialScoutState).unusedSave).toBe(false);
+  });
+});
+
+describe("the stored settings", () => {
+  const DEFAULTS: Preferences = {
+    filters: {},
+    sort: initialScoutState.sort,
+    showPotential: false,
+  };
+
+  // The app stores both as soon as it is ready, and again when a load changes nothing in them.
+  it("stay as a newer version wrote them until there is a change to save", async () => {
+    const backend = memoryBackend();
+    const [preferences, languages] = [
+      { schemaVersion: 99, value: "preferences" },
+      { schemaVersion: 99, value: "languages" },
+    ];
+    await backend.set("preferences", preferences);
+    await backend.set("languages", languages);
+    const { session, stored } = await openSession(backend);
+    for (let times = 0; times < 2; times += 1) {
+      session.savePreferences({ ...DEFAULTS, filters: {} });
+      session.saveLanguages({});
+    }
+    expect(await stored("preferences")).toEqual(preferences);
+    expect(await stored("languages")).toEqual(languages);
+    session.savePreferences({ ...DEFAULTS, showPotential: true });
+    expect(await stored("preferences")).toMatchObject({ value: { showPotential: true } });
+    session.savePreferences(DEFAULTS);
+    expect(await stored("preferences")).toMatchObject({ value: { showPotential: false } });
   });
 });
 
@@ -107,10 +121,10 @@ describe("createSession", () => {
 const SIGNING = { afterSigning: true, atPeak: false } as const;
 
 describe("the list after signing", () => {
-  it("asks the worker for the latest load's list, whose reply ends no load", async () => {
+  it("asks the worker for the shown load's list, whose reply ends no load", async () => {
     const { session, posted, signedAsked, actions, reply } = await openSession();
-    session.pickGame(new File(["g"], "game.iso"));
-    reply({ type: "done", requestId: 1, result: EMPTY_LOAD_RESULT });
+    session.pickGame(gameFile());
+    reply(done(1));
     session.requestSigned(SIGNING);
     expect(signedAsked).toEqual([1]);
     expect(actions.at(-1)).toEqual({ type: "signed-requested", mode: SIGNING });
@@ -121,34 +135,46 @@ describe("the list after signing", () => {
     expect(posted).toHaveLength(2);
   });
 
+  it("names the load whose players show, not a later one that failed or was superseded", async () => {
+    const { session, posted, signedAsked, reply } = await openSession();
+    session.pickGame(gameFile());
+    reply(done(1));
+    session.pickSave(saveFiles(2));
+    session.pickSave(saveFiles(3));
+    expect(posted.map(({ shown }) => shown)).toEqual([0, 1, 1]);
+    reply(done(2));
+    reply(failed(3, "save"));
+    session.requestSigned(SIGNING);
+    expect(signedAsked).toEqual([1]);
+  });
+
   it("keeps a superseded load's late failure from the state", async () => {
     const { session, actions, reply } = await openSession();
-    session.pickGame(new File(["g"], "game.iso"));
-    session.pickGame(new File(["h"], "other.iso"));
-    reply({ type: "done", requestId: 2, result: EMPTY_LOAD_RESULT });
+    session.pickGame(gameFile());
+    session.pickGame(gameFile("other.iso"));
+    reply(done(2));
     session.requestSigned(SIGNING);
     const count = actions.length;
-    reply({ type: "failed", requestId: 1, error: { stage: "game", kind: "unexpected" } });
+    reply(failed(1, "game"));
     expect(actions).toHaveLength(count);
   });
 
   it("takes the shown players' list after signing while a newer load runs", async () => {
     const { session, actions, reply } = await openSession();
-    session.pickGame(new File(["g"], "game.iso"));
-    reply({ type: "done", requestId: 1, result: EMPTY_LOAD_RESULT });
+    session.pickGame(gameFile());
+    reply(done(1));
     session.requestSigned(SIGNING);
-    session.pickGame(new File(["h"], "other.iso"));
+    session.pickGame(gameFile("other.iso"));
     reply({ type: "signed", requestId: 1, players: [], mode: SIGNING });
     expect(actions.at(-1)).toEqual({ type: "signed-built", players: [], mode: SIGNING });
   });
 
-  it("builds none when the worker is gone", async () => {
-    const { session, worker, actions } = await openSession();
-    worker.dispatchEvent(new Event("error"));
+  it("hears of a worker that fails while the list is awaited", async () => {
+    const { session, workers, actions, reply } = await openSession();
+    session.pickGame(gameFile());
+    reply(done(1));
     session.requestSigned(SIGNING);
-    expect(actions.slice(-2)).toEqual([
-      { type: "signed-requested", mode: SIGNING },
-      { type: "signed-built", players: null, mode: SIGNING },
-    ]);
+    workers[0]?.dispatchEvent(new Event("error"));
+    expect(actions.at(-1)).toEqual({ type: "load-failed", requestId: 1, error: WORKER_FAILURE });
   });
 });

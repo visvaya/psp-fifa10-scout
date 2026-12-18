@@ -107,11 +107,12 @@ export type SignedBuild = (mode: ProfileMode) => readonly Player[];
 
 /**
  * Messages between the UI and the worker; requestId lets the UI drop results of a superseded load. A
- * "signed" request asks for the list after signing of the players the UI shows (scout-worker.ts). The
- * game's graphics follow a load's "done" in a message of their own, so they never hold up the list.
+ * load also names the load whose players the UI shows (0: none), so the worker keeps that one. A
+ * "signed" request asks for the list after signing of the load it names (scout-worker.ts). The game's
+ * graphics follow a load's "done" in a message of their own, so they never hold up the list.
  */
 export type WorkerRequest =
-  | (LoadRequest & { readonly requestId: number })
+  | (LoadRequest & { readonly requestId: number; readonly shown: number })
   | { readonly type: "signed"; readonly requestId: number; readonly mode: ProfileMode };
 export type WorkerMessage =
   | { readonly type: "phase"; readonly requestId: number; readonly phase: LoadPhase }

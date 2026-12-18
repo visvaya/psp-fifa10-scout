@@ -209,7 +209,7 @@ const CurrencyStep = ({
 /** One button per file: Safari on the iPhone keeps one download per tap. */
 const SAVE_FILE_NAMES: readonly SaveFileName[] = ["DATA.BIN", "PARAM.SFO"];
 
-/** The career save: what it holds once loaded, and how to forget it. */
+/** The career save: what it holds once loaded, and how to forget it, also one the game did not load with. */
 const SaveStep = ({
   state,
   ready,
@@ -230,20 +230,22 @@ const SaveStep = ({
     loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
     onFiles={onSave}
     after={
-      state.career === null ? null : (
+      state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
         <>
-          {SAVE_FILE_NAMES.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="button"
-              onClick={() => {
-                onDownloadSave(name);
-              }}
-            >
-              {TEXT.downloadSaveFile(name)}
-            </button>
-          ))}
+          {state.career === null
+            ? null
+            : SAVE_FILE_NAMES.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    onDownloadSave(name);
+                  }}
+                >
+                  {TEXT.downloadSaveFile(name)}
+                </button>
+              ))}
           <button type="button" className="button" onClick={onForgetSave}>
             {TEXT.forgetSave}
           </button>
@@ -291,6 +293,12 @@ const ShowPlayers = ({
   </button>
 );
 
+/** What the status says while nothing loads. */
+const idleStatus = ({ unusedSave, players }: ScoutState, ready: boolean): string => {
+  if (!ready) return TEXT.preparing;
+  return unusedSave && players === null ? TEXT.saveWaits : "";
+};
+
 export const StartScreen = (props: StartScreenProps): JSX.Element => {
   const { state, ready, onGame, dispatch } = props;
   const { players, loading } = state;
@@ -309,7 +317,7 @@ export const StartScreen = (props: StartScreenProps): JSX.Element => {
           <ShowPlayers count={listedCount(state)} dispatch={dispatch} />
         )}
         <output className="status">
-          {loading === null ? (ready ? "" : TEXT.preparing) : LOAD_TEXT.phase(loading.phase)}
+          {loading === null ? idleStatus(state, ready) : LOAD_TEXT.phase(loading.phase)}
         </output>
         <FileStep
           {...shared}

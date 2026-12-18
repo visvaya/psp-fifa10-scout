@@ -55,8 +55,8 @@ const DB = parseEaDb(
           potential: 90,
           playingstyle: 13,
           internationalreputation: 4,
-          // Player 6 retires after the season of his peak.
-          retirementage: playerid === 6 ? 30 : 35,
+          // Player 6 retires after the season of his peak, player 3 a season later.
+          retirementage: { 3: 31, 6: 30 }[playerid] ?? 35,
           ...ATTRIBUTES,
         }),
       ),
@@ -307,27 +307,35 @@ describe("career prices and wages", () => {
     expect(byId(5)?.signedWageEuro).toBeNull();
   });
 
+  const peak = buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true });
+  const atPeak = (id: number) => peak.find((each) => each.id === id);
+  /** His price at his peak on a contract of this many years, at the prestige `input` has. */
+  const peakPrice = (id: number, contractYearsLeft: number) => {
+    const { age, overall, overallByAge } = atPeak(id) ?? { age: 0, overall: 0, overallByAge: [] };
+    const overallIn5Years = overallByAge[5] ?? 0;
+    return priceInEuro(input({ age, overall, overallIn5Years, contractYearsLeft }));
+  };
+
   // Owner, 2026-11-14 (roadmap 123): at his peak, in that season, priced on the contract he wants then.
   it("prices a player at his peak in that season, on the contract he wants then", () => {
-    const peak = buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true });
-    const player = peak.find((each) => each.id === 1);
     // Curve 3 rises at 29: from 24 his peak is five seasons on.
-    expect(player?.age).toBe(29);
+    expect(atPeak(1)?.age).toBe(29);
     // Born 1985, retiring at 35, the season ending in 2015: id 1 wants (1 mod 5) + 1 = 2 years.
-    const there = input({
-      age: 29,
-      overall: player?.overall ?? 0,
-      overallIn5Years: player?.overallByAge[5] ?? 0,
-      contractYearsLeft: 2,
-    });
-    expect(player?.priceEuro).toBe(priceInEuro(there));
+    expect(atPeak(1)?.priceEuro).toBe(peakPrice(1, 2));
+    // Id 3 wants (3 mod 5) + 1 = 4 years today; retiring at 31, he has 1 left in 2015.
+    expect(peakPrice(3, 1)).not.toBe(peakPrice(3, 4));
+    expect(atPeak(3)?.priceEuro).toBe(peakPrice(3, 1));
     // The contract shown stays today's.
-    expect(player?.contractYearsLeft).toBe(byId(1)?.contractYearsLeft);
+    expect(atPeak(1)?.contractYearsLeft).toBe(byId(1)?.contractYearsLeft);
+  });
+
+  it("prices a loaned player's return at his peak by his OVR then", () => {
+    const values = atPeak(8)?.returnValuesEuro;
+    expect(values).not.toEqual(byId(8)?.returnValuesEuro);
+    expect(values).toEqual([1, 2, 3, 4, 5].map((years) => peakPrice(8, years)));
   });
 
   it("judges retirement at his peak by that season, at the same age as today", () => {
-    const peak = buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true });
-    const atPeak = (id: number) => peak.find((each) => each.id === id);
     expect(atPeak(1)?.seasonAge).toBe(29);
     expect(atPeak(1)?.lastSeasonAge).toBe(byId(1)?.lastSeasonAge);
     expect([1, 6].map((id) => byId(id)?.retiring)).toEqual([false, false]);

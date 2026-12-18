@@ -112,6 +112,8 @@ export interface ScoutState extends Preferences, SigningState {
   /** The name of the loaded game file, null when unknown. */
   readonly gameName: string | null;
   readonly error: ScoutError | null;
+  /** The app keeps a career save the players shown do not use (load-memory.ts). */
+  readonly unusedSave: boolean;
   readonly view: "start" | "list";
   readonly openPlayerId: number | null;
   /** The names of each game language read so far. */
@@ -146,6 +148,8 @@ type LoadAction =
       readonly requestId: number;
       readonly restored?: true;
       readonly gameName?: string | null;
+      /** Why the load before it failed, on a file this one goes without. */
+      readonly error?: LoadError;
     }
   | { readonly type: "load-phase"; readonly requestId: number; readonly phase: LoadPhase }
   | {
@@ -161,10 +165,15 @@ type LoadAction =
     }
   | { readonly type: "load-failed"; readonly requestId: number; readonly error: LoadError };
 
+/** Picked files before any load: one is missing, or the save waits for a game. */
+type PickAction =
+  | { readonly type: "files-incomplete"; readonly stage: "save" | "locale" }
+  | { readonly type: "unused-save"; readonly held: boolean };
+
 export type ScoutAction =
   | LoadAction
   | UndoAction
-  | { readonly type: "files-incomplete"; readonly stage: "save" | "locale" }
+  | PickAction
   | { readonly type: "languages-restored"; readonly languages: GameLanguages }
   /** From the store or a load; null (a load of a bare fifa.db) keeps those shown. */
   | { readonly type: "graphics-loaded"; readonly graphics: GraphicsPack | null }
@@ -199,6 +208,7 @@ export const initialScoutState: ScoutState = {
   gameName: null,
   loading: null,
   error: null,
+  unusedSave: false,
   view: "start",
   openPlayerId: null,
   filters: {},
@@ -313,16 +323,29 @@ const withFilterSets = (state: ScoutState, action: FilterSetAction): ScoutState 
 const isFilterSetAction = (action: ScoutAction): action is FilterSetAction =>
   action.type.startsWith("filter-set-");
 
+const isPickAction = (action: ScoutAction): action is PickAction =>
+  action.type === "files-incomplete" || action.type === "unused-save";
+
+const pickReducer = (state: ScoutState, action: PickAction): ScoutState => {
+  if (action.type === "files-incomplete")
+    return { ...state, error: { stage: action.stage, kind: "missing-file" } };
+  // A save kept or forgotten answers an earlier complaint that one of its files is missing.
+  const { error } = state;
+  const answered = error?.stage === "save" && error.kind === "missing-file";
+  return { ...state, unusedSave: action.held, error: answered ? null : error };
+};
+
+type LoadStartedAction = Extract<LoadAction, { readonly type: "load-started" }>;
+
+const loadStarted = (state: ScoutState, action: LoadStartedAction): ScoutState => {
+  const { requestId, restored, gameName, error } = action;
+  const loading = { requestId, phase: "game" as const, restored: restored === true };
+  const named = gameName === undefined ? loading : { ...loading, gameName };
+  return { ...state, loading: named, error: error ?? null };
+};
+
 const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
-  if (action.type === "load-started") {
-    const { requestId, restored, gameName } = action;
-    const loading = { requestId, phase: "game" as const, restored: restored === true };
-    return {
-      ...state,
-      loading: gameName === undefined ? loading : { ...loading, gameName },
-      error: null,
-    };
-  }
+  if (action.type === "load-started") return loadStarted(state, action);
   const { loading } = state;
   if (loading?.requestId !== action.requestId) return state;
   switch (action.type) {
@@ -401,11 +424,10 @@ const changes = (
   >,
 ): ScoutState => {
   if (isLoadAction(action)) return loadReducer(state, action);
+  if (isPickAction(action)) return pickReducer(state, action);
   if (isFilterSetAction(action)) return withFilterSets(state, action);
   if (isResetAction(action)) return tieOrderAfter(state, resetState(state, action.type));
   switch (action.type) {
-    case "files-incomplete":
-      return { ...state, error: { stage: action.stage, kind: "missing-file" } };
     case "languages-restored":
       return { ...state, languages: { ...state.languages, ...action.languages } };
     case "language-chosen":

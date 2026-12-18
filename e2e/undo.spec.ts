@@ -26,6 +26,22 @@ test.describe("undo", () => {
     await expect(undo).toBeDisabled();
   });
 
+  // A removed chip takes its button along, so the focus goes to what stands in its place.
+  test("keeps the keyboard focus in the bar as the filters are removed", async ({ page }) => {
+    await loadDatabase(page);
+    await page.getByRole("checkbox", { name: "Bramkarz" }).check();
+    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("a");
+    const chips = page.getByRole("list", { name: "Aktywne filtry" }).getByRole("button");
+    await expect(chips).toHaveCount(2);
+    await chips.first().press("Enter");
+    await expect(chips).toHaveCount(1);
+    await expect(chips).toBeFocused();
+    await chips.press("Enter");
+    await expect(chips).toHaveCount(0);
+    const undo = page.locator(".chips-bar").getByRole("button", { name: "Cofnij" });
+    await expect(undo).toBeFocused();
+  });
+
   // "Resetuj" asks first; it brings the potential switch back too, and the chips' bar has the same pair.
   test("resets every setting after a question", async ({ page }) => {
     await loadDatabase(page);
