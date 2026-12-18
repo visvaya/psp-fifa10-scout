@@ -148,6 +148,13 @@ export const writeStored = async ([key, value]: readonly [string, unknown]): Pro
     });
   });
 
+/** The box of an element; fails when it is not drawn. */
+export const drawnBox = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error(`not drawn: ${locator.toString()}`);
+  return box;
+};
+
 /** The horizontal centre of an element, NaN when it is not shown. */
 export const centre = async (locator: Locator): Promise<number> => {
   const box = await locator.boundingBox();
