@@ -38,6 +38,18 @@ describe("createSession", () => {
     expect(actions.at(-1)).toMatchObject({ type: "load-succeeded", requestId: 1 });
   });
 
+  it("ignores a late error of a worker it has replaced", async () => {
+    const { session, workers, actions } = await openSession();
+    workers[0]?.dispatchEvent(new Event("error"));
+    session.pickGame(gameFile());
+    const count = actions.length;
+    workers[0]?.dispatchEvent(new Event("error"));
+    workers[0]?.dispatchEvent(new Event("messageerror"));
+    expect(actions).toHaveLength(count);
+    session.pickSave(saveFiles(1));
+    expect(workers).toHaveLength(2);
+  });
+
   it("does not load over and over while the worker keeps failing", async () => {
     const { session, workers, posted, actions } = await openSession(await storedCareer(1));
     workers[0]?.dispatchEvent(new Event("error"));

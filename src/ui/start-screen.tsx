@@ -227,13 +227,7 @@ const SaveStep = ({
     title={TEXT.saveStep}
     label={TEXT.saveInput}
     multiple
-    loaded={
-      state.career !== null
-        ? TEXT.careerLoaded(state.career)
-        : state.unusedSave && state.players === null && state.loading === null
-          ? TEXT.saveWaits
-          : null
-    }
+    loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
     onFiles={onSave}
     after={
       state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
@@ -299,6 +293,12 @@ const ShowPlayers = ({
   </button>
 );
 
+/** What the status says while nothing loads. */
+const idleStatus = ({ unusedSave, players }: ScoutState, ready: boolean): string => {
+  if (!ready) return TEXT.preparing;
+  return unusedSave && players === null ? TEXT.saveWaits : "";
+};
+
 export const StartScreen = (props: StartScreenProps): JSX.Element => {
   const { state, ready, onGame, dispatch } = props;
   const { players, loading } = state;
@@ -317,7 +317,7 @@ export const StartScreen = (props: StartScreenProps): JSX.Element => {
           <ShowPlayers count={listedCount(state)} dispatch={dispatch} />
         )}
         <output className="status">
-          {loading === null ? (ready ? "" : TEXT.preparing) : LOAD_TEXT.phase(loading.phase)}
+          {loading === null ? idleStatus(state, ready) : LOAD_TEXT.phase(loading.phase)}
         </output>
         <FileStep
           {...shared}

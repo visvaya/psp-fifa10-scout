@@ -1,5 +1,6 @@
 // What the session remembers of the picked files, seen through its loads and its store.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { initialScoutState, scoutReducer } from "../logic/scout-state.ts";
 import { downloadSaveFile } from "./download-save.ts";
 import {
   done,
@@ -74,13 +75,29 @@ describe("the career save", () => {
     expect(await writing.stored("careerSave")).toEqual({ schemaVersion: 1, value: null });
   });
 
-  it("waits for the next game when the game, not the save, fails", async () => {
-    const { session, posted, reply } = await openSession();
-    session.pickSave(saveFiles(1));
-    session.pickGame(gameFile());
-    reply(failed(1, "game"));
-    expect(posted).toHaveLength(1);
+  it("picked for a game that fails waits for the next game, never for the shown one", async () => {
+    const { session, posted, reply, stored } = await openCareer();
     session.pickGame(gameFile("other.iso"));
+    session.pickSave(saveFiles(2));
+    reply(failed(3, "game"));
+    // The game shown has its own save: nothing loads, and nothing replaces that save in the store.
+    expect(posted).toHaveLength(3);
+    session.pickLocale(localeFiles());
+    expect(await saveByte(posted.at(-1))).toBe(1);
+    reply(done(4));
+    expect(await stored("careerSave")).toEqual(savedCareer(1));
+    session.pickGame(gameFile("third.iso"));
+    expect(await saveByte(posted.at(-1))).toBe(2);
+  });
+
+  it("picked for a game that fails gives way to a save picked after it", async () => {
+    const { session, posted, reply } = await openCareer();
+    session.pickGame(gameFile("other.iso"));
+    session.pickSave(saveFiles(2));
+    reply(failed(3, "game"));
+    session.pickSave(saveFiles(3));
+    reply(failed(4, "save"));
+    session.pickGame(gameFile("third.iso"));
     expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
@@ -93,29 +110,37 @@ describe("the career save", () => {
     expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("survives another game it does not fit, in the store and on screen", async () => {
+  it("stays stored when another game refuses it: that game loads without it and says why", async () => {
     const opened = await openCareer();
-    const { session, posted, reply, stored } = opened;
-    session.pickGame(gameFile("other.iso"));
+    const { session, posted, actions, reply, stored } = opened;
+    const other = gameFile("other.iso");
+    session.pickGame(other);
     expect(await saveByte(posted.at(-1))).toBe(1);
     reply(failed(2, "save"));
+    expect(posted).toHaveLength(3);
+    expect(posted.at(-1)?.game).toBe(other);
+    expect(posted.at(-1)?.save).toBeUndefined();
+    reply(done(3));
+    // Refused by the game, not damaged: it loaded before.
+    const refused = { error: { stage: "save", kind: "wrong-file" }, unusedSave: true };
+    expect(actions.reduce(scoutReducer, initialScoutState)).toMatchObject(refused);
     expect(await stored("careerSave")).toEqual(savedCareer(1));
-    expect(await downloaded(opened)).toBe(1);
+    expect(await downloaded(opened)).toBeNull();
     // The game that fits it, picked again, loads with it.
     session.pickGame(gameFile());
     expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("gives way to the next game's own save, or to none, after it did not fit that game", async () => {
+  it("refused by a game is not tried on it again once a newly picked one fails too", async () => {
     const { session, posted, reply } = await openCareer();
     const other = gameFile("other.iso");
     session.pickGame(other);
     reply(failed(2, "save"));
     session.pickSave(saveFiles(2));
-    expect(posted.at(-1)?.game).toBe(other);
-    expect(await saveByte(posted.at(-1))).toBe(2);
-    reply(failed(3, "save"));
-    session.forgetSave();
+    reply(failed(4, "save"));
+    // The game waits for a corrected save; whatever loads it next goes without the refused one.
+    expect(posted).toHaveLength(4);
+    session.pickLocale(localeFiles());
     expect(posted.at(-1)?.game).toBe(other);
     expect(posted.at(-1)?.save).toBeUndefined();
   });
@@ -126,15 +151,14 @@ describe("the career save", () => {
     expect(posted).toHaveLength(2);
     expect(posted[1]?.save).toBeUndefined();
     expect(posted[1]?.game).toBe(posted[0]?.game);
-    // Not as the silent start, which would open the list over the message.
-    expect(actions.at(-1)).toEqual({
-      type: "load-started",
-      requestId: 2,
-      gameName: "stored.iso",
-      error: { stage: "save", kind: "damaged" },
-    });
     reply(done(2));
-    expect(actions).toContainEqual({ type: "unused-save", held: true });
+    // The files screen, not the list of a silent start, which would hide the message.
+    expect(actions.reduce(scoutReducer, initialScoutState)).toMatchObject({
+      view: "start",
+      gameName: "stored.iso",
+      error: { stage: "save", kind: "wrong-file" },
+      unusedSave: true,
+    });
     expect(await stored("careerSave")).toEqual(savedCareer(1));
   });
 });
@@ -172,13 +196,18 @@ describe("the language file", () => {
   });
 
   it("loads without a save that fails, when no game waits for a corrected one", async () => {
-    const { session, posted, reply } = await openCareer();
+    const { session, posted, actions, reply } = await openCareer();
     session.pickLocale(localeFiles());
     session.pickSave(saveFiles(2));
     reply(failed(3, "save"));
     expect(posted).toHaveLength(4);
     expect(posted.at(-1)?.locale?.code).toBe("de");
     expect(await saveByte(posted.at(-1))).toBe(1);
+    reply(done(4));
+    expect(actions.reduce(scoutReducer, initialScoutState).error).toEqual({
+      stage: "save",
+      kind: "damaged",
+    });
   });
 
   it("that fails alone starts no further load", async () => {

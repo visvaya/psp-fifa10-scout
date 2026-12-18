@@ -29,7 +29,9 @@ import {
   NO_FILES,
   pickedName,
   withGame,
+  withLocale,
   withoutSave,
+  withSave,
 } from "./load-memory.ts";
 import type { LoadEnd, LoadStarted, SessionFiles } from "./load-memory.ts";
 
@@ -100,12 +102,16 @@ const parsingWorker = (onMessage: (message: WorkerMessage) => void, onFailed: ()
     started.addEventListener("message", ({ data }: MessageEvent<WorkerMessage>) => {
       onMessage(data);
     });
+    // A late event of a worker already replaced says nothing about the one that runs.
     started.addEventListener("error", () => {
+      if (worker !== started) return;
       started.terminate();
       worker = null;
       onFailed();
     });
-    started.addEventListener("messageerror", onFailed);
+    started.addEventListener("messageerror", () => {
+      if (worker === started) onFailed();
+    });
     return started;
   };
   return {
@@ -174,7 +180,7 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
     const ended = loadEnded(files, message);
     ({ files } = ended);
     if (message.type === "done") storeLoaded(withStore, before, current, message.result.gameDb);
-    else if (ended.again && load(message.error)) return;
+    else if (ended.again !== null && load(ended.again)) return;
     tellUnusedSave();
     dispatch(actionOf(message));
   };
@@ -214,8 +220,10 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
   /** The store once open; saves wait for it, so a game picked before it opens is still kept. */
   let store: Promise<ScoutStore> | null = null;
   const withStore = (run: StoreRun) => void store?.then(run).catch(onStorageFailed);
-  const loader = createLoader(dispatch, withStore);
-  const { worker, current, shownId, tellUnusedSave, load, update } = loader;
+  const { worker, current, shownId, tellUnusedSave, load, update } = createLoader(
+    dispatch,
+    withStore,
+  );
 
   const pickGame = (source: Blob, started: LoadStarted) => {
     update((files) => withGame(files, { source, started }));
@@ -223,9 +231,13 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
   };
 
   /** Keeps picked save or language files for the next load, and loads the game with them. */
-  const pickFiles = <K extends "save" | "locale">(stage: K, picked: LoadRequest[K] | null) => {
+  const pickFiles = <K extends "save" | "locale">(
+    stage: K,
+    picked: NonNullable<LoadRequest[K]> | null,
+    keep: (files: SessionFiles, picked: NonNullable<LoadRequest[K]>) => SessionFiles,
+  ) => {
     if (picked === null) return dispatch({ type: "files-incomplete", stage });
-    update((files) => ({ ...files, picked: { ...files.picked, [stage]: picked } }));
+    update((files) => keep(files, picked));
     if (!load()) tellUnusedSave();
   };
 
@@ -254,8 +266,9 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
     pickGame: (file: File) => {
       pickGame(file, { gameName: file.name });
     },
-    pickSave: (picked: readonly File[]) => pickFiles("save", pickSaveFiles(picked)),
-    pickLocale: (picked: readonly File[]) => pickFiles("locale", pickLocaleFiles(picked)),
+    pickSave: (picked: readonly File[]) => pickFiles("save", pickSaveFiles(picked), withSave),
+    pickLocale: (picked: readonly File[]) =>
+      pickFiles("locale", pickLocaleFiles(picked), withLocale),
     /** Drops the save from the session and the store, and loads the game without it. */
     forgetSave: () => {
       update(withoutSave);
@@ -264,7 +277,8 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
       load();
     },
     /** Hands a file of the save in use back as picked. */
-    downloadSave: (name: SaveFileName) => downloadSaveFile(current().shown?.save ?? null, name),
+    downloadSave: (name: SaveFileName) =>
+      downloadSaveFile(current().shown?.game.save ?? null, name),
     ...storeSaves(withStore),
   };
 };

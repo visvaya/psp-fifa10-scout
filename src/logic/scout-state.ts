@@ -329,14 +329,15 @@ const isPickAction = (action: ScoutAction): action is PickAction =>
 const pickReducer = (state: ScoutState, action: PickAction): ScoutState => {
   if (action.type === "files-incomplete")
     return { ...state, error: { stage: action.stage, kind: "missing-file" } };
-  // A save kept or forgotten answers an earlier complaint about the picked files.
-  const error = state.error?.stage === "save" ? null : state.error;
-  return { ...state, unusedSave: action.held, error };
+  // A save kept or forgotten answers an earlier complaint that one of its files is missing.
+  const { error } = state;
+  const answered = error?.stage === "save" && error.kind === "missing-file";
+  return { ...state, unusedSave: action.held, error: answered ? null : error };
 };
 
-type LoadStarted = Extract<LoadAction, { readonly type: "load-started" }>;
+type LoadStartedAction = Extract<LoadAction, { readonly type: "load-started" }>;
 
-const loadStarted = (state: ScoutState, action: LoadStarted): ScoutState => {
+const loadStarted = (state: ScoutState, action: LoadStartedAction): ScoutState => {
   const { requestId, restored, gameName, error } = action;
   const loading = { requestId, phase: "game" as const, restored: restored === true };
   const named = gameName === undefined ? loading : { ...loading, gameName };

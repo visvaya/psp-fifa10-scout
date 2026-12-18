@@ -25,7 +25,10 @@ const markup = (state: Partial<ScoutState>) =>
 
 describe("a career save the shown players do not use", () => {
   it("says before any game that it waits for one", () => {
-    expect(markup({ unusedSave: true })).toContain("Zapis czeka na plik gry.");
+    // In the status a screen reader announces.
+    expect(markup({ unusedSave: true })).toContain(
+      '<output class="status">Zapis czeka na plik gry.</output>',
+    );
     expect(markup({})).not.toContain("Zapis czeka");
     expect(markup({ unusedSave: true, players: [] })).not.toContain("Zapis czeka");
   });
