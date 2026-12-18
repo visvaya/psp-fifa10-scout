@@ -87,7 +87,8 @@ const CANARIES: readonly Canary[] = [
       ),
     },
     command: ["pnpm", "lint"],
-    expected: [`src/data/${MARK}.ts`, "The data layer does not import logic or UI"],
+    // The rule's own help text is missing from the format oxlint uses in GitHub Actions.
+    expected: [`src/data/${MARK}.ts`, "'../logic/lazy.ts' import is restricted"],
   },
   {
     name: "browser test guards",
