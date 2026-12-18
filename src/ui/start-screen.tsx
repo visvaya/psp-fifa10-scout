@@ -209,7 +209,7 @@ const CurrencyStep = ({
 /** One button per file: Safari on the iPhone keeps one download per tap. */
 const SAVE_FILE_NAMES: readonly SaveFileName[] = ["DATA.BIN", "PARAM.SFO"];
 
-/** The career save: what it holds once loaded, and how to forget it. */
+/** The career save: what it holds once loaded, and how to forget it, also one the game did not load with. */
 const SaveStep = ({
   state,
   ready,
@@ -227,23 +227,31 @@ const SaveStep = ({
     title={TEXT.saveStep}
     label={TEXT.saveInput}
     multiple
-    loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
+    loaded={
+      state.career !== null
+        ? TEXT.careerLoaded(state.career)
+        : state.unusedSave && state.players === null && state.loading === null
+          ? TEXT.saveWaits
+          : null
+    }
     onFiles={onSave}
     after={
-      state.career === null ? null : (
+      state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
         <>
-          {SAVE_FILE_NAMES.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="button"
-              onClick={() => {
-                onDownloadSave(name);
-              }}
-            >
-              {TEXT.downloadSaveFile(name)}
-            </button>
-          ))}
+          {state.career === null
+            ? null
+            : SAVE_FILE_NAMES.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    onDownloadSave(name);
+                  }}
+                >
+                  {TEXT.downloadSaveFile(name)}
+                </button>
+              ))}
           <button type="button" className="button" onClick={onForgetSave}>
             {TEXT.forgetSave}
           </button>

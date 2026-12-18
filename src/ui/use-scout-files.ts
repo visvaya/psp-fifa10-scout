@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import type { Dispatch } from "react";
 import type { GameLanguages } from "../logic/game-names.ts";
 import { pickLocaleFiles, pickSaveFiles } from "../logic/load-scout.ts";
-import type { LoadRequest, SaveFiles, WorkerMessage, WorkerRequest } from "../logic/load-scout.ts";
+import type {
+  LoadError,
+  LoadRequest,
+  SaveFiles,
+  WorkerMessage,
+  WorkerRequest,
+} from "../logic/load-scout.ts";
 import { actionOf } from "../logic/worker-action.ts";
 import type { ProfileMode } from "../logic/player-rating.ts";
 import type { Preferences, ScoutAction } from "../logic/scout-state.ts";
@@ -15,12 +21,26 @@ import type { ScoutStore, StoredScout } from "../logic/scout-store.ts";
 import { detectBackend } from "./browser-store.ts";
 import { downloadSaveFile } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
-import { createGameMemory, createSaveMemory } from "./load-memory.ts";
-import type { LoadStarted } from "./load-memory.ts";
+import {
+  graphicsRead,
+  holdsUnusedSave,
+  loadEnded,
+  nextLoad,
+  NO_FILES,
+  pickedName,
+  withGame,
+  withoutSave,
+} from "./load-memory.ts";
+import type { LoadEnd, LoadStarted, SessionFiles } from "./load-memory.ts";
 
 const blobs = ({ dataBin, paramSfo }: SaveFiles<Uint8Array>): SaveFiles<Blob> => ({
   dataBin: new Blob([dataBin.slice()]),
   paramSfo: new Blob([paramSfo.slice()]),
+});
+
+const bytes = async ({ dataBin, paramSfo }: SaveFiles<Blob>): Promise<SaveFiles<Uint8Array>> => ({
+  dataBin: new Uint8Array(await dataBin.arrayBuffer()),
+  paramSfo: new Uint8Array(await paramSfo.arrayBuffer()),
 });
 
 /** Opens the browser's backend and the store over it; either failing is reported to onFailed. */
@@ -51,139 +71,185 @@ const storeSaves = (withStore: (run: StoreRun) => void) => ({
 });
 
 /** How a worker that cannot start, run or reply fails the latest load. */
-const workerFailure = (requestId: number): WorkerMessage => ({
-  type: "failed",
-  requestId,
-  error: { stage: "game", kind: "unexpected" },
-});
+const WORKER_ERROR: LoadError = { stage: "game", kind: "unexpected" };
 
 /**
- * The parsing worker; post says false once it is gone. error: its script did not load or run (it
- * catches every failure of a load), so it is dropped and every later load fails at once instead of
- * waiting; messageerror: one reply could not be read, and the worker still runs.
+ * The parsing worker. error: its script did not load or run (it catches every failure of a load), so it
+ * is dropped and the next request starts a new one; messageerror: one reply could not be read, and the
+ * worker still runs.
  */
-const startWorker = (onMessage: (message: WorkerMessage) => void, onFailed: () => void) => {
-  let worker: Worker | null = new Worker(new URL("scout-worker.ts", import.meta.url), {
-    type: "module",
-  });
-  worker.addEventListener("message", ({ data }: MessageEvent<WorkerMessage>) => {
-    onMessage(data);
-  });
-  worker.addEventListener("error", () => {
-    worker?.terminate();
-    worker = null;
-    onFailed();
-  });
-  worker.addEventListener("messageerror", onFailed);
+const parsingWorker = (onMessage: (message: WorkerMessage) => void, onFailed: () => void) => {
+  let worker: Worker | null = null;
+  const start = (): Worker => {
+    const started = new Worker(new URL("scout-worker.ts", import.meta.url), { type: "module" });
+    started.addEventListener("message", ({ data }: MessageEvent<WorkerMessage>) => {
+      onMessage(data);
+    });
+    started.addEventListener("error", () => {
+      started.terminate();
+      worker = null;
+      onFailed();
+    });
+    started.addEventListener("messageerror", onFailed);
+    return started;
+  };
   return {
-    post: (request: WorkerRequest): boolean => {
-      worker?.postMessage(request, []);
-      return worker !== null;
+    open: () => {
+      worker ??= start();
     },
-    terminate: () => worker?.terminate(),
+    post: (request: WorkerRequest) => {
+      worker ??= start();
+      worker.postMessage(request, []);
+    },
+    close: () => {
+      worker?.terminate();
+      worker = null;
+    },
   };
 };
 
-/**
- * Asks the worker for a load's list after signing; a gone worker builds none. The UI asks only after
- * the latest load ended, so the reply comes before the end of any later load.
- */
-const requestSigned = (
-  dispatch: Dispatch<ScoutAction>,
-  worker: Pick<ReturnType<typeof startWorker>, "post"> | null,
-  requestId: number,
-  mode: ProfileMode,
+/** Stores what a load brought: a newly picked save, and the fifa.db of a picked game under its name. */
+const storeLoaded = (
+  withStore: (run: StoreRun) => void,
+  before: SessionFiles,
+  /** The session's files at the time of the call. */
+  current: () => SessionFiles,
+  gameDb: Uint8Array,
 ) => {
-  dispatch({ type: "signed-requested", mode });
-  if (worker?.post({ type: "signed", requestId, mode }) !== true)
-    dispatch({ type: "signed-built", players: null, mode });
+  const { stored: save } = current();
+  if (save !== null && save !== before.stored)
+    withStore(async (opened) => {
+      const data = await bytes(save);
+      // Forgotten or replaced while its bytes were read.
+      if (current().stored === save) await opened.saveCareerSave(data);
+    });
+  const name = before.picked.game && pickedName(before.picked.game.started);
+  if (name !== undefined) withStore(async (opened) => opened.saveGameDb(gameDb, name));
 };
 
-/**
- * The career save's own actions: forget drops it from the session and the store, then forgotten
- * reloads the game without it; download hands a file of the save in use back as picked.
- */
-const saveActions = (saveMemory: ReturnType<typeof createSaveMemory>, forgotten: () => void) => ({
-  forgetSave: () => {
-    saveMemory.forget();
-    forgotten();
-  },
-  downloadSave: (name: SaveFileName) => downloadSaveFile(saveMemory.current(), name),
-});
+/** The session's files and the worker that loads them: `update` changes the files, `load` loads them. */
+const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun) => void) => {
+  let files = NO_FILES;
+  let lastRequestId = 0;
+  /** The latest load has not ended yet. */
+  let loading = false;
+  const current = () => files;
+  const shownId = () => files.shown?.requestId ?? 0;
+  const tellUnusedSave = () => {
+    dispatch({ type: "unused-save", held: holdsUnusedSave(files) });
+  };
+
+  /** Loads the session's files, if there is a game; error: why the load before went without a file. */
+  const load = (error?: LoadError): boolean => {
+    const next = nextLoad(files);
+    if (next === null) return false;
+    const { started, ...request } = next;
+    lastRequestId += 1;
+    loading = true;
+    const requestId = lastRequestId;
+    dispatch({ type: "load-started", requestId, ...started, ...(error && { error }) });
+    worker.post({ requestId, shown: shownId(), ...request });
+    return true;
+  };
+
+  const endLoad = (message: LoadEnd) => {
+    if (!loading || message.requestId !== lastRequestId) return;
+    loading = false;
+    const before = files;
+    const ended = loadEnded(files, message);
+    ({ files } = ended);
+    if (message.type === "done") storeLoaded(withStore, before, current, message.result.gameDb);
+    else if (ended.again && load(message.error)) return;
+    tellUnusedSave();
+    dispatch(actionOf(message));
+  };
+
+  const receive = (message: WorkerMessage) => {
+    if (message.type === "done" || message.type === "failed") return endLoad(message);
+    if (message.type === "graphics") {
+      // Those of the shown game, also when a later load runs or has failed.
+      if (message.requestId !== shownId()) return;
+      files = graphicsRead(files);
+      const { graphics } = message;
+      if (graphics !== null) withStore(async (opened) => opened.saveGraphics(graphics));
+    }
+    dispatch(actionOf(message));
+  };
+
+  const worker = parsingWorker(receive, () => {
+    const failure = { type: "failed", requestId: lastRequestId, error: WORKER_ERROR } as const;
+    // With no load to end, the state still hears it: a list after signing may wait for the worker.
+    if (loading) endLoad(failure);
+    else dispatch(actionOf(failure));
+  });
+
+  return {
+    worker,
+    current,
+    shownId,
+    tellUnusedSave,
+    load,
+    update: (change: (held: SessionFiles) => SessionFiles) => {
+      files = change(files);
+    },
+  };
+};
 
 export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: () => void) => {
-  let worker: ReturnType<typeof startWorker> | null = null;
   /** The store once open; saves wait for it, so a game picked before it opens is still kept. */
   let store: Promise<ScoutStore> | null = null;
-  let lastRequestId = 0;
-  /** The save for every load; an attached language file for the next load only. */
-  let pending: Pick<LoadRequest, "save" | "locale"> = {};
   const withStore = (run: StoreRun) => void store?.then(run).catch(onStorageFailed);
-  const [gameMemory, saveMemory] = [createGameMemory(withStore), createSaveMemory(withStore)];
+  const loader = createLoader(dispatch, withStore);
+  const { worker, current, shownId, tellUnusedSave, load, update } = loader;
 
-  const finish = (message: WorkerMessage) => {
-    for (const memory of [gameMemory, saveMemory]) memory.finished(message);
-    // A bad save must not block the next game load: it falls back to the stored save, if any. An
-    // older load's failure says nothing about it.
-    const latest = message.requestId === lastRequestId;
-    if (latest && message.type === "failed" && message.error.stage === "save")
-      pending = saveMemory.kept();
-    // The state hears the latest load only: a superseded load's late failure must not end the list
-    // after signing that the shown players wait for. That list itself is always theirs: the worker
-    // answers before it starts any load asked for later.
-    if (latest || message.type === "signed") dispatch(actionOf(message));
-  };
-  const workerFailed = () => finish(workerFailure(lastRequestId));
-
-  /** Loads the game; a picked file carries its name, the stored one is restored, a reload has neither. */
-  const start = (source: Blob, started: LoadStarted = {}) => {
-    lastRequestId += 1;
-    gameMemory.started(lastRequestId, { source, started });
-    saveMemory.started(lastRequestId);
-    const request: WorkerRequest = { requestId: lastRequestId, game: source, ...pending };
-    pending = pending.save === undefined ? {} : { save: pending.save };
-    dispatch({ type: "load-started", requestId: lastRequestId, ...started });
-    if (worker?.post(request) !== true) workerFailed();
+  const pickGame = (source: Blob, started: LoadStarted) => {
+    update((files) => withGame(files, { source, started }));
+    load();
   };
 
-  /** Loads the game again, so picked or forgotten files apply. */
-  const reload = () => {
-    const again = gameMemory.reload();
-    if (again !== null) start(again.source, again.started);
-  };
-
-  /** Keeps picked save or language files for the next load, and reloads the game with them. */
+  /** Keeps picked save or language files for the next load, and loads the game with them. */
   const pickFiles = <K extends "save" | "locale">(stage: K, picked: LoadRequest[K] | null) => {
     if (picked === null) return dispatch({ type: "files-incomplete", stage });
-    pending = { ...pending, [stage]: picked };
-    if (stage === "save") saveMemory.picked(pending.save);
-    reload();
+    update((files) => ({ ...files, picked: { ...files.picked, [stage]: picked } }));
+    if (!load()) tellUnusedSave();
   };
 
   return {
     /** Starts the worker, restores the stored state; resolves whether a game was stored. */
     open: async (isCancelled: () => boolean): Promise<boolean | null> => {
-      worker = startWorker(finish, workerFailed);
+      worker.open();
       const opening = openStore(onStorageFailed);
       store = opening.then(({ store: opened }) => opened);
       const { stored } = await opening;
       if (isCancelled()) return null;
       restore(dispatch, stored);
-      if (stored.careerSave !== null) pending = saveMemory.restored(blobs(stored.careerSave));
+      const { careerSave, gameDb, gameName } = stored;
+      if (careerSave !== null) update((files) => ({ ...files, stored: blobs(careerSave) }));
       // A game picked while the store opened wins over the stored one.
-      if (stored.gameDb !== null && lastRequestId === 0)
-        start(new Blob([stored.gameDb.slice()]), { restored: true, gameName: stored.gameName });
-      return stored.gameDb !== null;
+      if (gameDb !== null && nextLoad(current()) === null)
+        pickGame(new Blob([gameDb.slice()]), { restored: true, gameName });
+      return gameDb !== null;
     },
-    close: () => worker?.terminate(),
-    requestSigned: (mode: ProfileMode) => requestSigned(dispatch, worker, lastRequestId, mode),
-    pickGame: (file: File) => start(file, { gameName: file.name }),
-    pickSave: (files: readonly File[]) => pickFiles("save", pickSaveFiles(files)),
-    pickLocale: (files: readonly File[]) => pickFiles("locale", pickLocaleFiles(files)),
-    ...saveActions(saveMemory, () => {
-      pending = {};
-      reload();
-    }),
+    close: worker.close,
+    /** Asks for the shown players' list in a profile. */
+    requestSigned: (mode: ProfileMode) => {
+      dispatch({ type: "signed-requested", mode });
+      worker.post({ type: "signed", requestId: shownId(), mode });
+    },
+    pickGame: (file: File) => {
+      pickGame(file, { gameName: file.name });
+    },
+    pickSave: (picked: readonly File[]) => pickFiles("save", pickSaveFiles(picked)),
+    pickLocale: (picked: readonly File[]) => pickFiles("locale", pickLocaleFiles(picked)),
+    /** Drops the save from the session and the store, and loads the game without it. */
+    forgetSave: () => {
+      update(withoutSave);
+      withStore(async (opened) => opened.saveCareerSave(null));
+      tellUnusedSave();
+      load();
+    },
+    /** Hands a file of the save in use back as picked. */
+    downloadSave: (name: SaveFileName) => downloadSaveFile(current().shown?.save ?? null, name),
     ...storeSaves(withStore),
   };
 };

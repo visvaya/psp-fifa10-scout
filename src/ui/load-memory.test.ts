@@ -1,221 +1,257 @@
-import { describe, expect, it } from "vitest";
-import type { WorkerMessage } from "../logic/load-scout.ts";
-import { EMPTY_LOAD_RESULT } from "../logic/test-support/player-fixtures.ts";
-import { createGameMemory, createSaveMemory } from "./load-memory.ts";
-import type { MemoryStore } from "./load-memory.ts";
+// What the session remembers of the picked files, seen through its loads and its store.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { downloadSaveFile } from "./download-save.ts";
+import {
+  done,
+  failed,
+  gameFile,
+  graphics,
+  localeFiles,
+  openSession,
+  saveByte,
+  savedCareer,
+  saveFiles,
+  storedCareer,
+} from "./test-support/session.ts";
 
-/** A store that records the career saves and fifa.db names written to it. */
-const recordingStore = () => {
-  const writes: unknown[] = [];
-  const store: MemoryStore = {
-    saveCareerSave: (save) => {
-      writes.push(save === null ? null : [...save.dataBin]);
-      return Promise.resolve();
-    },
-    saveGameDb: (_gameDb, name) => {
-      writes.push(name);
-      return Promise.resolve();
-    },
-    saveGraphics: (graphics) => {
-      writes.push([...graphics.bytes]);
-      return Promise.resolve();
-    },
-  };
-  const withStore = (run: (opened: MemoryStore) => Promise<void>) => {
-    void run(store);
-  };
-  return { writes, withStore, settled: async () => new Promise((resolve) => setTimeout(resolve)) };
+vi.mock("./browser-store.ts");
+vi.mock("./download-save.ts");
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** A session that shows the stored game and its career, save 1, loaded by load 1. */
+const openCareer = async () => {
+  const opened = await openSession(await storedCareer(1));
+  opened.reply(done(1));
+  opened.reply(graphics(1, null));
+  return opened;
 };
 
-const done = (requestId: number): WorkerMessage => ({
-  type: "done",
-  requestId,
-  result: EMPTY_LOAD_RESULT,
-});
-/** A load's graphics message: one byte of graphics, or none. */
-const graphics = (requestId: number, byte: number | null): WorkerMessage => ({
-  type: "graphics",
-  requestId,
-  graphics: byte === null ? null : { bytes: Uint8Array.of(byte), entries: [] },
-});
-const save = (byte: number) => ({ dataBin: new Blob([Uint8Array.of(byte)]), paramSfo: new Blob() });
+/** The byte of the save the download button hands back, null for none. */
+const downloaded = async ({ session }: Awaited<ReturnType<typeof openSession>>) => {
+  session.downloadSave("DATA.BIN");
+  const save = vi.mocked(downloadSaveFile).mock.lastCall?.[0] ?? null;
+  return saveByte(save === null ? {} : { save });
+};
 
-describe("createSaveMemory", () => {
-  it("offers for download the save in use: restored, then a picked one that loaded, none once forgotten", () => {
-    const { withStore } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    const [stored, picked] = [save(1), save(2)];
-    expect(memory.current()).toBeNull();
-    memory.restored(stored);
-    memory.picked(picked);
-    memory.started(1);
-    expect(memory.current()).toBe(stored);
-    memory.finished(done(1));
-    expect(memory.current()).toBe(picked);
-    memory.forget();
-    expect(memory.current()).toBeNull();
+describe("the career save", () => {
+  it("offers for download the save in use, not one still loading, and none once forgotten", async () => {
+    const opened = await openCareer();
+    opened.session.pickSave(saveFiles(2));
+    expect(await downloaded(opened)).toBe(1);
+    opened.reply(done(2));
+    expect(await downloaded(opened)).toBe(2);
+    opened.session.forgetSave();
+    expect(await downloaded(opened)).toBeNull();
   });
 
-  it("stores a picked save once the latest load succeeds, even after a newer load took over", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.picked(save(1));
-    memory.started(1);
-    memory.started(2);
-    memory.finished(done(1));
-    await settled();
-    expect(writes).toEqual([]);
-    memory.finished(done(2));
-    await settled();
-    expect(writes).toEqual([[1]]);
+  it("is stored once the latest load succeeds, also when a newer load took over its own", async () => {
+    const { session, reply, stored } = await openSession();
+    session.pickGame(gameFile());
+    reply(done(1));
+    session.pickSave(saveFiles(1));
+    session.pickGame(gameFile("other.iso"));
+    reply(done(2));
+    expect(await stored("careerSave")).toBeUndefined();
+    reply(done(3));
+    expect(await stored("careerSave")).toEqual(savedCareer(1));
   });
 
-  it("does not bring back a forgotten save when its load finishes later", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.picked(save(1));
-    memory.started(1);
-    memory.forget();
-    memory.started(2);
-    memory.finished(done(1));
-    memory.finished(done(2));
-    await settled();
-    expect(writes).toEqual([null]);
+  it("does not come back once forgotten, from a load still running or a write under way", async () => {
+    const running = await openCareer();
+    running.session.pickSave(saveFiles(2));
+    running.session.forgetSave();
+    running.reply(done(2));
+    running.reply(done(3));
+    expect(running.posted.at(-1)?.save).toBeUndefined();
+    expect(await running.stored("careerSave")).toEqual({ schemaVersion: 1, value: null });
+    const writing = await openCareer();
+    writing.session.pickSave(saveFiles(2));
+    writing.reply(done(2));
+    writing.session.forgetSave();
+    expect(await writing.stored("careerSave")).toEqual({ schemaVersion: 1, value: null });
   });
 
-  it("does not write a save whose bytes were still being read when it was forgotten", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.picked(save(1));
-    memory.started(1);
-    memory.finished(done(1));
-    memory.forget();
-    await settled();
-    expect(writes).toEqual([null]);
+  it("waits for the next game when the game, not the save, fails", async () => {
+    const { session, posted, reply } = await openSession();
+    session.pickSave(saveFiles(1));
+    session.pickGame(gameFile());
+    reply(failed(1, "game"));
+    expect(posted).toHaveLength(1);
+    session.pickGame(gameFile("other.iso"));
+    expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("keeps a picked save for the next load when the game, not the save, fails", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.picked(save(1));
-    memory.started(1);
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "game", kind: "wrong-file" } });
-    memory.started(2);
-    memory.finished(done(2));
-    await settled();
-    expect(writes).toEqual([[1]]);
+  it("falls back to the stored one when a newly picked one fails", async () => {
+    const { session, posted, reply, stored } = await openCareer();
+    session.pickSave(saveFiles(2));
+    reply(failed(2, "save"));
+    expect(await stored("careerSave")).toEqual(savedCareer(1));
+    session.pickLocale(localeFiles());
+    expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("forgets the stored save when the latest load fails on the save", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.started(1);
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "save", kind: "not-career" } });
-    await settled();
-    expect(writes).toEqual([null]);
+  it("survives another game it does not fit, in the store and on screen", async () => {
+    const opened = await openCareer();
+    const { session, posted, reply, stored } = opened;
+    session.pickGame(gameFile("other.iso"));
+    expect(await saveByte(posted.at(-1))).toBe(1);
+    reply(failed(2, "save"));
+    expect(await stored("careerSave")).toEqual(savedCareer(1));
+    expect(await downloaded(opened)).toBe(1);
+    // The game that fits it, picked again, loads with it.
+    session.pickGame(gameFile());
+    expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("keeps the stored save when a newly picked save fails, and offers it for the next load", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    const stored = save(1);
-    memory.restored(stored);
-    memory.picked(save(2));
-    memory.started(1);
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "save", kind: "damaged" } });
-    await settled();
-    expect(writes).toEqual([]);
-    expect(memory.kept().save).toBe(stored);
+  it("gives way to the next game's own save, or to none, after it did not fit that game", async () => {
+    const { session, posted, reply } = await openCareer();
+    const other = gameFile("other.iso");
+    session.pickGame(other);
+    reply(failed(2, "save"));
+    session.pickSave(saveFiles(2));
+    expect(posted.at(-1)?.game).toBe(other);
+    expect(await saveByte(posted.at(-1))).toBe(2);
+    reply(failed(3, "save"));
+    session.forgetSave();
+    expect(posted.at(-1)?.game).toBe(other);
+    expect(posted.at(-1)?.save).toBeUndefined();
   });
 
-  it("does not erase the store when a newly picked save fails", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.picked(save(2));
-    memory.started(1);
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "save", kind: "damaged" } });
-    await settled();
-    expect(writes).toEqual([]);
-  });
-
-  it("offers no save once the stored save itself fails", () => {
-    const { withStore } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    memory.restored(save(1));
-    memory.started(1);
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "save", kind: "damaged" } });
-    expect(memory.kept()).toEqual({});
-  });
-
-  it("offers the save of the latest successful load, and none once it is forgotten", () => {
-    const { withStore } = recordingStore();
-    const memory = createSaveMemory(withStore);
-    const picked = save(1);
-    memory.picked(picked);
-    memory.started(1);
-    memory.finished(done(1));
-    expect(memory.kept().save).toBe(picked);
-    memory.forget();
-    expect(memory.kept()).toEqual({});
+  it("stays stored when the start fails on it: the game loads without it and says why", async () => {
+    const { posted, actions, reply, stored } = await openSession(await storedCareer(1));
+    reply(failed(1, "save"));
+    expect(posted).toHaveLength(2);
+    expect(posted[1]?.save).toBeUndefined();
+    expect(posted[1]?.game).toBe(posted[0]?.game);
+    // Not as the silent start, which would open the list over the message.
+    expect(actions.at(-1)).toEqual({
+      type: "load-started",
+      requestId: 2,
+      gameName: "stored.iso",
+      error: { stage: "save", kind: "damaged" },
+    });
+    reply(done(2));
+    expect(actions).toContainEqual({ type: "unused-save", held: true });
+    expect(await stored("careerSave")).toEqual(savedCareer(1));
   });
 });
 
-describe("createGameMemory", () => {
-  it("keeps a load that failed on the save as the game to reload", () => {
-    const { withStore } = recordingStore();
-    const memory = createGameMemory(withStore);
-    const source = new Blob(["a"]);
-    memory.started(1, { source, started: { gameName: "a.iso" } });
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "save", kind: "damaged" } });
-    expect(memory.reload()).toEqual({ source, started: { gameName: "a.iso" } });
+describe("the language file", () => {
+  it("is carried over to the load that takes over its own", async () => {
+    const { session, posted, reply } = await openCareer();
+    session.pickLocale(localeFiles());
+    session.pickSave(saveFiles(2));
+    expect(posted.at(-1)?.locale?.code).toBe("de");
+    session.forgetSave();
+    expect(posted.at(-1)?.locale?.code).toBe("de");
+    session.pickGame(gameFile("other.iso"));
+    expect(posted.at(-1)?.locale?.code).toBe("de");
+    reply(done(5));
+    session.pickSave(saveFiles(3));
+    expect(posted.at(-1)?.locale).toBeUndefined();
   });
 
-  it("does not reload a game that failed itself", () => {
-    const { withStore } = recordingStore();
-    const memory = createGameMemory(withStore);
-    memory.started(1, { source: new Blob(["a"]), started: {} });
-    memory.finished({ type: "failed", requestId: 1, error: { stage: "game", kind: "wrong-file" } });
-    expect(memory.reload()).toBeNull();
+  it("that fails leaves the game and the save picked with it, which load without it", async () => {
+    const { session, posted, actions, reply } = await openCareer();
+    const other = gameFile("other.iso");
+    session.pickGame(other);
+    session.pickSave(saveFiles(2));
+    session.pickLocale(localeFiles());
+    reply(failed(4, "locale"));
+    expect(posted).toHaveLength(5);
+    expect(posted.at(-1)?.game).toBe(other);
+    expect(await saveByte(posted.at(-1))).toBe(2);
+    expect(posted.at(-1)?.locale).toBeUndefined();
+    expect(actions.at(-1)).toMatchObject({
+      type: "load-started",
+      error: { stage: "locale", kind: "damaged" },
+    });
   });
 
-  it("ignores a superseded load: it neither becomes the game to reload nor goes to the store", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createGameMemory(withStore);
-    const [a, b] = [new Blob(["a"]), new Blob(["b"])];
-    memory.started(1, { source: a, started: { gameName: "a.iso" } });
-    memory.started(2, { source: b, started: { gameName: "b.iso" } });
-    expect(memory.reload()?.source).toBe(b);
-    memory.finished(done(2));
-    memory.finished(done(1));
-    memory.finished(graphics(2, null));
-    await settled();
-    expect(writes).toEqual(["b.iso"]);
-    const reloaded = memory.reload();
-    expect(reloaded?.started).toEqual({});
-    expect(await reloaded?.source.arrayBuffer()).toEqual(Uint8Array.of(9).buffer);
+  it("loads without a save that fails, when no game waits for a corrected one", async () => {
+    const { session, posted, reply } = await openCareer();
+    session.pickLocale(localeFiles());
+    session.pickSave(saveFiles(2));
+    reply(failed(3, "save"));
+    expect(posted).toHaveLength(4);
+    expect(posted.at(-1)?.locale?.code).toBe("de");
+    expect(await saveByte(posted.at(-1))).toBe(1);
   });
 
-  it("stores the latest load's graphics, not a superseded load's, and keeps them for a load without", async () => {
-    const { writes, withStore, settled } = recordingStore();
-    const memory = createGameMemory(withStore);
-    memory.started(1, { source: new Blob(["a"]), started: { gameName: "a.iso" } });
-    memory.started(2, { source: new Blob(["b"]), started: { gameName: "b.iso" } });
-    memory.finished(graphics(1, 1));
-    memory.finished(graphics(2, 2));
-    memory.started(3, { source: new Blob(["c"]), started: { gameName: "fifa.db" } });
-    memory.finished(graphics(3, null));
-    await settled();
-    expect(writes).toEqual([[2]]);
+  it("that fails alone starts no further load", async () => {
+    const { session, posted, actions, reply } = await openCareer();
+    session.pickLocale(localeFiles());
+    reply(failed(2, "locale"));
+    expect(posted).toHaveLength(2);
+    expect(actions.at(-1)).toMatchObject({ type: "load-failed", requestId: 2 });
   });
 
-  it("reloads the picked file until its graphics arrived, so a save picked meanwhile keeps them", () => {
-    const memory = createGameMemory(recordingStore().withStore);
-    const iso = new Blob(["iso"]);
-    memory.started(1, { source: iso, started: { gameName: "a.iso" } });
-    memory.finished(done(1));
-    expect(memory.reload()).toEqual({ source: iso, started: { gameName: "a.iso" } });
-    memory.finished(graphics(1, null));
-    expect(memory.reload()?.source).not.toBe(iso);
-    expect(memory.reload()?.started).toEqual({});
+  it("still loads, with the shown game, when another game picked after it fails", async () => {
+    const { session, posted, reply } = await openCareer();
+    session.pickLocale(localeFiles());
+    session.pickGame(gameFile("other.iso"));
+    reply(failed(3, "game"));
+    expect(posted).toHaveLength(4);
+    expect(posted.at(-1)?.locale?.code).toBe("de");
+    expect(await saveByte(posted.at(-1))).toBe(1);
+  });
+});
+
+describe("the game", () => {
+  it("that failed itself is not loaded again", async () => {
+    const { session, posted, reply } = await openSession();
+    session.pickGame(gameFile());
+    reply(failed(1, "game"));
+    session.pickLocale(localeFiles());
+    expect(posted).toHaveLength(1);
+  });
+
+  it("of a superseded load is neither stored nor loaded again", async () => {
+    const { session, posted, reply, stored } = await openSession();
+    session.pickGame(gameFile("a.iso"));
+    session.pickGame(gameFile("b.iso"));
+    reply(done(2));
+    reply(done(1));
+    reply(graphics(2, null));
+    expect(await stored("gameDb")).toMatchObject({ value: { name: "b.iso" } });
+    session.pickSave(saveFiles(1));
+    // From the fifa.db the load read, not from the picked file.
+    expect(await posted.at(-1)?.game.arrayBuffer()).toEqual(Uint8Array.of(9).buffer);
+  });
+
+  it("is read from the picked file until its graphics arrive, so a file picked meanwhile keeps them", async () => {
+    const { session, posted, reply } = await openSession();
+    const iso = gameFile();
+    session.pickGame(iso);
+    reply(done(1));
+    session.pickSave(saveFiles(1));
+    expect(posted.at(-1)?.game).toBe(iso);
+    reply(failed(2, "save"));
+    session.pickLocale(localeFiles());
+    expect(posted.at(-1)?.game).toBe(iso);
+    reply(failed(3, "locale"));
+    session.pickSave(saveFiles(2));
+    expect(posted.at(-1)?.game).toBe(iso);
+  });
+
+  it("stores and shows the graphics of the shown game only, also after a later load failed", async () => {
+    const { session, actions, reply, stored } = await openSession();
+    session.pickGame(gameFile("a.iso"));
+    session.pickGame(gameFile("b.iso"));
+    reply(done(2));
+    reply(graphics(1, 1));
+    expect(await stored("graphics")).toBeUndefined();
+    session.pickSave(saveFiles(1));
+    reply(failed(3, "save"));
+    reply(graphics(2, 2));
+    expect(actions.at(-1)).toMatchObject({ type: "graphics-loaded" });
+    expect(await stored("graphics")).toMatchObject({ value: { bytes: Uint8Array.of(2) } });
+    session.pickGame(gameFile("fifa.db"));
+    reply(done(4));
+    reply(graphics(4, null));
+    expect(await stored("graphics")).toMatchObject({ value: { bytes: Uint8Array.of(2) } });
   });
 });

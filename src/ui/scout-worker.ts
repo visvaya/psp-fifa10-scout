@@ -1,7 +1,7 @@
 // The worker that parses the user's files off the UI thread: one WorkerRequest in, phase messages
 // and one result or failure out. It reads the picked files; loadScout decides what to read. It keeps
-// the latest career's list after signing unbuilt until a "signed" request asks for it. After a load's
-// result it reads the game's graphics: null for a bare fifa.db or when they cannot be read.
+// a career's list after signing unbuilt until a "signed" request asks for it. After a load's result it
+// reads the game's graphics: null for a bare fifa.db or when they cannot be read.
 import { readGameGraphics } from "../data/game-graphics.ts";
 import type { GraphicsPack } from "../data/game-graphics.ts";
 import { classifyLoadError, LoadFailure, loadScout } from "../logic/load-scout.ts";
@@ -37,36 +37,56 @@ const post = (message: WorkerMessage, transfer: Transferable[] = []): void => {
 
 /** The id of the latest load asked for: a load it superseded changes nothing here. */
 let latestLoad = 0;
+
+interface Loaded {
+  /** The list after signing, built only when the UI asks for it; undefined without a career. */
+  readonly build: SignedBuild | undefined;
+  /** The game whose graphics are still to be read; null once sent. */
+  readonly unread: LoadInput["game"] | null;
+}
 /**
- * The list after signing of the players the UI shows: those of the latest load that succeeded, built
- * only when the UI asks for it; null after a load without a career. A failed load leaves it.
+ * The loads that succeeded, by id: the one the UI shows, which every load request names, and any that
+ * ended after it, as the UI may have asked for another load before it heard.
  */
-let signed: SignedBuild | null = null;
+const loads = new Map<number, Loaded>();
 
 const handleSigned = (requestId: number, mode: ProfileMode): void => {
   let players: readonly Player[] | null = null;
   try {
-    players = signed?.(mode) ?? null;
+    players = loads.get(requestId)?.build?.(mode) ?? null;
   } catch {
     // A list that cannot be built leaves the players before signing; the UI says so.
   }
   post({ type: "signed", requestId, players, mode });
 };
 
-/** The game file's graphics, sent without a copy; a superseded load reads none. */
-const postGraphics = async (requestId: number, { game }: LoadInput): Promise<void> => {
-  if (requestId !== latestLoad) return;
+/**
+ * A load's graphics still to be read, sent without a copy. A newer load stops the reading; if it fails,
+ * the graphics of the game still shown are read again.
+ */
+const postGraphics = async (requestId: number): Promise<void> => {
+  const { build, unread: game = null } = loads.get(requestId) ?? {};
+  if (game === null) return;
+  const startedIn = latestLoad;
+  const stillWanted = () => latestLoad === startedIn;
   let graphics: GraphicsPack | null = null;
   try {
-    graphics = await readGameGraphics(game.read, game.size, () => requestId === latestLoad);
+    graphics = await readGameGraphics(game.read, game.size, stillWanted);
   } catch {
     // The tool works without them.
   }
+  if (!stillWanted()) return;
+  loads.set(requestId, { build, unread: null });
   post({ type: "graphics", requestId, graphics }, graphics === null ? [] : [graphics.bytes.buffer]);
 };
 
-const handle = async ({ requestId, ...request }: LoadRequest & { requestId: number }) => {
+const handle = async ({
+  requestId,
+  shown,
+  ...request
+}: Exclude<WorkerRequest, { readonly type: "signed" }>) => {
   latestLoad = requestId;
+  for (const id of loads.keys()) if (id !== shown) loads.delete(id);
   const career: { build?: SignedBuild } = {};
   const input = inputOf(request);
   try {
@@ -79,8 +99,9 @@ const handle = async ({ requestId, ...request }: LoadRequest & { requestId: numb
         career.build = build;
       },
     );
-    const kept = requestId === latestLoad && career.build !== undefined;
-    if (requestId === latestLoad) signed = career.build ?? null;
+    const latest = requestId === latestLoad;
+    if (latest) loads.set(requestId, { build: career.build, unread: input.game });
+    const kept = latest && career.build !== undefined;
     // The bytes go to the UI without a copy, which detaches them here; the list after signing still
     // reads the database, so a kept career's load sends a copy and keeps them.
     const gameDb = kept ? result.gameDb.slice() : result.gameDb;
@@ -88,9 +109,10 @@ const handle = async ({ requestId, ...request }: LoadRequest & { requestId: numb
   } catch (error) {
     const failure = error instanceof LoadFailure ? error.error : classifyLoadError("game", error);
     post({ type: "failed", requestId, error: failure });
+    if (requestId === latestLoad) await postGraphics(shown);
     return;
   }
-  await postGraphics(requestId, input);
+  await postGraphics(requestId);
 };
 
 globalThis.addEventListener("message", ({ data }: MessageEvent<WorkerRequest>) => {

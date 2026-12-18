@@ -1,12 +1,8 @@
-// What the file loads leave in the local store: the fifa.db and the graphics of a picked game file, and
-// the career save.
-// Loads can overlap (a newer pick supersedes an older load), so only the latest load counts.
-import type { SaveFiles, WorkerMessage } from "../logic/load-scout.ts";
+// Which files the session holds and what the next load reads. A load brings everything picked since the
+// last good one, so a pick never depends on which load carried it; only the latest load's end counts.
+// Pure: use-scout-files.ts starts the loads and writes the store.
+import type { LoadError, LoadRequest, SaveFiles, WorkerMessage } from "../logic/load-scout.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
-import type { ScoutStore } from "../logic/scout-store.ts";
-
-export type MemoryStore = Pick<ScoutStore, "saveCareerSave" | "saveGameDb" | "saveGraphics">;
-export type WithStore = (run: (opened: MemoryStore) => Promise<void>) => void;
 
 /** How a load started: a picked file's name, or the stored game with its name. */
 export type LoadStarted = Pick<
@@ -14,113 +10,131 @@ export type LoadStarted = Pick<
   "restored" | "gameName"
 >;
 
-export type GameLoad = { readonly source: Blob; readonly started: LoadStarted };
+/** A load's end; its phases, its graphics and the list after signing end none. */
+export type LoadEnd = Extract<WorkerMessage, { readonly type: "done" | "failed" }>;
 
-/** A load's end; its phases and the list after signing end none. */
-const endsLoad = (
-  message: WorkerMessage,
-): message is Extract<WorkerMessage, { readonly type: "done" | "failed" }> =>
-  message.type === "done" || message.type === "failed";
+interface GameLoad {
+  readonly source: Blob;
+  readonly started: LoadStarted;
+}
 
-const bytes = async ({ dataBin, paramSfo }: SaveFiles<Blob>): Promise<SaveFiles<Uint8Array>> => ({
-  dataBin: new Uint8Array(await dataBin.arrayBuffer()),
-  paramSfo: new Uint8Array(await paramSfo.arrayBuffer()),
+interface Picked {
+  readonly game?: GameLoad;
+  /** null: the game loads without a save, as the stored one does not fit it. */
+  readonly save?: SaveFiles<Blob> | null;
+  readonly locale?: NonNullable<LoadRequest["locale"]>;
+}
+
+export interface SessionFiles {
+  /** The latest load that succeeded: what the screen shows. */
+  readonly shown: {
+    readonly requestId: number;
+    /** A picked file until its graphics are read, then the fifa.db read from it. */
+    readonly game: GameLoad;
+    readonly gameDb: Blob;
+    readonly save: SaveFiles<Blob> | null;
+  } | null;
+  /** What no load has succeeded with or failed on yet. */
+  readonly picked: Picked;
+  /** The save in the store: only a newer good save or the user removes it. */
+  readonly stored: SaveFiles<Blob> | null;
+}
+
+export const NO_FILES: SessionFiles = { shown: null, picked: {}, stored: null };
+
+/** A picked game is tried with the save picked for it, else with the stored one. */
+export const withGame = (files: SessionFiles, game: GameLoad): SessionFiles => ({
+  ...files,
+  picked: { ...files.picked, game, save: files.picked.save ?? files.stored },
+});
+
+/** Without any save: a pick still loading does not come back either. */
+export const withoutSave = ({ shown, picked }: SessionFiles): SessionFiles => ({
+  shown: shown && { ...shown, save: null },
+  picked: { ...picked, save: null },
+  stored: null,
+});
+
+/** What the next load reads, and the one that runs; null without a game. */
+export const nextLoad = ({
+  shown,
+  picked,
+}: SessionFiles): (LoadRequest & { readonly started: LoadStarted }) | null => {
+  const game = picked.game ?? shown?.game;
+  if (game === undefined) return null;
+  const save = picked.save === undefined ? (shown?.save ?? null) : picked.save;
+  return {
+    game: game.source,
+    started: game.started,
+    ...(save && { save }),
+    ...(picked.locale && { locale: picked.locale }),
+  };
+};
+
+/** The name of a game the user picked, which the store keeps it under; undefined for any other. */
+export const pickedName = ({ restored, gameName }: LoadStarted): string | undefined =>
+  restored === true ? undefined : (gameName ?? undefined);
+
+const loadDone = (files: SessionFiles, requestId: number, gameDb: Blob): SessionFiles => {
+  const { save = null } = nextLoad(files) ?? {};
+  const read = files.picked.game ?? files.shown?.game;
+  const fromFile = read !== undefined && pickedName(read.started) !== undefined;
+  const game = fromFile ? read : { source: gameDb, started: {} };
+  return { shown: { requestId, game, gameDb, save }, picked: {}, stored: save ?? files.stored };
+};
+
+/** The shown game's graphics are read, or it has none: from now on its fifa.db is enough. */
+export const graphicsRead = ({ shown, ...files }: SessionFiles): SessionFiles => ({
+  ...files,
+  shown: shown && { ...shown, game: { source: shown.gameDb, started: {} } },
 });
 
 /**
- * Keeps the store's career save in step: a picked save is stored once the latest load succeeds (it
- * carries over to a load that supersedes its own), a stored save the latest load fails on is dropped
- * while a newly picked one leaves the stored save in place, and a forgotten save never comes back from
- * a load still running. kept: the save in the store as the save for the next load, which a picked save
- * that failed falls back to; restored records the save read from the store and returns it the same way.
+ * The files after the latest load failed, without the one it failed on, and whether to load the rest
+ * at once. A game whose save failed waits for a corrected one, unless nothing shows and the save is the
+ * stored one: then the game loads without it, and the save stays in the store. Only a load without a
+ * file it had starts again, so failures end.
  */
-export const createSaveMemory = (withStore: WithStore) => {
-  let picked: SaveFiles<Blob> | null = null;
-  let unsaved: SaveFiles<Blob> | null = null;
-  let kept: SaveFiles<Blob> | null = null;
-  let latest = 0;
-  /** Counts forgets, so a write whose bytes were still being read when the save was forgotten is dropped. */
-  let forgets = 0;
-  return {
-    forget: () => {
-      [picked, unsaved, kept, forgets] = [null, null, null, forgets + 1];
-      withStore(async (opened) => opened.saveCareerSave(null));
-    },
-    picked: (save: SaveFiles<Blob> | undefined) => {
-      picked = save ?? null;
-    },
-    restored: (save: SaveFiles<Blob>) => {
-      kept = save;
-      return { save };
-    },
-    kept: () => (kept === null ? {} : { save: kept }),
-    /** The save whose career shows, for download; a pick still loading or failed is not it. */
-    current: () => kept,
-    started: (requestId: number) => {
-      [unsaved, picked, latest] = [picked ?? unsaved, null, requestId];
-    },
-    finished: (message: WorkerMessage) => {
-      if (!endsLoad(message) || message.requestId !== latest) return;
-      const save = unsaved;
-      const savesFailed = message.type === "failed" && message.error.stage === "save";
-      // A load that failed before the save keeps it for the next one.
-      if (message.type === "done" || savesFailed) unsaved = null;
-      if (savesFailed && save === null) {
-        kept = null;
-        withStore(async (opened) => opened.saveCareerSave(null));
-      } else if (message.type === "done" && save !== null) {
-        const before = forgets;
-        kept = save;
-        withStore(async (opened) => {
-          const data = await bytes(save);
-          if (forgets === before) await opened.saveCareerSave(data);
-        });
-      }
-    },
-  };
+const loadFailed = (
+  files: SessionFiles,
+  { stage }: LoadError,
+): { readonly files: SessionFiles; readonly again: boolean } => {
+  const { shown, stored } = files;
+  const { game, save, locale } = files.picked;
+  const language = locale && { locale };
+  if (stage === "locale") {
+    const picked = { ...(game && { game }), ...(save !== undefined && { save }) };
+    return { files: { ...files, picked }, again: Object.keys(picked).length > 0 };
+  }
+  if (stage === "game") {
+    // The stored save was only tried with the game that failed.
+    const picked = { ...(save && save !== stored && { save }), ...language };
+    // Without a picked game it was the worker that failed.
+    const again = game !== undefined && Object.keys(picked).length > 0;
+    return { files: { ...files, picked }, again };
+  }
+  // The shown game has its own save to go back to.
+  if (game === undefined)
+    return { files: { ...files, picked: { ...language } }, again: Boolean(save && locale) };
+  if (save !== stored)
+    return { files: { ...files, picked: { game, save: stored, ...language } }, again: false };
+  if (shown !== null)
+    return { files: { ...files, picked: { game, save: null, ...language } }, again: false };
+  // No longer the silent start with the stored game: the files screen shows what failed.
+  const { restored: _restored, ...started } = game.started;
+  const picked = { game: { ...game, started }, save: null, ...language };
+  return { files: { ...files, picked }, again: true };
 };
 
-/**
- * The game to load again when a save or language file is picked (the load in progress or the one that
- * failed on the save, else the last good fifa.db), and the fifa.db of the latest load from a picked
- * file, stored under that file's name, with the graphics that load read after it (a load without them
- * leaves the stored ones). Until those graphics arrive, a reload reads the picked file again: from the
- * fifa.db alone it would supersede the load and stop the graphics.
- */
-export const createGameMemory = (withStore: WithStore) => {
-  const fromFile = new Map<number, string>();
-  let [inFlight, latest, game]: [GameLoad | null, number, Blob | null] = [null, 0, null];
-  /** The latest load from a picked file whose graphics have not arrived yet. */
-  let awaiting: { readonly requestId: number; readonly load: GameLoad } | null = null;
-  return {
-    started: (requestId: number, load: GameLoad) => {
-      [inFlight, latest] = [load, requestId];
-      const { restored, gameName } = load.started;
-      if (restored === undefined && typeof gameName === "string") fromFile.set(requestId, gameName);
-    },
-    finished: (message: WorkerMessage) => {
-      if (message.type === "graphics") {
-        if (message.requestId === awaiting?.requestId) awaiting = null;
-        const { graphics } = message;
-        if (message.requestId === latest && graphics !== null)
-          withStore(async (opened) => opened.saveGraphics(graphics));
-        return;
-      }
-      if (!endsLoad(message)) return;
-      const name = fromFile.get(message.requestId);
-      fromFile.delete(message.requestId);
-      if (message.requestId !== latest) return;
-      // A load that failed on the save had a good game: a corrected save loads it again.
-      if (message.type === "failed" && message.error.stage === "save") return;
-      const load = inFlight;
-      inFlight = null;
-      if (message.type !== "done") return;
-      if (name !== undefined && load !== null) awaiting = { requestId: latest, load };
-      game = new Blob([message.result.gameDb.slice()]);
-      if (name !== undefined)
-        withStore(async (opened) => opened.saveGameDb(message.result.gameDb, name));
-    },
-    reload: (): GameLoad | null =>
-      inFlight ?? awaiting?.load ?? (game === null ? null : { source: game, started: {} }),
-  };
-};
+/** The files after the latest load, and whether to load again at once. */
+export const loadEnded = (files: SessionFiles, message: LoadEnd): ReturnType<typeof loadFailed> =>
+  message.type === "failed"
+    ? loadFailed(files, message.error)
+    : {
+        files: loadDone(files, message.requestId, new Blob([message.result.gameDb.slice()])),
+        again: false,
+      };
+
+/** The app keeps a save that the shown players do not use: it waits for a game, or does not fit it. */
+export const holdsUnusedSave = ({ shown, picked, stored }: SessionFiles): boolean =>
+  (picked.save ?? stored) !== null && (shown?.save ?? null) === null;
