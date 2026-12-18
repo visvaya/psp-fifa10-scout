@@ -1,0 +1,73 @@
+{
+  "minimumReleaseAgeDays": 7,
+  "items": [
+    { "name": "npm packages", "mechanism": "dependabot", "where": "dependabot.yml: npm, /" },
+    {
+      "name": "Wrangler (deployment tool)",
+      "mechanism": "dependabot",
+      "where": "dependabot.yml: npm, /deploy"
+    },
+    {
+      "name": "GitHub Actions",
+      "mechanism": "dependabot",
+      "where": "dependabot.yml: github-actions, /"
+    },
+    {
+      "name": "gitleaks image",
+      "mechanism": "dependabot",
+      "where": "dependabot.yml: docker, /.github/gitleaks"
+    },
+    {
+      "name": "gitleaks archive (artifact scan)",
+      "mechanism": "dependabot",
+      "where": "follows the gitleaks image: scripts/gitleaks-pins.test.ts fails until .github/gitleaks/linux-x64.sha256 names the same version"
+    },
+    {
+      "name": "actionlint image",
+      "mechanism": "dependabot",
+      "where": "dependabot.yml: docker, /.github/actionlint"
+    },
+    {
+      "name": "Playwright image (ci.yml, web-vitals.yml)",
+      "mechanism": "dependabot",
+      "where": "follows @playwright/test: scripts/check-playwright-image.ts fails until the image has the same version"
+    },
+    {
+      "name": "zizmor",
+      "mechanism": "job",
+      "check": {
+        "file": ".github/workflows/security.yml",
+        "pattern": "^ +ZIZMOR_VERSION: ([0-9.]+)",
+        "pypi": "zizmor"
+      },
+      "howToBump": "update ZIZMOR_VERSION and ZIZMOR_SHA256 (manylinux x86_64 wheel on PyPI)"
+    },
+    {
+      "name": "pnpm (packageManager)",
+      "mechanism": "job",
+      "check": {
+        "file": "package.json",
+        "pattern": "\"packageManager\": \"pnpm@([0-9.]+)\"",
+        "npm": "pnpm"
+      },
+      "howToBump": "set packageManager in package.json and deploy/package.json to the new version, run pnpm install in both and the gate"
+    },
+    {
+      "name": "Node patch release",
+      "mechanism": "check-latest",
+      "where": ".nvmrc holds the major line; every setup-node step has check-latest"
+    },
+    { "name": "Node floor (engines.node)", "mechanism": "job", "check": { "nodeFloor": true } },
+    {
+      "name": "Node major line (end of support)",
+      "mechanism": "job",
+      "check": { "file": ".nvmrc", "pattern": "^ *v?([0-9]+)", "eol": "nodejs" },
+      "howToBump": "move .nvmrc, engines.node in package.json and deploy/package.json, @types/node and the version in README.md and CONTRIBUTING.md to the newest LTS line, then run the gate"
+    },
+    {
+      "name": "Dependency overrides (pnpm-workspace.yaml)",
+      "mechanism": "manual",
+      "where": "the comment above them names the trigger: every Stryker or markdownlint-cli2 update, 2027-02-01 at the latest"
+    }
+  ]
+}

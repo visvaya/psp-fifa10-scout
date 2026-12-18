@@ -301,8 +301,9 @@ export default defineConfig({
     },
     // Files shared by several repositories, kept the same in each: their shape is decided at their source.
     {
-      files: ["scripts/check-comment-language.mjs"],
+      files: ["scripts/check-comment-language.mjs", "scripts/check-freshness.mjs"],
       rules: {
+        complexity: "off",
         "oxc/no-map-spread": "off",
       },
     },

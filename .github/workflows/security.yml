@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 10
     # gitleaks and actionlint run from images pinned by tag and digest in .github/gitleaks and
     # .github/actionlint, which Dependabot updates. zizmor is pinned by hand with a checksum: Dependabot does
-    # not bump a tool installed in a run step, so scripts/check-pinned-tools.ts reports newer releases
+    # not bump a tool installed in a run step, so scripts/check-freshness.mjs reports newer releases
     # (weekly, below).
     env:
       # Checksum of the manylinux x86_64 wheel on PyPI.
@@ -74,7 +74,7 @@ jobs:
           "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic .github/workflows .github/actions \
             .github/dependabot.yml
       # The CI workflow audits production dependencies on every push and pull request; the scheduled
-      # run repeats it for advisories published since, and reports newer releases of the tools above.
+      # run repeats it for advisories published since, and reports what no bot updates and has fallen behind.
       # Only when this workflow runs on its own: called from CI, github.workflow is "CI".
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: ${{ !cancelled() && github.workflow == 'Security' }}
@@ -87,6 +87,7 @@ jobs:
       - name: Audit production dependencies
         if: ${{ !cancelled() && github.workflow == 'Security' }}
         run: pnpm audit --prod
-      - name: Hand-pinned tools are current
+      # .github/freshness.json lists every versioned item of the repository with what keeps it current.
+      - name: Versions no bot updates are current
         if: ${{ !cancelled() && github.workflow == 'Security' }}
-        run: node scripts/check-pinned-tools.ts
+        run: node scripts/check-freshness.mjs

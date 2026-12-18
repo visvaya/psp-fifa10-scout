@@ -9,6 +9,8 @@
     ".scratch",
     "scripts/check-comment-language.mjs",
     "scripts/check-comment-language.test.mjs",
-    "scripts/comment-language.json"
+    "scripts/comment-language.json",
+    "scripts/check-freshness.mjs",
+    "scripts/check-freshness.test.mjs"
   ]
 }
