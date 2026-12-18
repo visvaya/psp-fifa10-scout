@@ -82,9 +82,12 @@ const roleFacts = (player: Player, showPotential: boolean): readonly Fact[] => [
 /** The season so far, career only. */
 export const CareerFacts = ({
   player,
+  today,
   showPotential,
 }: {
   player: Player;
+  /** The player before any profile, whose OVR the next level-up goes by. */
+  today: Player;
   showPotential: boolean;
 }) => (
   <section aria-labelledby="career-title">
@@ -102,7 +105,7 @@ export const CareerFacts = ({
           (key) => player.positionGroup === "goalkeeper" || !CLEAN_SHEETS.has(key),
         ).flatMap((key) => known(RANGE_LABELS[key], count(player[key]))),
         ...known(RANGE_LABELS.injuryDays, count(player.injuryDays), FIELD_HELP.injuryDays),
-        ...levelUpFacts(player, showPotential),
+        ...levelUpFacts(today, showPotential),
         [FLAG_LABELS.transferListed, yesNo(player.transferListed), FIELD_HELP.transferListed],
         [FLAG_LABELS.loanListed, yesNo(player.loanListed), FIELD_HELP.loanListed],
         ...(player.clubWillSell === null

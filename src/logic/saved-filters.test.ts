@@ -77,6 +77,15 @@ describe("usesPotential", () => {
     expect(usesPotential(set("A"))).toBe(false);
     expect(usesPotential({ ...set("A"), filters: { ranges: { growth: undefined } } })).toBe(false);
     expect(usesPotential({ ...set("A"), filters: { ranges: { growth: { min: 5 } } } })).toBe(true);
+    const positionRating = { code: 3, min: 60 };
+    expect(usesPotential({ ...set("A"), filters: { positionRating } })).toBe(false);
+    expect(
+      usesPotential({
+        ...set("A"),
+        filters: { positionRating: { ...positionRating, peak: { min: 70 } } },
+      }),
+    ).toBe(true);
+    expect(usesPotential({ ...set("A"), filters: { peakAtBest: true } })).toBe(true);
     expect(usesPotential({ ...set("A"), sort: { key: "peak", direction: "descending" } })).toBe(
       true,
     );

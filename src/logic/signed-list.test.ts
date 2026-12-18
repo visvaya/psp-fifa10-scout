@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { initialScoutState, scoutReducer } from "./scout-state.ts";
+import { DEFAULT_SORT, initialScoutState, scoutReducer } from "./scout-state.ts";
 import type { Preferences, ScoutState } from "./scout-state.ts";
 import { offerTerms } from "./offer.ts";
 import { canResetSettings } from "./settings-reset.ts";
+import { OUTSIDE_ELEVEN } from "./roles.ts";
 import { needsSignedList, profileModeOf, shownPlayers } from "./signed-list.ts";
 import { TEST_CAREER, testPlayer } from "./test-support/player-fixtures.ts";
 
@@ -130,6 +131,25 @@ describe("the list after signing", () => {
     const four = scoutReducer(ready, { type: "transfer-years-chosen", years: 4 });
     expect(shownPlayers(four)?.[0]?.transferWage).toBe(needed(4));
     expect(needed(4)).not.toBe(needed(2));
+  });
+
+  it("sorts by the wage after a transfer only while its profile is on", () => {
+    const sort = { key: "transferWage", direction: "descending" } as const;
+    const on = scoutReducer(switched(loaded(initialScoutState)), {
+      type: "sort-changed",
+      key: "transferWage",
+    });
+    expect(on.sort.key).toBe("transferWage");
+    const off = switched(on, false);
+    expect(off.sort).toEqual(DEFAULT_SORT);
+    const moved = switched(scoutReducer(on, { type: "sort-changed", key: "age" }), false);
+    expect(scoutReducer(moved, { type: "undo" }).sort).toEqual(DEFAULT_SORT);
+    const filterSets = [{ name: "A", filters: {}, sort }];
+    const load = { type: "filter-set-loaded", name: "A" } as const;
+    expect(scoutReducer({ ...off, filterSets }, load).sort).toEqual(DEFAULT_SORT);
+    expect(scoutReducer({ ...on, filterSets }, load).sort).toEqual(sort);
+    expect(restore({ sort }).sort).toEqual(DEFAULT_SORT);
+    expect(restore({ sort, afterSigning: true }).sort).toEqual(sort);
   });
 
   // CodeRabbit on #204: a hidden range would leave every player out, with no control to clear it.
@@ -277,5 +297,55 @@ describe("the profile at the peak", () => {
     const atPeak = testPlayer({ id: 1, potential: 84, price: 20_000_000, priceEuro: 20_000_000 });
     const ready = built(peak(potential(loaded(initialScoutState))), [atPeak]);
     expect(shownPlayers(ready)?.map((player) => player.price)).toEqual([20_000_000]);
+  });
+
+  it("keeps the price at the peak in both profiles for a player without values at the user's club", () => {
+    const atPeak = testPlayer({ id: 1, potential: 84, price: 20_000_000, priceEuro: 20_000_000 });
+    const both = peak(potential(switched(loaded(initialScoutState))));
+    expect(shownPlayers(built(both, [atPeak]))?.map((player) => player.price)).toEqual([
+      20_000_000,
+    ]);
+    // The potential hidden, the peak does not show: today's money again.
+    expect(moneyShown(built(potential(both, false), [atPeak]))).toEqual([
+      { price: 15_000_000, wage: 8700 },
+    ]);
+  });
+
+  it("prices him in both profiles for the contract he wants in the season of his peak", () => {
+    // Born 1984, retiring at 35: eight seasons on, in 2018, one year is left of the two he wants today.
+    const atPeak = testPlayer({
+      id: 1,
+      age: BEFORE.age + 8,
+      signedValuesEuro: [1_000_000, 2_000_000, 3_000_000, 4_000_000, 5_000_000],
+      signedWageEuro: 10_000,
+    });
+    const both = peak(potential(switched(loaded(initialScoutState))));
+    expect(moneyShown(built(both, [atPeak]))).toEqual([{ price: 1_000_000, wage: 10_000 }]);
+  });
+
+  it("keeps the role, the state, the best eleven, the stars and the level-up of today", () => {
+    const today = {
+      role: 3 * 1024,
+      roleName: "3. GK",
+      squadState: "toLoan",
+      bestEleven: 0,
+      bestElevenName: "GK",
+      clubStars: 2,
+      levelUpPoints: 4,
+    } as const;
+    const inProfile = testPlayer({
+      ...AFTER,
+      role: 1024,
+      roleName: "1. GK",
+      squadState: "toSell",
+      bestEleven: OUTSIDE_ELEVEN,
+      bestElevenName: null,
+      clubStars: 4,
+      levelUpPoints: 0,
+    });
+    const career = { ...loaded(initialScoutState), players: [{ ...BEFORE, ...today }] };
+    for (const state of [switched(career), peak(potential(career))]) {
+      expect(shownPlayers(built(state, [inProfile]))).toMatchObject([{ potential: 84, ...today }]);
+    }
   });
 });

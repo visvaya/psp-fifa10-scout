@@ -55,7 +55,7 @@ describe("column visibility", () => {
           sortKey: "name",
         }),
         state.columns,
-        { showPotential: false, ratingCode: null, career: false },
+        { showPotential: false, ratingCode: null, career: false, afterSigning: false },
       );
     expect(columns({})).toEqual(["overall"]);
     expect(columns({ height: { min: 180 } })).toEqual(["overall", "height"]);

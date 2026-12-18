@@ -27,7 +27,8 @@ export const BarDialogs = (props: {
       />
       {myTeamId === null || career === null ? null : (
         <ClubButton
-          players={players}
+          // Today's players, whatever profile the list shows; no game language changes a player's name.
+          players={state.players ?? players}
           myTeamId={myTeamId}
           career={career}
           showPotential={state.showPotential}

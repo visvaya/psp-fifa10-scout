@@ -102,6 +102,17 @@ export const elevenNameOf = (
   return code === null ? null : nameOf(code);
 };
 
+/**
+ * Whether a role value, target or place in the best eleven exists under this formation: one of its
+ * slots, a place of the team sheet outside it (roleOf), or OUTSIDE_ELEVEN; none without a formation.
+ */
+export const inFormation = (value: number, codes: readonly number[]): boolean => {
+  if (value === OUTSIDE_ELEVEN) return codes.length > 0;
+  const code = value % CODE_SPAN;
+  const index = Math.floor((value % NUMBER_SPAN) / CODE_SPAN);
+  return codes.includes(code) ? codes[index] === code : codes.length > 0 && index === codes.length;
+};
+
 const numberOf = (value: number): number => Math.floor(value / NUMBER_SPAN);
 
 /** "2. CB": the number and the slot's position, named by `nameOf`; null for none. */

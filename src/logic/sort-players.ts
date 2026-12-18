@@ -10,6 +10,7 @@ import { POSITION_GROUPS } from "./positions.ts";
 import { SQUAD_STATES } from "./roles.ts";
 import { SEASON_STAT_KEYS } from "./season-stats.ts";
 import type { Player } from "./players.ts";
+import type { ScoutSort } from "./scout-state.ts";
 import type { AttributeName } from "./attributes.ts";
 
 type Scalar = number | string | boolean | null;
@@ -86,6 +87,8 @@ export const SORTABLE_KEYS: readonly SortKey[] = [
   // Yes / no fields start with yes, as numbers start high.
   ...FLAG_KEYS,
 ];
+
+export const DEFAULT_SORT: ScoutSort = { key: "overall", direction: "descending" };
 
 /** Values that reveal potential: they show only when the user asks for potential. */
 export const POTENTIAL_KEYS: ReadonlySet<SortKey> = new Set([

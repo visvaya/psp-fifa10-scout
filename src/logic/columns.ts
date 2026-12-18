@@ -53,13 +53,19 @@ export interface KeyContext {
   /** The position of the position rating filter; null without that filter. */
   readonly ratingCode: number | null;
   readonly career: boolean;
+  /** The profile after a transfer, which alone fills the wage after one. */
+  readonly afterSigning: boolean;
 }
 
-/** The potential's values need "show potential", the position rating's a chosen position, a career's a save. */
+/**
+ * The potential's values need "show potential", the position rating's a chosen position, a career's a
+ * save, the wage after a transfer its profile.
+ */
 export const isKeyAvailable = (key: SortKey, context: KeyContext): boolean =>
   (context.showPotential || !POTENTIAL_KEYS.has(key)) &&
   (context.ratingCode !== null || !RATING_SORT_KEYS.has(key)) &&
-  (context.career || !CAREER_KEYS.has(key));
+  (context.career || !CAREER_KEYS.has(key)) &&
+  (context.afterSigning || key !== "transferWage");
 
 /** The wide table's columns before the user's choice, the name first. */
 export const tableColumns = (options: {

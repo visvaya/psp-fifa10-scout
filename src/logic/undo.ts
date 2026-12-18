@@ -48,7 +48,7 @@ export const withUndo =
   (state: ScoutState, action: ScoutAction): ScoutState => {
     if (action.type === "undo") {
       const [last, ...older] = state.undo;
-      // A step from while the profile after a transfer showed can hold its wage range (CodeRabbit on #204).
+      // A step from while the profile after a transfer showed can hold its wage range (CodeRabbit on #204) or sort.
       return last === undefined ? state : withTransferWageShown({ ...state, ...last, undo: older });
     }
     const next = reducer(state, action);

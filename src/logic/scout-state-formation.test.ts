@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialScoutState, scoutReducer } from "./scout-state.ts";
 import type { ScoutState } from "./scout-state.ts";
+import { OUTSIDE_ELEVEN } from "./roles.ts";
 import { TEST_CAREER, testPlayer } from "./test-support/player-fixtures.ts";
 
 const LISTS = { role: [1056], squadState: ["toSell"], target: [1056], peakTarget: [2080] } as const;
@@ -43,5 +44,48 @@ describe("a load of another career save", () => {
         lists: { squadState: ["toSell"] },
       });
     }
+  });
+});
+
+describe("a filter set loaded after the formation changed", () => {
+  /** Slot values of 0, 3, 5: "1." at 3 (slot 1) and at 5 (slot 2), and a place at 4, outside it. */
+  const [AT_3, AT_5, OUTSIDE_AT_4] = [1024 + 32 + 3, 1024 + 64 + 5, 1024 + 96 + 4];
+  const lists = {
+    role: [AT_3, AT_5, OUTSIDE_AT_4],
+    target: [AT_5],
+    squadState: ["toSell"],
+  } as const;
+  const filters = { lists, excludedLists: { target: true } } as const;
+
+  const loadedSet = (codes: readonly number[], bestEleven: readonly number[] = []) =>
+    scoutReducer(
+      {
+        ...loadCareer(initialScoutState, codes),
+        filterSets: [
+          {
+            name: "A",
+            filters: bestEleven.length === 0 ? filters : { lists: { bestEleven } },
+            sort: initialScoutState.sort,
+          },
+        ],
+      },
+      { type: "filter-set-loaded", name: "A" },
+    );
+
+  it("keeps every value under the formation it was saved in", () => {
+    expect(loadedSet([0, 3, 5]).filters).toEqual(filters);
+  });
+
+  it("drops the values no slot gives now, the set itself kept", () => {
+    const back = loadedSet([0, 3, 4, 5]);
+    expect(back.filters).toEqual({ lists: { role: [AT_3], squadState: ["toSell"] } });
+    expect(back.filterSets?.[0]?.filters).toEqual(filters);
+  });
+
+  it("keeps the players outside the best eleven under any formation, and none without one", () => {
+    expect(loadedSet([0, 4], [32 + 3, OUTSIDE_ELEVEN]).filters).toEqual({
+      lists: { bestEleven: [OUTSIDE_ELEVEN] },
+    });
+    expect(loadedSet([], [OUTSIDE_ELEVEN]).filters).toEqual({});
   });
 });

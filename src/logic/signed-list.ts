@@ -1,6 +1,7 @@
 // "Profil po transferze" and "Profil w szczycie" (roadmap 56(c), 123): the list with every player outside
-// the user's squad as the game rates him once signed (buildPlayers, afterSigning), priced at the user's
-// club, and every player in the season of his peak (atPeak), alone or together. View settings like the
+// the user's squad, but loaned ones, as the game rates him once signed (buildPlayers, afterSigning),
+// priced at the user's club, and every player in the season of his peak (atPeak), alone or together. What
+// describes today's squad (todayOf) stays from the list before the profile. View settings like the
 // columns: kept in the preferences, out of the filters, the sets and undo. The worker builds that list
 // only while a profile is on, once per load and profile, and the state keeps it beside the players, its
 // best peak ties and currency shown as theirs.
@@ -12,6 +13,7 @@ import type { Player } from "./players.ts";
 import type { ProfileMode } from "./player-rating.ts";
 import { compactFilters } from "./filter-changes.ts";
 import type { ScoutState } from "./scout-state.ts";
+import { DEFAULT_SORT } from "./sort-players.ts";
 import { tiesBroken } from "./tie-order.ts";
 
 /** Asked for and not built yet, failed, or built. */
@@ -68,23 +70,43 @@ const SIGNING_ACTIONS: ReadonlySet<string> = new Set([
 export const isSigningAction = (action: { readonly type: string }): action is SigningAction =>
   SIGNING_ACTIONS.has(action.type);
 
+/** The fields that describe today's squad, club and level-up, which no profile changes. */
+const todayOf = ({
+  role,
+  roleName,
+  squadState,
+  bestEleven,
+  bestElevenName,
+  clubStars,
+  levelUpPoints,
+}: Player) => ({
+  role,
+  roleName,
+  squadState,
+  bestEleven,
+  bestElevenName,
+  clubStars,
+  levelUpPoints,
+});
+
 /**
- * The built list with each player's money at the user's club (roadmap 56(c)): his value there for the
- * chosen contract length, else the one he wants, and the market wage there. Players without values there
- * (the user's squad, loaned players) keep their money before signing.
+ * The built list with today's fields (todayOf) and, after a transfer, each player's money at the user's
+ * club (roadmap 56(c)): his value there for the chosen contract length, else the one he wants, and the
+ * market wage there. Players without values there (the user's squad, loaned players) keep their money
+ * before signing, or at the peak the one the worker priced in that season.
  */
-const withMoneyAfter = (state: ScoutState, built: readonly Player[]): readonly Player[] => {
-  // At the peak alone the worker priced every player himself, in that season.
-  if (state.afterSigning !== true) return built;
+const withTodayAndMoney = (state: ScoutState, built: readonly Player[]): readonly Player[] => {
+  const { afterSigning, atPeak } = profileModeOf(state);
   const before = beforeSigning(state);
   return built.map((player) => {
     const known = before.get(player.id);
     if (known === undefined) return player;
+    const shown = { ...player, ...todayOf(known) };
     const { signedValuesEuro: values, signedWageEuro: wageEuro } = player;
-    const years = transferYearsOf(state, known);
-    if (values === null || wageEuro === null || years === null)
-      return { ...player, ...moneyOf(known) };
-    return { ...player, priceEuro: values[years - 1] ?? null, wageEuro, storedWage: false };
+    const years = transferYearsOf(state, known, player.age - known.age);
+    if (!afterSigning || values === null || wageEuro === null || years === null)
+      return atPeak ? shown : { ...shown, ...moneyOf(known) };
+    return { ...shown, priceEuro: values[years - 1] ?? null, wageEuro, storedWage: false };
   });
 };
 
@@ -92,11 +114,15 @@ const withMoneyAfter = (state: ScoutState, built: readonly Player[]): readonly P
 const beforeSigning = (state: ScoutState): ReadonlyMap<number, Player> =>
   new Map(state.players?.map((player) => [player.id, player]));
 
-/** The contract length his money after a transfer is for: the chosen one, else the one he wants. */
-const transferYearsOf = (state: ScoutState, known: Player): number | null =>
+/**
+ * The contract length his money after a transfer is for: the chosen one, else the one he wants
+ * `yearsAhead` seasons from now.
+ */
+const transferYearsOf = (state: ScoutState, known: Player, yearsAhead = 0): number | null =>
   state.career === null
     ? null
-    : (state.transferYears ?? wantedContractYears(known, state.career.offer.seasonEndYear));
+    : (state.transferYears ??
+      wantedContractYears(known, state.career.offer.seasonEndYear + yearsAhead));
 
 /**
  * The wage his offer needs at the user's club (owner, 2026-11-14, decision 1b): the least he signs for at
@@ -119,7 +145,7 @@ const withTransferWage = (state: ScoutState, players: readonly Player[]): readon
 };
 
 /**
- * A built list with its money at the user's club, the state's best peak tie order and shown currency,
+ * A built list with today's fields, its money at the user's club, the state's best peak tie order and shown currency,
  * as its players have them.
  */
 const shownAsPlayers = (state: ScoutState, players: readonly Player[]): readonly Player[] => {
@@ -127,7 +153,7 @@ const shownAsPlayers = (state: ScoutState, players: readonly Player[]): readonly
   const ties =
     tiesBroken({ players, career: state.career }, state.tieOrder ?? TIE_RULES) ?? players;
   const currency = shownCurrency(state);
-  const priced = withMoneyAfter(state, ties);
+  const priced = withTodayAndMoney(state, ties);
   return withTransferWage(state, currency === null ? priced : pricedIn(priced, currency));
 };
 
@@ -178,15 +204,25 @@ const sameMode = (one: ProfileMode, other: ProfileMode | undefined): boolean =>
 const anyProfile = ({ afterSigning, atPeak }: ProfileMode): boolean => afterSigning || atPeak;
 
 /**
- * Without the profile after a transfer, no range of the wage after a transfer, which only that profile
- * fills: hidden, it would leave every player out (CodeRabbit on #204), as the potential's ranges do.
+ * Without the profile after a transfer, no range of the wage after a transfer and no sort by it, which
+ * only that profile fills: hidden, the range would leave every player out (CodeRabbit on #204), as the
+ * potential's ranges do, and the sort would order nothing.
  */
-export const withTransferWageShown = <S extends Pick<ScoutState, "filters"> & SigningPreference>(
+export const withTransferWageShown = <
+  S extends Pick<ScoutState, "filters" | "sort"> & SigningPreference,
+>(
   state: S,
 ): S => {
-  if (state.afterSigning === true || state.filters.ranges?.transferWage === undefined) return state;
-  const { transferWage: _range, ...ranges } = state.filters.ranges;
-  return { ...state, filters: compactFilters({ ...state.filters, ranges }) };
+  const { filters, sort } = state;
+  const sorted = sort.key === "transferWage";
+  if (state.afterSigning === true || (!sorted && filters.ranges?.transferWage === undefined))
+    return state;
+  const { transferWage: _range, ...ranges } = filters.ranges ?? {};
+  return {
+    ...state,
+    filters: compactFilters({ ...filters, ranges }),
+    sort: sorted ? DEFAULT_SORT : sort,
+  };
 };
 
 /** The list after signing is wanted and not asked for yet: the setting is on and a career is loaded. */

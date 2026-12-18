@@ -180,6 +180,12 @@ describe("squadStateOf", () => {
     expect(squadStateOf(testPlayer(veteran), 2)).toBe("declining");
   });
 
+  it("develops a player up to 21 with at least 5 to grow", () => {
+    const of21 = { ...youngster, age: 21 };
+    expect(squadStateOf(testPlayer({ ...of21, peakGain: 5 }), 1)).toBe("toDevelop");
+    expect(squadStateOf(testPlayer({ ...of21, peakGain: 4 }), 1)).toBe("growing");
+  });
+
   it("never loans out or sells a player on loan to the club", () => {
     const loanedIn = { loanedFromId: 241, contractYearsLeft: null };
     expect(squadStateOf(testPlayer({ ...youngster, ...loanedIn }), 3)).toBe("toDevelop");

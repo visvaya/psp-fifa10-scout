@@ -55,6 +55,8 @@ const DB = parseEaDb(
           potential: 90,
           playingstyle: 13,
           internationalreputation: 4,
+          // Player 6 retires after the season of his peak.
+          retirementage: playerid === 6 ? 30 : 35,
           ...ATTRIBUTES,
         }),
       ),
@@ -321,6 +323,28 @@ describe("career prices and wages", () => {
     expect(player?.priceEuro).toBe(priceInEuro(there));
     // The contract shown stays today's.
     expect(player?.contractYearsLeft).toBe(byId(1)?.contractYearsLeft);
+  });
+
+  it("judges retirement at his peak by that season, at the same age as today", () => {
+    const peak = buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true });
+    const atPeak = (id: number) => peak.find((each) => each.id === id);
+    expect(atPeak(1)?.seasonAge).toBe(29);
+    expect(atPeak(1)?.lastSeasonAge).toBe(byId(1)?.lastSeasonAge);
+    expect([1, 6].map((id) => byId(id)?.retiring)).toEqual([false, false]);
+    expect([1, 6].map((id) => atPeak(id)?.retiring)).toEqual([false, true]);
+  });
+
+  it("keeps a loaned player as today after signing, whichever clubs lend him", () => {
+    const signed = buildPlayers(DB, SAVE, undefined, { afterSigning: true, atPeak: false });
+    for (const id of [7, 8, 9]) {
+      const { potential, overallByCode, returnValuesEuro } = byId(id) ?? {};
+      expect(signed.find((each) => each.id === id)).toMatchObject({
+        potential,
+        overallByCode,
+        returnValuesEuro,
+      });
+    }
+    expect(signed.find((each) => each.id === 1)?.potential).toBeGreaterThan(90);
   });
 
   it("leaves players without a club or without a save unpriced", () => {
