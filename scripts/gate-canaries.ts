@@ -3,12 +3,13 @@
 // change or a scope cut has left it checking nothing. When a canary passes, fix the gate, never the canary.
 //
 // Usage: pnpm gate:canaries (needs a clean working tree, a POSIX shell and Docker)
-// Exit codes: 0 every gate failed on its canary, 1 a gate is blind or the tree is not clean.
+// Exit codes: 0 every gate failed on its canary, 1 a gate is blind, CI does not run it or the tree is not clean.
 //
 // Gates without a canary: actionlint and zizmor, whose commands live in security.yml alone; the Playwright image
-// and size checks, which read fixed files and have unit tests; the browser tests, which check behaviour.
+// and size checks, which read fixed files and have unit tests; the browser tests, which check behaviour. The secrets canary
+// covers the image and its rules, not the options of the history scan in security.yml (--log-opts=--all).
 import { execFileSync, spawnSync } from "node:child_process";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
 interface Canary {
   readonly name: string;
@@ -78,18 +79,43 @@ const CANARIES: readonly Canary[] = [
     ],
   },
   {
+    name: "data layer boundary",
+    files: {
+      [`src/data/${MARK}.ts`]: lines(
+        'import { lazy } from "../logic/lazy.ts";',
+        "export const canary = () => lazy;",
+      ),
+    },
+    command: ["pnpm", "lint"],
+    expected: [`src/data/${MARK}.ts`, "The data layer does not import logic or UI"],
+  },
+  {
     name: "browser test guards",
     files: {
       [`e2e/${MARK}.spec.ts`]: lines(
-        'import { test } from "./support.ts";',
+        'import { expect, test } from "./support.ts";',
         "",
-        'test("checks nothing", async ({ page }) => {',
+        'test.only("checks nothing", async ({ page }) => {',
         "  await page.waitForTimeout(1);",
+        '  await page.waitForLoadState("networkidle");',
+        "});",
+        "",
+        'test.skip("may check nothing", async ({ page }) => {',
+        '  if (page.url() === "") expect(1).toBe(1);',
         "});",
       ),
     },
     command: ["pnpm", "lint"],
-    expected: [`e2e/${MARK}.spec.ts`, "expect-expect", "no-wait-for-timeout"],
+    expected: [
+      `e2e/${MARK}.spec.ts`,
+      "playwright(expect-expect)",
+      "playwright(no-conditional-expect)",
+      "playwright(no-conditional-in-test)",
+      "playwright(no-skipped-test)",
+      "playwright(no-focused-test)",
+      "playwright(no-wait-for-timeout)",
+      "playwright(no-networkidle)",
+    ],
   },
   {
     name: "unexpected console output",
@@ -186,9 +212,29 @@ const findProblem = ({ files, command, expected }: Canary): string | null => {
   }
 };
 
+/** The package scripts the canaries run that CI does not: a gate nothing calls protects nothing. */
+const scriptsOutsideCi = (): string[] => {
+  const workflow = readFileSync(".github/workflows/ci.yml", "utf8").replaceAll(/^\s*#.*$/gm, "");
+  const verify = /"verify": "(.*)"/.exec(readFileSync("package.json", "utf8"))?.[1] ?? "";
+  const commands = /\bpnpm verify$/m.test(workflow) ? `${verify}\n${workflow}` : workflow;
+  const called = new Set([...commands.matchAll(/\bpnpm ([\w:-]+)/g)].map(([, script]) => script));
+  return [
+    ...new Set(
+      CANARIES.flatMap(({ command: [program, script] }) =>
+        program === "pnpm" && script !== undefined && !called.has(script) ? [script] : [],
+      ),
+    ),
+  ];
+};
+
 const main = (): number => {
   if (treeStatus() !== "") {
     console.error("The working tree is not clean; commit the changes first, so none can be lost.");
+    return 1;
+  }
+  const uncalled = scriptsOutsideCi();
+  if (uncalled.length > 0) {
+    console.error(`Neither pnpm verify nor ci.yml runs: ${uncalled.join(", ")}`);
     return 1;
   }
   const blind = CANARIES.filter((canary) => {

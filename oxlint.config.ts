@@ -289,7 +289,13 @@ export default defineConfig({
     },
     // Plain JavaScript without types.
     {
-      files: ["scripts/*.js", "scripts/*.mjs"],
+      files: [
+        "scripts/service-worker-template.js",
+        "scripts/check-comment-language.mjs",
+        "scripts/check-comment-language.test.mjs",
+        "scripts/check-freshness.mjs",
+        "scripts/check-freshness.test.mjs",
+      ],
       rules: {
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
