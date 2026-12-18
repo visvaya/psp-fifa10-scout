@@ -96,7 +96,10 @@ describe("offerTerms", () => {
     const home = offerTerms(player({ nationalityId: 37 }), CONTEXT);
     const loyal = offerTerms(player({ traits: ["highclubidentification"] }), CONTEXT);
     const english = offerTerms(player(), { ...CONTEXT, countryId: 14 });
-    expect([home?.wage, loyal?.wage, english?.wage]).toEqual([3600, 4400, 3800]);
+    const disloyal = offerTerms(player({ traits: ["lowclubidentification"] }), CONTEXT);
+    expect([home?.wage, loyal?.wage, english?.wage, disloyal?.wage]).toEqual([
+      3600, 4400, 3800, 3600,
+    ]);
   });
 
   it("caps the contract at the retirement age and refuses past it", () => {
@@ -124,6 +127,7 @@ describe("offerTerms", () => {
     // Retires at 35, 34 at the season's end: one year left.
     const old = player({ birthYear: 1976 });
     expect(offerTerms(old, CONTEXT)).toMatchObject({ longestYears: 1, years: 1 });
+    expect(offerTerms(old, CONTEXT, { ...DEFAULT_CHOICE, years: 1 })?.wage).not.toBeNull();
     expect(offerTerms(old, CONTEXT, { ...DEFAULT_CHOICE, years: 3 })).toMatchObject({
       years: 3,
       wage: null,
@@ -235,6 +239,7 @@ describe("offerContextOf", () => {
     const db = parseEaDb(
       buildEaDb([
         table("leagues", [
+          { leagueid: 2, leaguename: "Other", level: 1, leagueprestige: 10, countryid: 5 },
           { leagueid: 1, leaguename: "L", level: 1, leagueprestige: 10, countryid: 37 },
         ]),
         table("teams", [
@@ -248,9 +253,12 @@ describe("offerContextOf", () => {
             preferredposition1: 0,
             ...attributes(40, { gkdiving: 90, handling: 90, gkpositioning: 90, reflexes: 90 }),
           }),
+          playerRow({ playerid: 2, preferredposition1: 30, ...attributes(99) }),
         ]),
         table("teamplayerlinks", [
           { teamid: 9, playerid: 1, position: 29, jerseynumber: 1, yearcontractvalidtil: 2012 },
+          // A player of another club does not count towards the squad's average.
+          { teamid: 8, playerid: 2, position: 29, jerseynumber: 1, yearcontractvalidtil: 2012 },
         ]),
         ...[
           "playerstats",
@@ -285,6 +293,11 @@ describe("offerContextOf", () => {
     ]);
     const players = buildPlayers(db, save);
     const [keeper] = players;
+    // A club the teams table lacks has no league and no country.
+    const homeless = new Map([
+      ["team_manager", [{ ...save.get("team_manager")?.[0], team_id: 99 }]],
+    ]) as CareerSave;
+    expect(offerContextOf(db, homeless, players).countryId).toBeNull();
     expect(keeper?.overallByCode[29]).not.toBe(keeper?.overall);
     expect(offerContextOf(db, save, players)).toMatchObject({
       prestige: 3,
