@@ -31,6 +31,12 @@ describe("reading the description", () => {
     });
   });
 
+  it("reads a script as raw text, so a < in it starts no tag", () => {
+    const html = `<script>try { new RegExp("(?<=a)b"); } catch (error) { x("<p>"); }</script>
+      <section id="about"><p>Text</p></section>`;
+    expect(describeStartPage(html).blocks).toEqual([{ tag: "p", text: "Text" }]);
+  });
+
   it("finds the description in index.html: a heading, many blocks and every image", () => {
     expect(textsOf("h2")).toEqual(["O narzędziu"]);
     expect(blocks.length).toBeGreaterThan(15);
