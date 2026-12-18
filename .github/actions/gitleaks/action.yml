@@ -5,7 +5,7 @@ description: Runs gitleaks over files about to be uploaded as an artifact; fails
 
 inputs:
   paths:
-    description: Files or directories to scan, one per line; a missing one is skipped
+    description: The file or directory to scan; a missing one is reported and skipped
     required: true
 
 runs:
@@ -14,7 +14,7 @@ runs:
     - name: Scan with gitleaks
       shell: bash
       env:
-        SCAN_PATHS: ${{ inputs.paths }}
+        SCAN_PATH: ${{ inputs.paths }}
       run: |
         # The file names the release archive and its checksum; a test holds its version to the image's.
         checksum="$GITHUB_WORKSPACE/.github/gitleaks/linux-x64.sha256"
@@ -25,8 +25,8 @@ runs:
           "https://github.com/gitleaks/gitleaks/releases/download/v$version/$archive"
         (cd "$tool" && sha256sum --check --quiet "$checksum" && tar -xzf "$archive" gitleaks)
         # A Playwright trace is a zip, so archives are opened too.
-        while IFS= read -r path; do
-          if [ -n "$path" ] && [ -e "$path" ]; then
-            "$tool/gitleaks" dir --redact --no-banner --max-archive-depth 3 "$path"
-          fi
-        done <<< "$SCAN_PATHS"
+        if [ -e "$SCAN_PATH" ]; then
+          "$tool/gitleaks" dir --redact --no-banner --max-archive-depth 3 "$SCAN_PATH"
+        else
+          echo "::notice::$SCAN_PATH does not exist, nothing scanned"
+        fi

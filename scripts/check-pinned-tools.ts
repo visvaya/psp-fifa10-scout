@@ -1,6 +1,6 @@
 // Reports tools pinned by hand in the security workflow (Dependabot does not see them) that have a
 // newer release on PyPI. gitleaks and actionlint run from images Dependabot updates (.github/gitleaks,
-// .github/actionlint), so only zizmor is left here.
+// .github/actionlint), so only zizmor is left here; a test holds the gitleaks archive to its image.
 // Usage: node scripts/check-pinned-tools.ts
 // Exit codes: 0 all current, 1 outdated or unreadable pins, 2 network or API failure.
 import { readFileSync } from "node:fs";

@@ -46,7 +46,8 @@ jobs:
           docker build --quiet --tag gitleaks .github/gitleaks
           docker run --rm --volume "$GITHUB_WORKSPACE:/repo" gitleaks \
             git /repo --redact --no-banner --log-opts=--all
-      - name: New dependencies have no known vulnerabilities
+      # Development packages count too: they run in CI and on the maintainer's machine.
+      - name: New dependencies have no high or critical vulnerabilities
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
@@ -70,7 +71,8 @@ jobs:
           echo "zizmor==${ZIZMOR_VERSION} --hash=sha256:${ZIZMOR_SHA256}" > "$RUNNER_TEMP/zizmor.txt"
           "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --no-deps --only-binary :all: \
             --require-hashes -r "$RUNNER_TEMP/zizmor.txt"
-          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic .github/workflows .github/dependabot.yml
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic .github/workflows .github/actions \
+            .github/dependabot.yml
       # The CI workflow audits production dependencies on every push and pull request; the scheduled
       # run repeats it for advisories published since, and reports newer releases of the tools above.
       # Only when this workflow runs on its own: called from CI, github.workflow is "CI".

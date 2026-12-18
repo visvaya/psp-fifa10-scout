@@ -45,7 +45,9 @@ describe("the gitleaks pins", () => {
       readFileSync(".github/gitleaks/linux-x64.sha256", "utf8"),
     );
     expect(image?.[1]).toBeDefined();
-    expect(archive?.[1]).toBe(image?.[1]);
+    expect(archive?.[1], "copy the new release's checksum line to linux-x64.sha256").toBe(
+      image?.[1],
+    );
   });
 });
 
