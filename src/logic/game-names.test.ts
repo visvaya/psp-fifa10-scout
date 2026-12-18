@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { countryKey, labelKey, leagueKey, teamKey, textKey } from "../data/game-locale.ts";
 import {
   activeLanguage,
@@ -208,14 +209,25 @@ describe("localizePlayers", () => {
     expect(localizePlayers(players, null, nameCollator())).toBe(players);
     expect(localizePlayers(players, null, collatorFor("pol_pl"))).toBe(players);
   });
+});
 
-  it("ranks another language's names without building the Polish collator", async () => {
-    const collator = vi.spyOn(Intl, "Collator");
+describe("loading the module afresh", () => {
+  // The module is loaded in a hook, not in the test: Stryker mutates code that a test loads for that
+  // test only, so the module's tables would never be killed by the other tests.
+  let collator: MockInstance<typeof Intl.Collator>;
+  let fresh: { localizePlayers: typeof localizePlayers; collatorFor: typeof collatorFor };
+  beforeAll(async () => {
+    collator = vi.spyOn(Intl, "Collator");
     vi.resetModules();
-    const fresh = await import("./game-names.ts");
+    fresh = await import("./game-names.ts");
+  });
+  afterAll(() => {
+    collator.mockRestore();
+  });
+
+  it("ranks another language's names without building the Polish collator", () => {
     fresh.localizePlayers([testPlayer({ id: 1 })], null, fresh.collatorFor("cze_cz"));
     expect(collator.mock.calls).toEqual([["cs"]]);
-    collator.mockRestore();
   });
 });
 
