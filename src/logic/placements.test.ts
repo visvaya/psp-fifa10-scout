@@ -26,6 +26,8 @@ const DB = parseEaDb(
     table("teamplayerlinks", [
       { teamid: 10, playerid: 1, yearcontractvalidtil: 2012 },
       { teamid: 30, playerid: 1, yearcontractvalidtil: 0 },
+      // A club link of fifa.db that a career does not take, the save knowing the clubs.
+      { teamid: 10, playerid: 2, yearcontractvalidtil: 2012 },
     ]),
     // jscpd:ignore-end
   ]),
@@ -79,5 +81,21 @@ describe("careerLinks", () => {
     const placement = placementsOf(careerLinks(DB, save), teamsById(DB, save)).get(1);
     expect(placement?.club?.team.name).toBe("Down");
     expect(placement?.national?.name).toBe("Country");
+    expect(placementsOf(careerLinks(DB, save), teamsById(DB, save)).has(2)).toBe(false);
+  });
+});
+
+const link = (teamid: number) => ({ teamid, playerid: 1, yearcontractvalidtil: 2012 });
+const placed = (...teams: number[]) => placementsOf(teams.map(link), teamsById(DB)).get(1);
+
+describe("placementsOf", () => {
+  it("keeps the first club of a player and puts no second club among his teams", () => {
+    expect(placed(20, 10)).toMatchObject({ club: { team: { name: "Down" } } });
+    expect(placed(20, 10)?.national).toBeUndefined();
+  });
+
+  it("takes a national team for a team and not for a club", () => {
+    expect(placed(30)?.national?.name).toBe("Country");
+    expect(placed(30)?.club).toBeUndefined();
   });
 });

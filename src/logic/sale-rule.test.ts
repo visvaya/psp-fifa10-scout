@@ -43,6 +43,14 @@ describe("squadRefusal", () => {
     expect(squad).toEqual({ size: 22, groups: [18, 0, 3, 0, 0, 0, 0, 0] });
   });
 
+  it("counts a position code outside the game's 32 in no group", () => {
+    const links = [{ teamId: 1, positionCode: 99, loaned: false }];
+    expect(squadsOf(links).get(1)).toStrictEqual({
+      size: 1,
+      groups: Array.from({ length: club(1, 0)?.groups.length ?? 0 }, () => 0),
+    });
+  });
+
   it("does not check a position code outside the game's 32", () => {
     expect(squadRefusal({ size: 25, groups: [0, 0, 0, 0, 0, 0, 0, 0] }, 40, 12)).toBeNull();
   });
@@ -104,5 +112,8 @@ describe("saleVerdictOf (through buildPlayers)", () => {
     expect(refusal(save, 158_023)).toBeNull();
     expect(refusal(save, 158_023, rivals(SCOUT_USER_TEAM_ID, 241))).toBe("rivals");
     expect(refusal(save, 158_023, rivals(241, SCOUT_USER_TEAM_ID))).toBe("rivals");
+    // A rivalry between two other clubs is no concern of the user's.
+    expect(refusal(save, 158_023, rivals(241, 10))).toBeNull();
+    expect(refusal(save, 158_023, rivals(10, 241))).toBeNull();
   });
 });

@@ -40,6 +40,9 @@ describe("the nearest composed portrait", () => {
 
   it("breaks a tie by the lowest name and finds none without the same face", () => {
     expect(nearestComposedPortrait(wanted, ["g_0050901", "g_0050801"])).toBe("g_0050801");
+    expect(nearestComposedPortrait(wanted, ["g_0050801", "g_0050901"])).toBe("g_0050801");
+    // A lower name that is less alike does not win.
+    expect(nearestComposedPortrait(wanted, ["g_0050312", "g_0050301"])).toBe("g_0050312");
     expect(nearestComposedPortrait(wanted, ["g_0060312", "g_1050312"])).toBeNull();
     expect(nearestComposedPortrait(wanted, [])).toBeNull();
   });

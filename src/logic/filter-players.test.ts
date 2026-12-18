@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterPlayers, peakField, rangedAttributes } from "./filter-players.ts";
+import { filterPlayers, peakField, rangedAttributes, rangedKeys } from "./filter-players.ts";
 import type { ClubStatus, ListMembership, PlayerFilters } from "./filter-players.ts";
 import { attributes, testPlayer } from "./test-support/player-fixtures.ts";
 
@@ -369,5 +369,10 @@ describe("rangedAttributes", () => {
     };
     expect(rangedAttributes(ranges)).toEqual(["dribbling", "finishing"]);
     expect(rangedAttributes(undefined)).toEqual([]);
+  });
+
+  it("leaves out a stored range of a field the app no longer has", () => {
+    const stored: object = { gone: { min: 1 }, age: { max: 21 } };
+    expect(rangedKeys(stored)).toEqual(["age"]);
   });
 });

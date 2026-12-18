@@ -20,3 +20,10 @@ describe("initialNameOf", () => {
     expect(initialNameOf("Ronaldinho", "")).toBeNull();
   });
 });
+
+describe("initialNameOf with stray spaces", () => {
+  it("counts words, not spaces", () => {
+    expect(initialNameOf("", " Ronaldinho ")).toBeNull();
+    expect(initialNameOf("", "Ronald  Augusto")).toBe("R. Augusto");
+  });
+});

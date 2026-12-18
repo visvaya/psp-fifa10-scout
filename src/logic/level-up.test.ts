@@ -7,7 +7,7 @@ import { buildPlainSave, buildScoutDb } from "./test-support/scout-db.ts";
 const row = (playerid: number, levelUpXp: number, xp: Readonly<Record<string, number>>) =>
   Object.freeze({ playerid, level_up_xp: levelUpXp, ...xp });
 
-/** The bars of the synthetic career, player 7 in the user's squad and 8 not, with these growth rows. */
+/** The bars of the synthetic career, 7 in the user's squad, 8 in none and 158023 in another, with these growth rows. */
 const barsOf = (...rows: readonly ReturnType<typeof row>[]) => {
   const db = parseEaDb(buildScoutDb());
   const save = parseCareerSave(db, buildPlainSave().dataBin);
@@ -24,9 +24,10 @@ describe("squadLevelUp", () => {
     expect(barOf(7)).toEqual({ levelUpXp: 640, levelUpPoints: 3 });
   });
 
-  it("keeps only the rows of the squad, not of players who left it", () => {
-    const barOf = barsOf(row(7, 10, {}), row(8, 20, {}));
-    expect([barOf(7), barOf(8)]).toEqual([{ levelUpXp: 10, levelUpPoints: 0 }, NO_LEVEL_UP]);
+  it("keeps only the rows of the squad, not of players without a club or of another one", () => {
+    const barOf = barsOf(row(7, 10, {}), row(8, 20, {}), row(158_023, 30, {}));
+    expect(barOf(7)).toEqual({ levelUpXp: 10, levelUpPoints: 0 });
+    expect([8, 158_023].map(barOf)).toEqual([NO_LEVEL_UP, NO_LEVEL_UP]);
   });
 });
 

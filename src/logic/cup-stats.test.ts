@@ -50,6 +50,7 @@ describe("cup stats", () => {
     expect(buildPlayers(db, short).find((player) => player.id === 158_023)).toMatchObject({
       form: 6.9,
       assists: null,
+      totalAssists: null,
       cleanSheets: null,
     });
   });

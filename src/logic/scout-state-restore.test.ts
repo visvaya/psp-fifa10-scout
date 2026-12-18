@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialScoutState, isRestoring, scoutReducer } from "./scout-state.ts";
 import type { ScoutAction, ScoutState } from "./scout-state.ts";
-import { testPlayer } from "./test-support/player-fixtures.ts";
+import { TEST_CAREER, testPlayer } from "./test-support/player-fixtures.ts";
 
 const started = (
   extra: Omit<Extract<ScoutAction, { type: "load-started" }>, "type" | "requestId"> = {},
@@ -9,17 +9,66 @@ const started = (
   requestId = 1,
 ): ScoutState => scoutReducer(state, { type: "load-started", requestId, ...extra });
 
-const succeeded = (state: ScoutState, requestId = 1): ScoutState =>
+const succeeded = (
+  state: ScoutState,
+  requestId = 1,
+  career: Pick<ScoutState, "myTeamId" | "career"> = { myTeamId: null, career: null },
+): ScoutState =>
   scoutReducer(state, {
     type: "load-succeeded",
     requestId,
     players: [testPlayer({ id: 1 })],
-    myTeamId: null,
-    career: null,
+    ...career,
     curves: new Map(),
     languages: {},
     attachedLanguage: null,
   });
+
+const BY_PRICE = {
+  filters: { ranges: { price: { min: 1 } } },
+  sort: { key: "price", direction: "descending" },
+  showPotential: false,
+} as const;
+
+describe("restoring preferences", () => {
+  it("keeps the career filters and sort after a game with a career", () => {
+    const career = succeeded(started(), 1, { myTeamId: 5, career: TEST_CAREER });
+    const restored = scoutReducer(career, { type: "preferences-restored", preferences: BY_PRICE });
+    expect(restored).toMatchObject(BY_PRICE);
+  });
+
+  it("keeps the language, the currency and the sets the stored preferences do not name", () => {
+    const filterSets = [{ name: "A", filters: {}, sort: BY_PRICE.sort }];
+    const state = {
+      ...initialScoutState,
+      gameLanguage: "pol_pl",
+      currency: 1,
+      filterSets,
+    } as const;
+    expect(
+      scoutReducer(state, { type: "preferences-restored", preferences: BY_PRICE }),
+    ).toMatchObject({ gameLanguage: "pol_pl", currency: 1, filterSets });
+  });
+
+  it("keeps a sort by the position rating while its position is chosen", () => {
+    const preferences = {
+      filters: { positionRating: { code: 3 } },
+      sort: { key: "positionRating", direction: "ascending" },
+      showPotential: false,
+    } as const;
+    expect(
+      scoutReducer(initialScoutState, { type: "preferences-restored", preferences }).sort,
+    ).toEqual(preferences.sort);
+  });
+
+  it("saves a set before any game loads without dropping the career filters", () => {
+    const restored = scoutReducer(initialScoutState, {
+      type: "preferences-restored",
+      preferences: BY_PRICE,
+    });
+    expect(scoutReducer(restored, { type: "filter-set-saved", name: "A" })).toMatchObject(BY_PRICE);
+  });
+});
 
 describe("loading a picked or a stored game", () => {
   it("drops the list options that need the game shortlist when the game comes without a career", () => {
@@ -80,5 +129,26 @@ describe("loading a picked or a stored game", () => {
     expect(isRestoring(scoutReducer(restoring, { type: "load-failed", requestId: 1, error }))).toBe(
       false,
     );
+  });
+});
+
+/** The error left once the app keeps a save the players shown do not use. */
+const errorAfterSave = (error: ScoutState["error"]) =>
+  scoutReducer({ ...initialScoutState, error }, { type: "unused-save", held: true }).error;
+
+describe("keeping a save that waits for a game", () => {
+  it("marks the save while it is held", () => {
+    const held = scoutReducer(initialScoutState, { type: "unused-save", held: true });
+    expect(held.unusedSave).toBe(true);
+    expect(scoutReducer(held, { type: "unused-save", held: false }).unusedSave).toBe(false);
+  });
+
+  it("answers only the complaint that the save lacks a file", () => {
+    expect(errorAfterSave({ stage: "save", kind: "missing-file" })).toBeNull();
+    expect(errorAfterSave(null)).toBeNull();
+    const locale = { stage: "locale", kind: "missing-file" } as const;
+    expect(errorAfterSave(locale)).toBe(locale);
+    const wrong = { stage: "save", kind: "wrong-file" } as const;
+    expect(errorAfterSave(wrong)).toBe(wrong);
   });
 });

@@ -96,6 +96,7 @@ describe("loading a set", () => {
       }),
     ).toBe(true);
     expect(usesPotential({ ...set("A"), filters: { peakAtBest: true } })).toBe(true);
+    expect(usesPotential({ ...set("A"), filters: { lists: { peakTarget: [1093] } } })).toBe(true);
     expect(usesPotential({ ...set("A"), sort: { key: "peak", direction: "descending" } })).toBe(
       true,
     );

@@ -146,3 +146,12 @@ describe.runIf(existsSync(realDbPath) && existsSync(referencePath))("real team s
     },
   );
 });
+
+describe("teamStars of a long list", () => {
+  it("takes the 16 best of the first 30 links, not the first 16", () => {
+    // 16 players of 50 and a seventeenth of 130: the best 16 average 55.
+    expect(teamStars([...sixteen(50), 130])).toBe(1);
+    // A link past the thirtieth is not read.
+    expect(teamStars([...sixteen(50), ...sixteen(50).slice(0, 14), 130])).toBe(0.5);
+  });
+});
