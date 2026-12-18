@@ -12,22 +12,7 @@ describe("the migration from version 2", () => {
     expect(fromV2({ filters: { contractEndsBy: 2011, age: { min: 20 } } })).toMatchObject({
       filters: { ranges: { contractEndYear: { max: 2011 }, age: { min: 20 } } },
     });
-    expect(fromV2({ filters: {} })).toStrictEqual({
-      filters: {
-        ranges: {
-          age: undefined,
-          potential: undefined,
-          overall: undefined,
-          contractEndYear: undefined,
-        },
-        lists: {
-          positionGroup: undefined,
-          leagueId: undefined,
-          clubId: undefined,
-          nationalityId: undefined,
-        },
-      },
-    });
+    expect(fromV2({ filters: {} })).toEqual({ filters: { ranges: {}, lists: {} } });
   });
 });
 

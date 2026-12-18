@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lineOf,
+  nameTextIdOf,
   POSITION_CODES,
   POSITION_GROUPS,
   positionCodesOf,
@@ -84,6 +85,17 @@ describe("positionOf", () => {
     expect(POSITION_CODES.map((code) => positionOf(code).name).join(" ")).toBe(
       "GK SW RWB RB RCB CB LCB LB LWB RDM RCDM CDM LCDM LDM RWM RM RCM CM LCM LM LWM " +
         "RAM RCAM CAM LCAM LAM RF CF LF RS ST LS",
+    );
+  });
+});
+
+describe("nameTextIdOf", () => {
+  it("gives each of the game's 30 full names to one code, but for the two that have none", () => {
+    const named = POSITION_CODES.filter((code) => nameTextIdOf(code) !== undefined);
+    expect(POSITION_CODES.filter((code) => !named.includes(code))).toEqual([10, 12, 22, 24]);
+    const withoutCode = [1595, 1601];
+    expect(new Set([...named.map(nameTextIdOf), ...withoutCode])).toEqual(
+      new Set(Array.from({ length: 30 }, (_, index) => 1592 + index)),
     );
   });
 });

@@ -21,7 +21,7 @@ describe("attributesOf", () => {
 });
 
 describe("loading the module", () => {
-  // Loaded in a hook, not in the test: Stryker mutates code that a test loads for that test only.
+  // Loaded in a hook, not in the test, for the reason given in game-names.test.ts.
   let collator: MockInstance<typeof Intl.Collator>;
   beforeAll(async () => {
     collator = vi.spyOn(Intl, "Collator");

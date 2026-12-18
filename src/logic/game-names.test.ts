@@ -212,8 +212,8 @@ describe("localizePlayers", () => {
 });
 
 describe("loading the module afresh", () => {
-  // The module is loaded in a hook, not in the test: Stryker mutates code that a test loads for that
-  // test only, so the module's tables would never be killed by the other tests.
+  // The module is loaded in a hook, not in the test: loaded in a test, its constant tables would count
+  // as survivors of that one test, where Stryker otherwise leaves them out as static.
   let collator: MockInstance<typeof Intl.Collator>;
   let fresh: { localizePlayers: typeof localizePlayers; collatorFor: typeof collatorFor };
   beforeAll(async () => {
