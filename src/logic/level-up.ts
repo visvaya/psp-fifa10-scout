@@ -25,7 +25,7 @@ const XP_PER_POINT = 100;
  * Each row's bar and points by player, of the players in `squad` only: the table keeps the rows of
  * players who left the squad for a while (match-growth.md, section 1).
  */
-export const levelUpOf = (
+const levelUpOf = (
   rows: readonly EaDbRow[],
   squad: ReadonlySet<number>,
 ): ReadonlyMap<number, LevelUpFields> =>

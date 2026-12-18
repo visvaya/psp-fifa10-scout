@@ -3,7 +3,6 @@ import type { CareerSave } from "../data/career-save.ts";
 import { parseEaDb } from "../data/ea-db.ts";
 import type { EaDbRow } from "../data/ea-db.ts";
 import { buildEaDb } from "../data/test-support/synthetic-ea-db.ts";
-import { NO_BEST_PEAK } from "./best-peak.ts";
 import { teamFields } from "./placements.ts";
 import { NO_FINANCE } from "./player-finance.ts";
 import { buildPlayers } from "./players.ts";
@@ -12,6 +11,7 @@ import { baseOverall, byPositionCode } from "./overall-rating.ts";
 import {
   attributes,
   flatCurves,
+  NO_PEAKS,
   grownRow,
   NO_STATS,
   playerRow,
@@ -190,9 +190,7 @@ describe("buildPlayers from fifa.db", () => {
       height: 169,
       weight: 67,
       potential: 95,
-      peak: null,
-      peakGain: null,
-      ...NO_BEST_PEAK,
+      ...NO_PEAKS,
       overall: 60,
       growth: 35,
       bodyType: 1,
@@ -364,7 +362,7 @@ describe("buildPlayers with a career save", () => {
     const ages = 46 - (messi?.seasonAge ?? 0);
     expect(messi?.overallByAge).toEqual(Array.from({ length: ages }, () => 60));
     // Without a save (the summary test checks overallByAge empty there too).
-    expect(byId(buildPlayers(DB), 158_023)).toMatchObject({ peak: null, ...NO_BEST_PEAK });
+    expect(byId(buildPlayers(DB), 158_023)).toMatchObject(NO_PEAKS);
   });
 
   // The save keeps the rolling match rating (KR) times ten: 69 is the 6,9 of the game's stats screen.

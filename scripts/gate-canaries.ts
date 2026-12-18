@@ -147,6 +147,23 @@ const CANARIES: readonly Canary[] = [
     expected: [`src/logic/${MARK}.ts`],
   },
   {
+    // Only `knip --production` sees it: to the default run the test is a user.
+    name: "dead code kept alive by its test",
+    files: {
+      [`src/logic/${MARK}.ts`]: lines("export const canary = 1;"),
+      [`src/logic/${MARK}.test.ts`]: lines(
+        'import { expect, it } from "vitest";',
+        `import { canary } from "./${MARK}.ts";`,
+        "",
+        'it("is one", () => {',
+        "  expect(canary).toBe(1);",
+        "});",
+      ),
+    },
+    command: ["pnpm", "check:unused"],
+    expected: [`src/logic/${MARK}.ts`],
+  },
+  {
     name: "duplicated code",
     files: {
       [`src/logic/${MARK}.ts`]: copiedBlock("canary"),

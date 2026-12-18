@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decimalSeparator, formatNumber, formatRating, plural, rangeLabel, TEXT } from "./text.ts";
+import { decimalSeparator, formatNumber, formatRating, rangeLabel, TEXT } from "./text.ts";
 import { CHART_READING_TEXT } from "./text-chart-reading.ts";
 import { OFFER_TEXT } from "./text-offer.ts";
 import { TEST_CAREER } from "../logic/test-support/player-fixtures.ts";
 import { NBSP } from "./typeset.ts";
 
-const LAT = { one: "rok", few: "lata", many: "lat" } as const;
-
-describe("plural", () => {
+describe("the plural form after a count", () => {
   it.each([
     [0, "lat"],
     [1, "rok"],
@@ -22,7 +20,9 @@ describe("plural", () => {
     [112, "lat"],
     [122, "lata"],
   ])("%d takes %s", (count, form) => {
-    expect(plural(count, LAT)).toBe(form);
+    expect(CHART_READING_TEXT.legendRetirement(count)).toBe(
+      `ostatni sezon: ${String(count)}${NBSP}${form}`,
+    );
   });
 });
 

@@ -1,12 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { SCOUT_CONFIG } from "./config.ts";
-import {
-  createScoutStore,
-  openScoutStore,
-  memoryBackend,
-  notesFromWatchlist,
-  SCHEMA_VERSION,
-} from "./scout-store.ts";
+import { createScoutStore, openScoutStore, memoryBackend, SCHEMA_VERSION } from "./scout-store.ts";
 
 const stored = {
   playerId: 7,
@@ -35,6 +29,10 @@ const v1List = {
     { playerId: 5, note: "", addedAt: "2026-11-03T10:00:00.000Z" },
   ],
 };
+
+/** Its one note with text, dated by when its player was added, and without a name. */
+const MOVED = [{ ...stored, name: null }];
+const MOVED_RECORD = { schemaVersion: SCHEMA_VERSION.notes, value: MOVED };
 
 describe("stored notes", () => {
   it("are empty when nothing is stored", async () => {
@@ -73,23 +71,14 @@ describe("stored notes", () => {
 });
 
 describe("notes moved out of a version 1 watchlist", () => {
-  it("takes each entry's note with its date as the change, and no name", () => {
-    expect(notesFromWatchlist(v1List.value)).toEqual([
-      { playerId: 7, text: "left foot", name: null, changedAt: "2026-11-05T10:00:00.000Z" },
-    ]);
-  });
-
   it("loads the list without notes and the notes apart, and stores the notes at once", async () => {
     const { backend, loaded } = await loadWith({ watchlist: v1List });
     expect(loaded.watchlist).toEqual(
       v1List.value.map(({ playerId, addedAt }) => ({ playerId, addedAt })),
     );
-    expect(loaded.notes).toEqual(notesFromWatchlist(v1List.value));
+    expect(loaded.notes).toEqual(MOVED);
     // Stored before the list is saved again without them, so no note is lost.
-    expect(await backend.get("notes")).toEqual({
-      schemaVersion: SCHEMA_VERSION.notes,
-      value: notesFromWatchlist(v1List.value),
-    });
+    expect(await backend.get("notes")).toEqual(MOVED_RECORD);
   });
 
   it("does not move them again once a notes record exists, even one it cannot read", async () => {
@@ -115,7 +104,7 @@ describe("notes moved out of a version 1 watchlist", () => {
     expect(onFailed).toHaveBeenCalledOnce();
     expect(opened.gameName).toBe("fifa.db");
     expect(opened.watchlist).toHaveLength(3);
-    expect(opened.notes).toEqual(notesFromWatchlist(v1List.value));
+    expect(opened.notes).toEqual(MOVED);
     // The list keeps its notes on disk, so the next load moves them again.
     expect(await backend.get("watchlist")).toEqual(v1List);
     expect(await backend.get("notes")).toBeUndefined();
@@ -125,17 +114,14 @@ describe("notes moved out of a version 1 watchlist", () => {
     const backend = memoryBackend();
     await backend.set("watchlist", v1List);
     const loaded = await createScoutStore({ get: backend.get, set: failingSet }).load();
-    expect(loaded.notes).toEqual(notesFromWatchlist(v1List.value));
+    expect(loaded.notes).toEqual(MOVED);
   });
 
   it("stores the notes before a list save replaces a version 1 list", async () => {
     const backend = memoryBackend();
     await backend.set("watchlist", v1List);
     await createScoutStore(backend).saveWatchlist([]);
-    expect(await backend.get("notes")).toEqual({
-      schemaVersion: SCHEMA_VERSION.notes,
-      value: notesFromWatchlist(v1List.value),
-    });
+    expect(await backend.get("notes")).toEqual(MOVED_RECORD);
   });
 
   // Ordered: the list save reads "no notes record" and waits; the user's note save starts meanwhile.

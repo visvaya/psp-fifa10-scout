@@ -3,7 +3,7 @@
 import { SCOUT_CONFIG } from "./config.ts";
 import { positionOf, ratingCodeOf, sideOf } from "./positions.ts";
 
-export const NO_BEST_PEAK = {
+const NO_BEST_PEAK = {
   bestPeak: null,
   bestPeakCode: null,
   bestPeakName: null,

@@ -7,8 +7,7 @@ const DIGIT = /\d/gu;
 const digitsOf = (text: string): string => text.replaceAll(NOT_DIGIT, "");
 
 /** How many digits stand before the caret. */
-export const digitsBefore = (text: string, caret: number): number =>
-  digitsOf(text.slice(0, caret)).length;
+const digitsBefore = (text: string, caret: number): number => digitsOf(text.slice(0, caret)).length;
 
 /** The caret position right after the given number of digits (the end when there are fewer). */
 export const caretAfterDigits = (text: string, digits: number): number => {

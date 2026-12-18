@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { initialScoutState, scoutReducer } from "./scout-state.ts";
 import { testPlayer } from "./test-support/player-fixtures.ts";
-import { listedPlayers, unwatchedPlayer, watchedIds, watchedPlayer } from "./watchlist.ts";
+import { listedPlayers, watchedIds } from "./watchlist.ts";
 import type { WatchEntry } from "./watchlist.ts";
 
 const entry = (playerId: number, addedAt = "2026-11-05T10:00:00.000Z"): WatchEntry => ({
@@ -34,26 +34,6 @@ describe("listedPlayers", () => {
   });
 });
 
-describe("watchedPlayer", () => {
-  it("adds a player last with the time", () => {
-    expect(watchedPlayer([entry(1)], 2, "2026-11-06T08:00:00.000Z")).toEqual([
-      entry(1),
-      { playerId: 2, addedAt: "2026-11-06T08:00:00.000Z" },
-    ]);
-  });
-
-  it("keeps a player already on the list as he is", () => {
-    const list = [entry(1)];
-    expect(watchedPlayer(list, 1, "2026-11-06T08:00:00.000Z")).toBe(list);
-  });
-});
-
-describe("unwatchedPlayer", () => {
-  it("removes the player", () => {
-    expect(unwatchedPlayer([entry(1), entry(2)], 1)).toEqual([entry(2)]);
-  });
-});
-
 describe("watchedIds", () => {
   it("holds the ids of the listed players", () => {
     expect(watchedIds([entry(3), entry(5)])).toEqual(new Set([3, 5]));
@@ -74,6 +54,20 @@ describe("watchlist in the app state", () => {
       watchlist: [entry(9)],
     });
     expect(restored.watchlist).toEqual([entry(9)]);
+  });
+
+  it("adds a player last, and keeps one already on the list as he is", () => {
+    const listed = { ...initialScoutState, watchlist: [entry(1), entry(3)] };
+    const addedAt = "2026-11-06T08:00:00.000Z";
+    expect(scoutReducer(listed, { type: "watch-added", id: 2, addedAt }).watchlist).toEqual([
+      entry(1),
+      entry(3),
+      entry(2, addedAt),
+    ]);
+    expect(scoutReducer(listed, { type: "watch-added", id: 1, addedAt }).watchlist).toBe(
+      listed.watchlist,
+    );
+    expect(scoutReducer(listed, { type: "watch-removed", id: 1 }).watchlist).toEqual([entry(3)]);
   });
 
   it("is not a step of undo", () => {

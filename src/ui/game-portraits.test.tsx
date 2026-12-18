@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import type { GraphicsPack } from "../data/game-graphics.ts";
 import { buildShpm, refpackLiterals } from "../data/test-support/synthetic-graphics.ts";
-import { TODAY } from "../logic/player-rating.ts";
+import type { Player } from "../logic/players.ts";
 import { testPlayer } from "../logic/test-support/player-fixtures.ts";
-import { GameImages, kitsOf, portraitOf, PortraitSlot } from "./game-image.tsx";
-import { PlayerCard } from "./player-card.tsx";
+import { GameImages, kitsOf, PortraitSlot, usePortrait } from "./game-image.tsx";
 import type { PositionNames } from "./position-name.tsx";
+import { cardHtml } from "./test-support/player-card.tsx";
 
 const image = refpackLiterals(buildShpm(1, 1, [0], [[1, 2, 3, 255]]));
 const NAMES = ["s_00000007", "g_5011203", "tl1873", "j0_01873"];
@@ -37,42 +37,24 @@ const withPack = (graphics: GraphicsPack | null, children: ReactNode, approximat
 const card = (
   graphics: GraphicsPack | null,
   overrides: Parameters<typeof testPlayer>[0],
-  { approximate = false, showPotential = false } = {},
-) => {
-  const player = testPlayer(overrides);
-  return withPack(
-    graphics,
-    <PlayerCard
-      player={player}
-      career={false}
-      currency={null}
-      curves={new Map()}
-      offer={null}
-      offerPlayer={player}
-      profile={TODAY}
-      showPotential={showPotential}
-      names={POSITIONS}
-      watched={false}
-      note={undefined}
-      dispatch={() => undefined}
-      onClose={() => undefined}
-    />,
-    approximate,
-  );
-};
+  shown: { approximate?: boolean; showPotential?: boolean } = {},
+) => cardHtml(testPlayer(overrides), POSITIONS, { graphics, ...shown });
 
 /** The list's slot of a player with this composed portrait and no real one. */
 const slot = (id: number, composedPortrait: string, graphics = pack, approximate = false) =>
   withPack(graphics, <PortraitSlot player={testPlayer({ id, composedPortrait })} />, approximate);
 
+/** The pack entries his portrait is looked for in, in order. */
+const PortraitNames = ({ player }: { player: Player }) => usePortrait(player).image.names.join(" ");
+
 const PORTRAIT = '<span class="game-image portrait" aria-hidden="true"></span>';
 
 describe("the names of portraits and kits", () => {
   it("try the real portrait first, then the composed one, then the game's silhouette", () => {
-    expect(portraitOf(testPlayer({ id: 7, composedPortrait: "g_0050312" }), null)).toEqual({
-      names: ["s_00000007", "g_0050312", "place_head"],
-      shape: "portrait",
-    });
+    const player = testPlayer({ id: 7, composedPortrait: "g_0050312" });
+    expect(withPack(pack, <PortraitNames player={player} />)).toBe(
+      "s_00000007 g_0050312 place_head",
+    );
   });
 
   it("pad the club id of a kit to at least five digits, and give none without a club", () => {
@@ -128,10 +110,10 @@ const LINE = "Portret przybliżony: inna fryzura, inny zarost";
 
 describe("approximate portraits", () => {
   it("try the nearest composed portrait before the silhouette", () => {
-    expect(portraitOf(testPlayer({ id: 7, composedPortrait: LOOKALIKE }), "g_5011203")).toEqual({
-      names: ["s_00000007", LOOKALIKE, "g_5011203", "place_head"],
-      shape: "portrait",
-    });
+    const player = testPlayer({ id: 8, composedPortrait: LOOKALIKE });
+    expect(withPack(pack, <PortraitNames player={player} />, true)).toBe(
+      `s_00000008 ${LOOKALIKE} g_5011203 place_head`,
+    );
   });
 
   it("show on the card, with a line naming what differs, only when switched on", () => {

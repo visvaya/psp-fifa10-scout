@@ -1,23 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { dueLevelUp, levelUpOf, matchesToLevelUp, NO_LEVEL_UP } from "./level-up.ts";
+import { parseCareerSave } from "../data/career-save.ts";
+import { parseEaDb } from "../data/ea-db.ts";
+import { dueLevelUp, matchesToLevelUp, NO_LEVEL_UP, squadLevelUp } from "./level-up.ts";
+import { buildPlainSave, buildScoutDb } from "./test-support/scout-db.ts";
 
 const row = (playerid: number, levelUpXp: number, xp: Readonly<Record<string, number>>) =>
   Object.freeze({ playerid, level_up_xp: levelUpXp, ...xp });
 
+/** The bars of the synthetic career, player 7 in the user's squad and 8 not, with these growth rows. */
+const barsOf = (...rows: readonly ReturnType<typeof row>[]) => {
+  const db = parseEaDb(buildScoutDb());
+  const save = parseCareerSave(db, buildPlainSave().dataBin);
+  return squadLevelUp(db, new Map([...save, ["career_player_growth_xp", rows]]));
+};
+
 // match-growth.md section 4: the bar is level_up_xp out of 1000; the points the next level-up gives are
 // one for every full 100 XP of each attribute.
-describe("levelUpOf", () => {
+describe("squadLevelUp", () => {
   it("reads the bar and counts the points of each attribute's full hundreds", () => {
-    const fields = levelUpOf(
-      [row(7, 640, { finishing_xp: 250, crossing_xp: 99, stamina_xp: 100, marking_xp: -40 })],
-      new Set([7]),
+    const barOf = barsOf(
+      row(7, 640, { finishing_xp: 250, crossing_xp: 99, stamina_xp: 100, marking_xp: -40 }),
     );
-    expect(fields.get(7)).toEqual({ levelUpXp: 640, levelUpPoints: 3 });
+    expect(barOf(7)).toEqual({ levelUpXp: 640, levelUpPoints: 3 });
   });
 
   it("keeps only the rows of the squad, not of players who left it", () => {
-    const fields = levelUpOf([row(7, 10, {}), row(8, 20, {})], new Set([8]));
-    expect([...fields.keys()]).toEqual([8]);
+    const barOf = barsOf(row(7, 10, {}), row(8, 20, {}));
+    expect([barOf(7), barOf(8)]).toEqual([{ levelUpXp: 10, levelUpPoints: 0 }, NO_LEVEL_UP]);
   });
 });
 

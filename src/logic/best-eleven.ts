@@ -135,7 +135,7 @@ const addRow = (cost: (row: number, column: number) => number, state: Potentials
  * The column each row gets so that the rows' weights add up to the most, every column used once at most;
  * needs no more rows than columns.
  */
-export const assignRows = (weights: readonly (readonly number[])[]): readonly number[] => {
+const assignRows = (weights: readonly (readonly number[])[]): readonly number[] => {
   const rows = weights.length;
   const columns = weights[0]?.length ?? 0;
   const state: Potentials = {
@@ -178,7 +178,7 @@ export const bestEleven = (squad: readonly SquadMember[], codes: readonly number
 const LINE_STARTS = [1, 9, 14, 21, 26] as const;
 
 /** "4-4-2": the players of each line from the defence up, the goalkeeper aside, empty lines left out. */
-export const formationName = (codes: readonly number[]): string =>
+const formationName = (codes: readonly number[]): string =>
   LINE_STARTS.map((start, index) => {
     const end = LINE_STARTS[index + 1] ?? Infinity;
     return codes.filter((code) => code >= start && code < end).length;

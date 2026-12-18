@@ -240,11 +240,7 @@ const samePeakNote = (others: readonly number[]): string | undefined =>
  * His best peak and where it comes, when that position peaks above the preferred one, with the other
  * positions where it comes as high.
  */
-export const bestPeak = (
-  player: Player,
-  showPotential: boolean,
-  names: PositionNames,
-): readonly Fact[] =>
+const bestPeak = (player: Player, showPotential: boolean, names: PositionNames): readonly Fact[] =>
   showPotential &&
   player.peak !== null &&
   player.bestPeak !== null &&

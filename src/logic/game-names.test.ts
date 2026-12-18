@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { countryKey, labelKey, leagueKey, teamKey, textKey } from "../data/game-locale.ts";
 import {
+  activeLanguage,
   collatorFor,
-  defaultLanguage,
   gameNamesOf,
   languageLabel,
   localizePlayers,
@@ -220,6 +220,8 @@ describe("localizePlayers", () => {
 });
 
 describe("languages", () => {
+  const NAMES = { teams: {}, leagues: {}, countries: {}, positions: {}, positionNames: {} };
+
   it("labels the known languages and shows others by code", () => {
     expect(languageLabel("pol_pl")).toBe("Polski");
     expect(languageLabel("cze_cz")).toBe("Čeština");
@@ -229,11 +231,11 @@ describe("languages", () => {
   });
 
   it("picks the game language matching the browser, else none", () => {
-    const codes = ["ger_de", "cze_cz", "eng_us", "pol_pl"];
-    expect(defaultLanguage(codes, ["pl-PL", "en"])).toBe("pol_pl");
-    expect(defaultLanguage(codes, ["de-DE", "cs"])).toBe("cze_cz");
-    expect(defaultLanguage(codes, ["de-DE"])).toBeNull();
-    expect(defaultLanguage([], ["pl"])).toBeNull();
+    const languages = { ger_de: NAMES, cze_cz: NAMES, eng_us: NAMES, pol_pl: NAMES };
+    expect(activeLanguage({ languages }, ["pl-PL", "en"])).toBe("pol_pl");
+    expect(activeLanguage({ languages }, ["de-DE", "cs"])).toBe("cze_cz");
+    expect(activeLanguage({ languages }, ["de-DE"])).toBeNull();
+    expect(activeLanguage({ languages: {} }, ["pl"])).toBeNull();
   });
 
   it("collates in the language's order, Polish for the fifa.db names", () => {

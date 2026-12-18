@@ -48,6 +48,7 @@ export interface UpdatableRegistration extends RegistrationLike {
  * Looks for a new release on request. The server is asked first: without a network the browser resolves
  * update() as if nothing were new, which would tell an offline user the app is up to date. A new worker
  * found is still downloading; the watcher reports it once it waits.
+ * @internal
  */
 export const checkForUpdate = async (
   registration: UpdatableRegistration,
@@ -76,6 +77,7 @@ const WAITING_SHOWN_AFTER_MS = 1500;
  * Reports a release that waits now or later, one that could not be stored, and one that another window
  * installed. A new worker of the very first visit is the app being stored, not an update. Returns the
  * means to stop.
+ * @internal
  */
 export const watchForUpdates = (
   registration: RegistrationLike,
@@ -123,6 +125,7 @@ export const watchForUpdates = (
  * waits, or one does not take over, this reports the failure and starts the watcher again (watchAgain), so
  * a later release is still reported. Returns the means to stop what it follows, the release or the new
  * watcher: once stopped, it neither reloads, reports nor watches again.
+ * @internal
  */
 export const installUpdate = (
   registration: RegistrationLike,

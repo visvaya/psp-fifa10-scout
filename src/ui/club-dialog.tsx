@@ -209,6 +209,7 @@ const ChosenEleven = (props: {
   </>
 );
 
+/** @internal */
 export const ClubView = (props: ClubProps): JSX.Element => {
   const { players, myTeamId, career, showPotential } = props;
   const [kind, setKind] = useState<ValueKind>("now");

@@ -9,6 +9,7 @@ const CODE_PREFIXES: Readonly<Record<CodedKey, string>> = {
 };
 
 // Curves "Early Bloomer", "Regular", "Late Bloomer" and "Normal", "Good", "Elite", "Short Career", "Sudden Rise".
+/** @internal */
 export const CODE_NAMES: Readonly<Record<CodedKey, Readonly<Partial<Record<number, string>>>>> = {
   bodyType: {},
   developmentType: { 1: "wczesny", 2: "typowy", 3: "późny" },

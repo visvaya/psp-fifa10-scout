@@ -4,7 +4,6 @@ import { ATTRIBUTE_NAMES, attributesOf, TRAIT_NAMES } from "../attributes.ts";
 import { searchKey } from "../player-names.ts";
 import type { Player } from "../players.ts";
 import type { Attributes } from "../attributes.ts";
-import { NO_BEST_PEAK } from "../best-peak.ts";
 import { CURVE_COLUMNS } from "../overall-rating.ts";
 import type { CareerSummary, LoadResult } from "../load-scout.ts";
 import { NO_FINANCE } from "../player-finance.ts";
@@ -153,7 +152,15 @@ export const NO_STATS = {
   levelUpPoints: null,
 } as const;
 
-const NO_PEAKS = { peak: null, peakGain: null, ...NO_BEST_PEAK } as const;
+/** The peak fields of a player without a projection. */
+export const NO_PEAKS = {
+  peak: null,
+  peakGain: null,
+  bestPeak: null,
+  bestPeakCode: null,
+  bestPeakName: null,
+  bestPeakGain: null,
+} as const;
 
 /** A club player's club fields. */
 const CLUB = {

@@ -16,10 +16,7 @@ export interface PlayerNote {
 export const clippedNote = (text: string): string => text.slice(0, SCOUT_CONFIG.noteMaxChars);
 
 /** The notes with one player's note replaced, cut to the limit; an empty one removes it. */
-export const notedPlayer = (
-  notes: readonly PlayerNote[],
-  note: PlayerNote,
-): readonly PlayerNote[] => {
+const notedPlayer = (notes: readonly PlayerNote[], note: PlayerNote): readonly PlayerNote[] => {
   const others = notes.filter((item) => item.playerId !== note.playerId);
   if (note.text.trim() === "") return others;
   const changed = { ...note, text: clippedNote(note.text) };

@@ -28,6 +28,7 @@ const pngUrl = async ({ width, height, rgba }: DecodedImage): Promise<string> =>
  * cannot be decoded. nearest names the composed portrait nearest to one the pack lacks, from the pack's
  * composed portraits listed once, each answer kept. revoke frees the URLs made, drops those still being made, and starts afresh, so
  * a provider mounted again (StrictMode, a remount) makes them again on the next ask.
+ * @internal
  */
 export const imageUrls = (
   pack: GraphicsPack,
@@ -173,7 +174,7 @@ export const flagOf = (countryId: number): ImageName => ({
  * The player's real portrait where the game has one, else the composed one, else the nearest composed
  * one when given, else the game's own silhouette (owner, 2026-11-13).
  */
-export const portraitOf = (player: Player, nearest: string | null): ImageName => ({
+const portraitOf = (player: Player, nearest: string | null): ImageName => ({
   names: [
     realPortraitOf(player.id),
     player.composedPortrait,
@@ -206,7 +207,10 @@ export const columnImage = (column: SortKey, player: Player): ImageName | null =
 export const columnImageWidth = (column: SortKey): number =>
   COLUMN_IMAGES[column] === undefined ? 0 : 1;
 
-/** The first of the entries whose image can be made, or null; tried in order. */
+/**
+ * The first of the entries whose image can be made, or null; tried in order.
+ * @internal
+ */
 export const firstUrl = (
   source: ImageSource,
   names: readonly string[],

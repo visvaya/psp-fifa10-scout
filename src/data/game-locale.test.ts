@@ -7,8 +7,6 @@ import {
   MAX_IDX_BYTES,
   MAX_LOC_BYTES,
   leagueKey,
-  parseLoc,
-  parseStringIdx,
   readLocale,
   teamKey,
   textKey,
@@ -41,16 +39,24 @@ const LOCL_AT_END = (() => {
   return copy;
 })();
 
-describe("parseLoc", () => {
+/** The first `count` strings of a locale file, trimmed, read through an index that names them in order. */
+const stringsOf = (loc: Uint8Array, count: number): readonly string[] => [
+  ...readLocale(
+    loc,
+    buildStringIdx(Array.from({ length: count }, (_, index) => [index, index] as const)),
+  ).values(),
+];
+
+describe("a locale file", () => {
   it("reads a hand-written string table", () => {
-    expect(parseLoc(HAND_LOC)).toEqual(["A", "Żb"]);
+    expect(stringsOf(HAND_LOC, 2)).toEqual(["A", "Żb"]);
   });
 
   it("round-trips the test builder, including empty strings", () => {
-    expect(parseLoc(buildLoc(["Polska", "", "Bayern Monachium\n"]))).toEqual([
+    expect(stringsOf(buildLoc(["Polska", "", "Bayern Monachium\n"]), 3)).toEqual([
       "Polska",
       "",
-      "Bayern Monachium\n",
+      "Bayern Monachium",
     ]);
   });
 
@@ -87,18 +93,18 @@ describe("parseLoc", () => {
     ["a truncated header", HAND_LOC.subarray(0, 19), "too short", "wrong-file"],
     ["a header without its section", HAND_LOC.subarray(0, 20), "does not describe", "wrong-file"],
   ])("rejects %s", (_name, bytes, message, kind) => {
-    expect(() => parseLoc(bytes)).toThrow(SaveFormatError);
-    expect(() => parseLoc(bytes)).toThrow(message);
-    expect(() => parseLoc(bytes)).toThrow(expect.objectContaining({ kind }));
+    expect(() => readLocale(bytes, HAND_IDX)).toThrow(SaveFormatError);
+    expect(() => readLocale(bytes, HAND_IDX)).toThrow(message);
+    expect(() => readLocale(bytes, HAND_IDX)).toThrow(expect.objectContaining({ kind }));
   });
 
   it("reads tables that end exactly at the file end", () => {
     // A LOCL section with no strings, the file ending right after its head.
     const empty = patched(HAND_LOC.slice(0, 0x24), 0x20, 0);
-    expect(parseLoc(empty)).toEqual([]);
+    expect(stringsOf(empty, 0)).toEqual([]);
     // One offset, 0: the string starts at "LOCL" itself and runs to the zero after the size byte.
     const one = patched(patched(HAND_LOC.slice(0, 0x28), 0x20, 1), 0x24, 0);
-    expect(parseLoc(one)).toEqual(["佌䱃$"]);
+    expect(stringsOf(one, 1)).toEqual(["佌䱃$"]);
   });
 
   describe("string budget", () => {
@@ -116,36 +122,39 @@ describe("parseLoc", () => {
     };
 
     it("reads a string shared by every offset once", () => {
-      expect(new Set(parseLoc(withOffsets(() => last)))).toEqual(new Set(["x".repeat(2000)]));
+      expect(
+        new Set(
+          stringsOf(
+            withOffsets(() => last),
+            100,
+          ),
+        ),
+      ).toEqual(new Set(["x".repeat(2000)]));
     });
 
     it("bounds the scanned text to the file size", () => {
-      expect(() => parseLoc(withOffsets((index) => last + 2 * index))).toThrow(
-        "Locale strings overlap",
-      );
+      expect(() =>
+        readLocale(
+          withOffsets((index) => last + 2 * index),
+          HAND_IDX,
+        ),
+      ).toThrow("Locale strings overlap");
     });
   });
 
   it("checks the size cap at its limit", () => {
-    expect(() => parseLoc(new Uint8Array(MAX_LOC_BYTES))).toThrow("Not a locale file");
-    expect(() => parseStringIdx(new Uint8Array(MAX_IDX_BYTES))).toThrow("Not a string index");
+    expect(() => readLocale(new Uint8Array(MAX_LOC_BYTES), HAND_IDX)).toThrow("Not a locale file");
+    expect(() => readLocale(HAND_LOC, new Uint8Array(MAX_IDX_BYTES))).toThrow("Not a string index");
   });
 
   it("rejects a file over the size cap without reading it", () => {
-    expect(() => parseLoc(new Uint8Array(5 * 1024 * 1024))).toThrow(
+    expect(() => readLocale(new Uint8Array(5 * 1024 * 1024), HAND_IDX)).toThrow(
       expect.objectContaining({ message: "Locale file is too large", kind: "wrong-file" }),
     );
   });
 });
 
-describe("parseStringIdx", () => {
-  it("reads a hand-written index", () => {
-    expect(parseStringIdx(HAND_IDX)).toEqual([
-      [5, 1],
-      [0xffffffff, 0],
-    ]);
-  });
-
+describe("a string index", () => {
   it.each([
     ["a wrong magic", patched(HAND_IDX, 0, 1), "Not a string index file"],
     [
@@ -155,14 +164,14 @@ describe("parseStringIdx", () => {
     ],
     ["a truncated header", HAND_IDX.subarray(0, 7), "Locale file is too short"],
   ])("rejects %s as the wrong file", (_name, bytes, message) => {
-    expect(() => parseStringIdx(bytes)).toThrow(SaveFormatError);
-    expect(() => parseStringIdx(bytes)).toThrow(
+    expect(() => readLocale(HAND_LOC, bytes)).toThrow(SaveFormatError);
+    expect(() => readLocale(HAND_LOC, bytes)).toThrow(
       expect.objectContaining({ message, kind: "wrong-file" }),
     );
   });
 
   it("reads an index without entries", () => {
-    expect(parseStringIdx(patched(HAND_IDX.slice(0, 8), 4, 0))).toEqual([]);
+    expect(readLocale(HAND_LOC, patched(HAND_IDX.slice(0, 8), 4, 0)).size).toBe(0);
   });
 });
 
