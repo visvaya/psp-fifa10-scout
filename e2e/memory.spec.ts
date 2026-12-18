@@ -76,10 +76,15 @@ const runCycles = async (page: Page, count: number): Promise<void> => {
 
 type Metrics = { heapBytes: number; listeners: number; nodes: number };
 
-/** The page's heap, event listeners and DOM nodes after a forced garbage collection. */
+/**
+ * The page's heap, event listeners and DOM nodes after two forced garbage collections. After one, the
+ * files screen closed last was still counted in about a third of the measurements (200 nodes); the second
+ * freed it every time, while a leaked screen stays after any number of them.
+ */
 const measure = async (page: Page): Promise<Metrics> => {
   const session = await page.context().newCDPSession(page);
   await session.send("Performance.enable");
+  await session.send("HeapProfiler.collectGarbage");
   await session.send("HeapProfiler.collectGarbage");
   const { metrics } = await session.send("Performance.getMetrics");
   await session.detach();
