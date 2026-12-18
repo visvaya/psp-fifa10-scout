@@ -62,6 +62,14 @@ describe("tableColumns", () => {
     expect(columns).toContain("price");
     expect(columns.filter((column) => column === "dribbling")).toHaveLength(1);
   });
+
+  it("shows the peak at a position only with a position, the potential shown and a career", () => {
+    const all = { ...TABLE, ratingCode: 5, showPotential: true, projected: true };
+    expect(tableColumns(all)).toContain("positionPeak");
+    expect(tableColumns({ ...all, ratingCode: null })).not.toContain("positionPeak");
+    expect(tableColumns({ ...all, showPotential: false })).not.toContain("positionPeak");
+    expect(tableColumns({ ...all, projected: false })).not.toContain("positionPeak");
+  });
 });
 
 describe("effectiveColumns", () => {

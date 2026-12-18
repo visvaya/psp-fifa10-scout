@@ -131,6 +131,11 @@ const SAVE: CareerSave = new Map([
 
 const careerPlayers = (): readonly Player[] => buildPlayers(DB, SAVE);
 const byId = (id: number): Player | undefined => careerPlayers().find((player) => player.id === id);
+/** The player in the season of his peak; built per call, as Stryker credits only code run inside a test. */
+const atPeak = (id: number): Player | undefined =>
+  buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true }).find(
+    (player) => player.id === id,
+  );
 
 /** Age 24 on 2009-07-25, three years left at a club of prestige 12 + 9. */
 const input = (overrides: Partial<PriceInput> = {}): PriceInput => ({
@@ -144,6 +149,13 @@ const input = (overrides: Partial<PriceInput> = {}): PriceInput => ({
   prestige: 21,
   ...overrides,
 });
+
+/** His price at his peak on a contract of this many years, at the prestige `input` has. */
+const peakPrice = (id: number, contractYearsLeft: number) => {
+  const { age, overall, overallByAge } = atPeak(id) ?? { age: 0, overall: 0, overallByAge: [] };
+  const overallIn5Years = overallByAge[5] ?? 0;
+  return priceInEuro(input({ age, overall, overallIn5Years, contractYearsLeft }));
+};
 
 describe("career prices and wages", () => {
   it("prices a club player at his preferred position, now and in five years", () => {
@@ -307,15 +319,6 @@ describe("career prices and wages", () => {
     expect(byId(1)?.signedWageEuro).toBeNull();
     expect(byId(5)?.signedWageEuro).toBeNull();
   });
-
-  const peak = buildPlayers(DB, SAVE, undefined, { afterSigning: false, atPeak: true });
-  const atPeak = (id: number) => peak.find((each) => each.id === id);
-  /** His price at his peak on a contract of this many years, at the prestige `input` has. */
-  const peakPrice = (id: number, contractYearsLeft: number) => {
-    const { age, overall, overallByAge } = atPeak(id) ?? { age: 0, overall: 0, overallByAge: [] };
-    const overallIn5Years = overallByAge[5] ?? 0;
-    return priceInEuro(input({ age, overall, overallIn5Years, contractYearsLeft }));
-  };
 
   // Owner, 2026-11-14 (roadmap 123): at his peak, in that season, priced on the contract he wants then.
   it("prices a player at his peak in that season, on the contract he wants then", () => {

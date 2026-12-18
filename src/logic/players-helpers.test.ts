@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
+import { parseEaDb } from "../data/ea-db.ts";
 import { attributesOf } from "./attributes.ts";
 import { searchKey } from "./player-names.ts";
-import { playerRow, testPlayer } from "./test-support/player-fixtures.ts";
-import { withNameOrder } from "./players.ts";
+import { playerRow, table, testPlayer } from "./test-support/player-fixtures.ts";
+import { buildScoutDb } from "./test-support/scout-db.ts";
+import { buildPlayers, withNameOrder } from "./players.ts";
 
 describe("searchKey", () => {
   it("drops case and diacritics, ł included", () => {
@@ -33,6 +35,28 @@ describe("loading the module", () => {
   // The Polish collator is costly to build (lazy.ts), and the start screen does not need it.
   it("builds no collator", () => {
     expect(collator).not.toHaveBeenCalled();
+  });
+});
+
+describe("the first id of the youth pool", () => {
+  it("belongs to the pool: hidden without a team, a youth player with one", () => {
+    const players = table(
+      "players",
+      [399_999, 400_000].map((playerid) => playerRow({ playerid })),
+    );
+    const shown = (...tables: readonly ReturnType<typeof table>[]) =>
+      buildPlayers(parseEaDb(buildScoutDb([players, ...tables]))).map(({ id, youth }) => [
+        id,
+        youth,
+      ]);
+    expect(shown()).toEqual([[399_999, false]]);
+    const links = table("teamplayerlinks", [
+      { teamid: 241, playerid: 400_000, jerseynumber: 1, yearcontractvalidtil: 2014, position: 33 },
+    ]);
+    expect(shown(links)).toEqual([
+      [399_999, false],
+      [400_000, true],
+    ]);
   });
 });
 

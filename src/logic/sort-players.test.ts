@@ -284,5 +284,6 @@ describe("ratingValueOf", () => {
     expect(ratingValueOf(player, "positionPeak", 4)).toBe(74);
     expect(ratingValueOf(player, "ratingGain", null)).toBeNull();
     expect(ratingValueOf(player, "positionPeak", null)).toBeNull();
+    expect(ratingValueOf({ ...player, overallByCode: [] }, "ratingGain", 4)).toBeNull();
   });
 });

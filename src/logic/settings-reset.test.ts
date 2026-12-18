@@ -6,6 +6,7 @@ import { canResetSettings } from "./settings-reset.ts";
 describe("canResetSettings", () => {
   it("is off for the settings Resetuj leaves", () => {
     expect(canResetSettings(initialScoutState)).toBe(false);
+    expect(canResetSettings({ ...initialScoutState, columns: {} })).toBe(false);
   });
 
   it.each<[string, Partial<ResetSettings>]>([

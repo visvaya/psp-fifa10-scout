@@ -136,6 +136,30 @@ describe("loadScout", () => {
     });
   });
 
+  it("names no club for a user's team without players, with nobody waiting for the signed list", async () => {
+    const links = table("teamplayerlinks", [
+      {
+        teamid: 241,
+        playerid: 158_023,
+        jerseynumber: 10,
+        yearcontractvalidtil: 2014,
+        position: 33,
+      },
+    ]);
+    const { dataBin, paramSfo } = buildPlainSave();
+    const save = { dataBin: source(dataBin), paramSfo: source(paramSfo) };
+    const result = await loadScout({ game: gameOf(buildScoutDb([links])), save }, () => undefined);
+    expect(result.myTeamId).toBe(SCOUT_USER_TEAM_ID);
+    expect(result.career?.clubName).toBeNull();
+  });
+
+  it("blames the game when its development curves cannot be read", async () => {
+    const curves = table("curves", [{ id: 1 }]);
+    await expect(
+      loadScout({ game: gameOf(buildScoutDb([curves])) }, () => undefined),
+    ).rejects.toEqual(expect.objectContaining({ error: { stage: "game", kind: "damaged" } }));
+  });
+
   it("tags a failure with the file that caused it", async () => {
     await expect(loadScout({ game: gameOf(new Uint8Array(8)) }, () => undefined)).rejects.toEqual(
       expect.objectContaining({ error: { stage: "game", kind: "wrong-file" } }),

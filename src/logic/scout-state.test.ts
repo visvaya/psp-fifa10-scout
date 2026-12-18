@@ -158,7 +158,7 @@ describe("scoutReducer loading", () => {
   });
 
   it("switches views", () => {
-    expect(scoutReducer(loaded(), { type: "view-changed", view: "start" }).view).toBe("start");
+    expect(scoutReducer(loaded(), { type: "view-changed", view: "list" }).view).toBe("list");
   });
 });
 
@@ -180,17 +180,18 @@ describe("scoutReducer filters, sort and card", () => {
       type: "filters-changed",
       filters: {
         ranges: { age: { max: 23 }, dribbling: { min: 80 } },
-        lists: { leagueId: [1] },
+        lists: { leagueId: [1], clubId: [10] },
         flags: { leadership: true, diver: false },
       },
     });
     expect(remove(state, "ranges.dribbling").filters).toEqual({
       ranges: { age: { max: 23 } },
-      lists: { leagueId: [1] },
+      lists: { leagueId: [1], clubId: [10] },
       flags: { leadership: true, diver: false },
     });
     expect(remove(remove(state, "lists.leagueId"), "flags.diver").filters).toEqual({
       ranges: { age: { max: 23 }, dribbling: { min: 80 } },
+      lists: { clubId: [10] },
       flags: { leadership: true },
     });
   });

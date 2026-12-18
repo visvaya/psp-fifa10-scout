@@ -25,6 +25,7 @@ const CURVES = new Map([
 describe("curveChart", () => {
   it("puts ages 15 to 45 on x, eight units a year, with a tick every five years", () => {
     const chart = curveChart(CURVES, 13, 22);
+    expect(chart?.kind).toBe("curve");
     expect(chart?.viewBox).toBe("0 0 318 216");
     expect(chart?.plot).toEqual({ left: 54, right: 294, top: 16, bottom: 176 });
     expect(chart?.points).toHaveLength(31);
@@ -127,6 +128,7 @@ describe("ovrChart", () => {
   });
 
   it("draws one season too, and nothing without a projection", () => {
+    expect(ovrChart([70], 45)?.kind).toBe("ovr");
     expect(ovrChart([70], 45)?.points[0]).toMatchObject({ age: 45, value: 70, x: 54 });
     expect(ovrChart([99], 45)?.points[0]?.y).toBe(16);
     expect(ovrChart([], 22)).toBeNull();
@@ -195,6 +197,10 @@ describe("withRetirement", () => {
     expect(withRetirement(chart, 45, 35)?.retirement).toBeUndefined();
     expect(withRetirement(chart, 50, 35)?.retirement).toBeUndefined();
     expect(chart?.retirement).toBeUndefined();
+  });
+
+  it("marks nothing for a last season before the chart's first age", () => {
+    expect(withRetirement(chart, 29, 35)).toBe(chart);
   });
 
   it("keeps a missing chart missing", () => {
