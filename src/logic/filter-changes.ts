@@ -1,6 +1,14 @@
 // The filters as the state keeps them: only the active ones, in the order they were added, and the
 // ids of those that narrow the list (chips, the count on the button).
-import { bounded, compactRating, FLAG_KEYS, LIST_FIELDS, RANGE_KEYS } from "./filter-players.ts";
+import {
+  bounded,
+  compactRating,
+  FLAG_KEYS,
+  FORMATION_LIST_KEYS,
+  LIST_FIELDS,
+  RANGE_KEYS,
+} from "./filter-players.ts";
+import { inFormation } from "./roles.ts";
 import type { FilterChange, FilterId, ScoutFilters } from "./scout-state.ts";
 
 /** The known keys in the order the record holds them: the order filters were added orders the columns. */
@@ -71,6 +79,21 @@ export const compactFilters = (filters: FilterChange): ScoutFilters => {
     ...(myClub === undefined ? {} : { myClub }),
   };
 };
+
+/** The filters with only the role and target values that a formation of these codes has; none without codes. */
+export const withFormationLists = (filters: ScoutFilters, codes: readonly number[]): ScoutFilters =>
+  compactFilters({
+    ...filters,
+    lists: {
+      ...filters.lists,
+      ...Object.fromEntries(
+        FORMATION_LIST_KEYS.map((key) => [
+          key,
+          filters.lists?.[key]?.filter((value) => inFormation(value, codes)),
+        ]),
+      ),
+    },
+  });
 
 /** The filters without one of them. */
 export const withoutFilter = (filters: ScoutFilters, id: FilterId): ScoutFilters => {

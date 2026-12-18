@@ -7,7 +7,6 @@ import {
   CAREER_LIST_KEYS,
   CAREER_RANGE_KEYS,
   CAREER_SORT_KEYS,
-  FORMATION_LIST_KEYS,
   isRangeKey,
   needsShortlist,
   peakField,
@@ -17,11 +16,11 @@ import type { GameLanguages } from "./game-names.ts";
 import type { CareerSummary, LoadError, LoadPhase } from "./load-scout.ts";
 import type { Curves } from "./overall-rating.ts";
 import type { Player } from "./players.ts";
-import { nextDirection, POTENTIAL_KEYS, RATING_SORT_KEYS } from "./sort-players.ts";
+import { DEFAULT_SORT, nextDirection, POTENTIAL_KEYS, RATING_SORT_KEYS } from "./sort-players.ts";
 import type { SortDirection, SortKey } from "./sort-players.ts";
 import { filterSetsAfter } from "./saved-filters.ts";
 import { withUndo } from "./undo.ts";
-import { compactFilters, withoutFilter } from "./filter-changes.ts";
+import { compactFilters, withFormationLists, withoutFilter } from "./filter-changes.ts";
 import { columnReducer, isColumnAction } from "./column-preference.ts";
 import type { ColumnAction, ColumnPreference } from "./column-preference.ts";
 import { isNoteAction, notesReducer } from "./player-notes.ts";
@@ -188,7 +187,8 @@ export type ScoutAction =
   | { readonly type: "player-closed" }
   | SigningAction;
 
-export const DEFAULT_SORT: ScoutSort = { key: "overall", direction: "descending" };
+// signed-list.ts, which this module imports, needs it too.
+export { DEFAULT_SORT };
 
 export const initialScoutState: ScoutState = {
   undo: [],
@@ -268,23 +268,6 @@ const withPreferences = (state: ScoutState, preferences: Preferences): ScoutStat
   };
 };
 
-/** Whether a career load brings another formation than the career loaded before it. */
-const formationChanged = (before: CareerSummary | null, after: CareerSummary | null): boolean =>
-  before !== null &&
-  after !== null &&
-  (before.formationCodes.length !== after.formationCodes.length ||
-    before.formationCodes.some((code, index) => code !== after.formationCodes[index]));
-
-/** The filters without the role and target lists, whose values name the slots of a formation. */
-const withoutFormationLists = (filters: ScoutFilters): ScoutFilters =>
-  compactFilters({
-    ...filters,
-    lists: {
-      ...filters.lists,
-      ...Object.fromEntries(FORMATION_LIST_KEYS.map((key) => [key, undefined])),
-    },
-  });
-
 /**
  * The filters and sort without what needs a career: without one they do nothing, so they would leave a
  * chip that does not apply or a sort the list cannot show.
@@ -312,14 +295,19 @@ const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "sort">)
   sort: CAREER_SORT_KEYS.some((key) => key === sort.key) ? DEFAULT_SORT : sort,
 });
 
-/** A filter set's action; a set loaded without a career leaves out what needs one, the set itself kept. */
+/**
+ * A filter set's action; a set loaded without a career leaves out what needs one, and under another
+ * formation the slots that formation lacks, the set itself kept.
+ */
 const withFilterSets = (state: ScoutState, action: FilterSetAction): ScoutState => {
-  const next = filterSetsAfter(state, action, state.career);
+  const { career, myTeamId } = state;
+  const next = filterSetsAfter(state, action, career);
+  if (action.type !== "filter-set-loaded") return { ...state, ...consistent(next) };
   const fitted =
-    action.type === "filter-set-loaded" && state.myTeamId === null
-      ? { ...next, ...withoutCareer(next) }
-      : next;
-  return { ...state, ...consistent(fitted) };
+    myTeamId === null
+      ? withoutCareer(next)
+      : career && { filters: withFormationLists(next.filters, career.formationCodes) };
+  return { ...state, ...consistent({ ...next, ...fitted }) };
 };
 
 const isFilterSetAction = (action: ScoutAction): action is FilterSetAction =>
@@ -350,9 +338,9 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
         curves: action.curves,
         ...(action.myTeamId === null
           ? withoutCareer(state)
-          : formationChanged(state.career, action.career)
-            ? { filters: withoutFormationLists(state.filters) }
-            : {}),
+          : {
+              filters: withFormationLists(state.filters, action.career?.formationCodes ?? []),
+            }),
         gameName: loading.gameName === undefined ? state.gameName : loading.gameName,
         languages: { ...state.languages, ...action.languages },
         ...(action.attachedLanguage === null ? {} : { gameLanguage: action.attachedLanguage }),

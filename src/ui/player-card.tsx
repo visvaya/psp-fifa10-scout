@@ -408,7 +408,9 @@ export const PlayerCard = (props: {
           currency={currency}
         />
       )}
-      {career ? <CareerFacts player={player} showPotential={showPotential} /> : null}
+      {career ? (
+        <CareerFacts player={player} today={props.offerPlayer} showPotential={showPotential} />
+      ) : null}
       <section aria-labelledby="profile-title">
         <h3 id="profile-title">{TEXT.card.profile}</h3>
         <Facts facts={profile(player, showPotential, props.curves)} />

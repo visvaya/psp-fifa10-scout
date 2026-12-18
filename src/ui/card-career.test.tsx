@@ -3,9 +3,17 @@ import { describe, expect, it } from "vitest";
 import { testPlayer } from "../logic/test-support/player-fixtures.ts";
 import { CareerFacts } from "./card-career.tsx";
 
-const render = (overrides: Parameters<typeof testPlayer>[0], showPotential = true) =>
+const render = (
+  overrides: Parameters<typeof testPlayer>[0],
+  showPotential = true,
+  today = overrides,
+) =>
   renderToStaticMarkup(
-    <CareerFacts player={testPlayer(overrides)} showPotential={showPotential} />,
+    <CareerFacts
+      player={testPlayer(overrides)}
+      today={testPlayer(today)}
+      showPotential={showPotential}
+    />,
   );
 
 // Roadmap 36: the experience bar of the user's squad, with the matches to its level-up as a range.
@@ -26,6 +34,13 @@ describe("the card's experience bar", () => {
   it("leaves the reason out while the potential is hidden", () => {
     const html = render({ levelUpXp: 400, levelUpPoints: 0, overall: 80, potential: 80 }, false);
     expect(html).toMatch(/awansie<button.*<dd>0<\/dd>/u);
+    expect(html).not.toContain("potencjał, więc");
+  });
+
+  it("gives the level-up by today's OVR while a profile shows him at his potential", () => {
+    const today = { levelUpXp: 640, levelUpPoints: 4, overall: 60, potential: 70 };
+    const html = render({ ...today, overall: 70 }, true, today);
+    expect(html).toMatch(/awansie<button.*<dd>4<\/dd>/u);
     expect(html).not.toContain("potencjał, więc");
   });
 

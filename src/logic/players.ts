@@ -340,8 +340,8 @@ const careerParts = (
  * Every player with his club and nationality; youth-pool players only when a team link, or the
  * save's youth academy, transfer list or shortlist, places them. With a save, links and stats come from it and ages are taken on its last game date.
  * `curves`: the database's curves when the caller has read them already. `profile`: with afterSigning,
- * players outside the user's squad as the game rates them once signed, their potential up by
- * signingDelta; with atPeak, every player in the season of his peak OVR at his preferred position.
+ * players outside the user's squad, but loaned ones, as the game rates them once signed, their potential
+ * up by signingDelta; with atPeak, every player in the season of his peak OVR at his preferred position.
  */
 export const buildPlayers = (
   db: EaDb,
@@ -378,7 +378,7 @@ export const buildPlayers = (
         .filter((row) => num(row, "teamid") === SCOUT_CONFIG.freeAgentTeamId)
         .map((row) => num(row, "playerid")),
     ),
-    rate: rater(db, save, curves, profile),
+    rate: rater(db, save, curves, { ...profile, loanedFrom: market.loanedFrom }),
     formationCodes: save === undefined ? [] : userFormationCodes(db, save),
     finance:
       save === undefined

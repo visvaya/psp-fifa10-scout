@@ -10,7 +10,12 @@ const TABLE = {
   projected: false,
 } as const;
 const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
-const PLAIN = { showPotential: false, ratingCode: null, career: false } as const;
+const PLAIN = {
+  showPotential: false,
+  ratingCode: null,
+  career: false,
+  afterSigning: false,
+} as const;
 
 describe("tableColumns", () => {
   it("lists the lead columns, OVR, the details and the standard attributes", () => {
@@ -150,9 +155,16 @@ describe("isKeyAvailable", () => {
   it("offers the position rating's values only with a chosen position", () => {
     expect(isKeyAvailable("positionRating", PLAIN)).toBe(false);
     expect(isKeyAvailable("positionRating", { ...PLAIN, ratingCode: 5 })).toBe(true);
-    const all = { showPotential: true, ratingCode: 5, career: true };
+    const all = { ...PLAIN, showPotential: true, ratingCode: 5, career: true };
     expect(isKeyAvailable("positionPeak", { ...all, career: false })).toBe(false);
     expect(isKeyAvailable("positionPeak", all)).toBe(true);
+  });
+
+  it("offers the wage after a transfer only with its profile", () => {
+    expect(isKeyAvailable("transferWage", { ...PLAIN, career: true })).toBe(false);
+    expect(isKeyAvailable("transferWage", { ...PLAIN, career: true, afterSigning: true })).toBe(
+      true,
+    );
   });
 
   it("always offers the game's own values", () => {

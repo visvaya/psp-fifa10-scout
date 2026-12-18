@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { effectiveFilters } from "./effective-filters.ts";
+import { effectiveFilters, listedCount } from "./effective-filters.ts";
+import { initialScoutState } from "./scout-state.ts";
+import type { ScoutState } from "./scout-state.ts";
+import { testPlayer } from "./test-support/player-fixtures.ts";
 
 const NO_IDS: ReadonlySet<number> = new Set();
 
@@ -39,5 +42,19 @@ describe("effectiveFilters", () => {
     expect(effectiveFilters({ onList: "tool" }, null, ids).myListIds).toBe(ids);
     expect(effectiveFilters({ onList: "none" }, null, ids).myListIds).toBe(ids);
     expect(effectiveFilters({}, null, ids).myListIds).toBeUndefined();
+  });
+});
+
+describe("listedCount in a profile", () => {
+  it("counts by the values of the profile the list shows", () => {
+    const state: ScoutState = {
+      ...initialScoutState,
+      players: [testPlayer({ id: 1 }), testPlayer({ id: 2 })],
+      filters: { ranges: { potential: { min: 80 } } },
+      showPotential: true,
+      signed: [testPlayer({ id: 1, potential: 84 }), testPlayer({ id: 2 })],
+    };
+    expect(listedCount({ ...state, afterSigning: true })).toBe(1);
+    expect(listedCount(state)).toBe(0);
   });
 });

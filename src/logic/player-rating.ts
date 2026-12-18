@@ -47,14 +47,19 @@ export interface ProfileMode {
 
 export const TODAY: ProfileMode = { afterSigning: false, atPeak: false };
 
+/** The profile to rate in, and the players on loan by id, whom a transfer leaves as they are. */
+type RatingMode = ProfileMode & { readonly loanedFrom: ReadonlyMap<number, unknown> };
+
 /**
  * A player's potential_delta: the save's for the user's squad; outside it none, or after signing the one
- * the game gives then.
+ * the game gives then, but for a loaned player.
  */
 const deltaOf =
-  (deltas: ReadonlyMap<number, number>, afterSigning: boolean) =>
-  (row: EaDbRow): number =>
-    deltas.get(num(row, "playerid")) ?? (afterSigning ? signingDelta(row) : 0);
+  (deltas: ReadonlyMap<number, number>, { afterSigning, loanedFrom }: RatingMode) =>
+  (row: EaDbRow): number => {
+    const id = num(row, "playerid");
+    return deltas.get(id) ?? (afterSigning && !loanedFrom.has(id) ? signingDelta(row) : 0);
+  };
 
 /** What ages in a career: fifa.db's attributes plus the save's gains, and his curves. */
 const ageingInput = (
@@ -86,7 +91,7 @@ export const rater = (
   db: EaDb,
   save: CareerSave | undefined,
   read: Curves | undefined,
-  { afterSigning, atPeak }: ProfileMode,
+  mode: RatingMode,
 ): ((row: EaDbRow) => Rating) => {
   if (save === undefined)
     return (row) => {
@@ -101,14 +106,14 @@ export const rater = (
       };
     };
   const curves = read ?? readCurves(db);
-  const delta = deltaOf(potentialDeltas(db, save), afterSigning);
+  const delta = deltaOf(potentialDeltas(db, save), mode);
   const gains = attributeGains(db, save);
   const date = seasonStartDate(db, save);
   return (row) => {
     const potential = careerPotential(num(row, "potential"), delta(row));
     const today = careerAgeing(ageingInput(row, potential, gains), date, curves);
     const preferred = num(row, "preferredposition1");
-    const peakYears = atPeak ? peakSeasonsAhead(today, preferred, potential) : 0;
+    const peakYears = mode.atPeak ? peakSeasonsAhead(today, preferred, potential) : 0;
     const ageing = agedBy(today, peakYears);
     const aged = ageing.attributesIn(0);
     const attributes = attributesOf(

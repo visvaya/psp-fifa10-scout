@@ -70,6 +70,7 @@ const SortControls = ({
             showPotential: state.showPotential,
             ratingCode: state.filters.positionRating?.code ?? null,
             career: state.myTeamId !== null,
+            afterSigning: state.afterSigning === true,
           }),
         ).map((key) => (
           <option key={key} value={key}>
@@ -145,7 +146,7 @@ const useVisiblePlayers = (
  * user's choice applied. Prices and peaks exist only in a career.
  */
 const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean) => {
-  const { showPotential, columns, myTeamId, sort } = state;
+  const { showPotential, columns, myTeamId, afterSigning, sort } = state;
   const { positionRating, ranges } = state.filters;
   const priced = useMemo(() => players.some((player) => player.price !== null), [players]);
   const projected = useMemo(() => players.some((player) => player.peak !== null), [players]);
@@ -170,9 +171,21 @@ const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean
       showPotential,
       ratingCode,
       career: myTeamId !== null,
+      afterSigning: afterSigning === true,
     });
     return { columns: effective, automatic };
-  }, [wide, showPotential, columns, myTeamId, sort.key, positionRating, ranges, priced, projected]);
+  }, [
+    wide,
+    showPotential,
+    columns,
+    myTeamId,
+    afterSigning,
+    sort.key,
+    positionRating,
+    ranges,
+    priced,
+    projected,
+  ]);
 };
 
 /**
