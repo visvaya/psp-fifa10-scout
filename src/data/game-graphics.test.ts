@@ -222,6 +222,17 @@ describe("readGameGraphics", () => {
     expect(pack?.bytes.length).toBe(40);
   });
 
+  it("takes nothing from an archive whose table is a header alone", async () => {
+    const image = iso(bootArchive(buildBig4([])));
+    const pack = await readGameGraphics(reader(image), image.length, always);
+    expect(pack?.entries.map(([name]) => name)).toEqual([
+      "ls37",
+      "j0_01873",
+      "j1_01873",
+      "j0_111091",
+    ]);
+  });
+
   it("reads each archive with one read", async () => {
     const image = iso();
     const lengths: number[] = [];
