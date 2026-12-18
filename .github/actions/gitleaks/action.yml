@@ -1,0 +1,32 @@
+name: Scan files for secrets
+description: Runs gitleaks over files about to be uploaded as an artifact; fails when it finds a secret.
+# Log masking does not cover artifacts, and anyone signed in can download those of a public repository.
+# A binary rather than the image of .github/gitleaks: the jobs that run in a container have no Docker.
+
+inputs:
+  paths:
+    description: The file or directory to scan; a missing one is reported and skipped
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Scan with gitleaks
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.paths }}
+      run: |
+        # The file names the release archive and its checksum; a test holds its version to the image's.
+        checksum="$GITHUB_WORKSPACE/.github/gitleaks/linux-x64.sha256"
+        archive=$(cut -d ' ' -f 3 "$checksum")
+        version=$(cut -d _ -f 2 <<< "$archive")
+        tool=$(mktemp -d)
+        curl -fsSL --retry 3 -o "$tool/$archive" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v$version/$archive"
+        (cd "$tool" && sha256sum --check --quiet "$checksum" && tar -xzf "$archive" gitleaks)
+        # A Playwright trace is a zip, so archives are opened too.
+        if [ -e "$SCAN_PATH" ]; then
+          "$tool/gitleaks" dir --redact --no-banner --max-archive-depth 3 "$SCAN_PATH"
+        else
+          echo "::notice::$SCAN_PATH does not exist, nothing scanned"
+        fi

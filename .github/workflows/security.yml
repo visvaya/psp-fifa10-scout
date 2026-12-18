@@ -1,8 +1,8 @@
 name: Security
 
-# Checks that look at the repository itself rather than at the app: the workflows (actionlint, zizmor)
-# and the whole git history (gitleaks). The weekly run also catches advisories published against
-# dependencies that have not changed.
+# Checks that look at the repository itself rather than at the app: the workflows (actionlint, zizmor),
+# the whole git history (gitleaks) and, on a pull request, the dependencies it adds. The weekly run also
+# catches advisories published against dependencies that have not changed.
 #
 # One job with one step per scanner: GitHub bills every job rounded up to a full minute and each scan
 # takes seconds. Later steps run even when an earlier one fails, so every scanner reports.
@@ -46,6 +46,12 @@ jobs:
           docker build --quiet --tag gitleaks .github/gitleaks
           docker run --rm --volume "$GITHUB_WORKSPACE:/repo" gitleaks \
             git /repo --redact --no-banner --log-opts=--all
+      # Development packages count too: they run in CI and on the maintainer's machine.
+      - name: New dependencies have no high or critical vulnerabilities
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
       # actionlint checks that the workflows are correct (expressions, action inputs, ShellCheck on the
       # run scripts); zizmor checks that they are safe.
       - name: Workflows pass actionlint
@@ -65,7 +71,8 @@ jobs:
           echo "zizmor==${ZIZMOR_VERSION} --hash=sha256:${ZIZMOR_SHA256}" > "$RUNNER_TEMP/zizmor.txt"
           "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --no-deps --only-binary :all: \
             --require-hashes -r "$RUNNER_TEMP/zizmor.txt"
-          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic .github/workflows .github/dependabot.yml
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic .github/workflows .github/actions \
+            .github/dependabot.yml
       # The CI workflow audits production dependencies on every push and pull request; the scheduled
       # run repeats it for advisories published since, and reports newer releases of the tools above.
       # Only when this workflow runs on its own: called from CI, github.workflow is "CI".
