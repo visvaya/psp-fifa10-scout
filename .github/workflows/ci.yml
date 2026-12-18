@@ -37,6 +37,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Format, text rules, typecheck, lint, tests with coverage, duplicates, dead code, build, size
         run: pnpm verify
+      # Relative links and anchors in Markdown, offline: an outside site that is down cannot fail a pull request.
+      # Not part of `pnpm verify`, because it needs Docker.
+      - name: Links in documents
+        run: pnpm check:links
       # The build this job tested is the one the deploy job publishes (pushes to main only).
       - name: List the build's checksums
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -28,6 +28,11 @@
       "where": "dependabot.yml: docker, /.github/actionlint"
     },
     {
+      "name": "lychee image",
+      "mechanism": "dependabot",
+      "where": "dependabot.yml: docker, /.github/lychee"
+    },
+    {
       "name": "Playwright image (ci.yml, web-vitals.yml)",
       "mechanism": "dependabot",
       "where": "follows @playwright/test: scripts/check-playwright-image.ts fails until the image has the same version"
