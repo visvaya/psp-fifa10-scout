@@ -68,7 +68,7 @@ const listAt = <T>(
 const clsOf = (shifts: readonly Shift[]): number => {
   let largest = 0;
   let open = { firstMs: Number.NEGATIVE_INFINITY, lastMs: Number.NEGATIVE_INFINITY, sum: 0 };
-  for (const shift of shifts.toSorted((a, b) => a.startMs - b.startMs)) {
+  for (const shift of [...shifts].sort((a, b) => a.startMs - b.startMs)) {
     const joins =
       shift.startMs - open.lastMs < SESSION_GAP_MS && shift.startMs - open.firstMs < SESSION_MAX_MS;
     open = joins
@@ -112,7 +112,7 @@ export const readRun = (raw: unknown): LabRun => {
 };
 
 const median = (values: readonly number[]): number => {
-  const sorted = values.toSorted((a, b) => a - b);
+  const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1
     ? (sorted[middle] ?? Number.NaN)

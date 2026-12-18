@@ -340,7 +340,7 @@ describe("filterPlayers", () => {
       ...idsWithClubless({ clubStatus: "available" }),
       ...idsWithClubless({ clubStatus: "unavailable" }),
     ];
-    expect(split.toSorted((a, b) => a - b)).toEqual(all);
+    expect([...split].sort((a, b) => a - b)).toEqual(all);
     expect(
       filterPlayers([...PLAYERS, ...CLUBLESS], { clubStatus: "unavailable" }).every(
         (player) => player.clubId === null && !player.freeAgent && !player.youth,

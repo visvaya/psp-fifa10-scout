@@ -29,7 +29,7 @@ export const notedPlayer = (
 };
 
 export const notesNewestFirst = (notes: readonly PlayerNote[]): readonly PlayerNote[] =>
-  notes.toSorted((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt));
+  [...notes].sort((a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt));
 
 /** The first line of a note with text, trimmed, and whether another line with text follows it. */
 export const notePreview = (text: string): { readonly line: string; readonly more: boolean } => {

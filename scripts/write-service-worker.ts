@@ -57,7 +57,7 @@ export const precacheOf = (
 ): PrecacheEntry[] =>
   files
     .filter((file) => isPrecached(file.path))
-    .toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
     .map((file) => ({
       url: file.path === START_PAGE_FILE ? "./" : `./${file.path}`,
       sha256: file.sha256,

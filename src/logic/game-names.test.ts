@@ -238,8 +238,8 @@ describe("languages", () => {
 
   it("collates in the language's order, Polish for the fifa.db names", () => {
     const words = ["Ch", "H", "Ł", "M"];
-    expect(words.toSorted(collatorFor("cze_cz").compare)).toEqual(["H", "Ch", "Ł", "M"]);
-    expect(words.toSorted(collatorFor(null).compare)).toEqual(["Ch", "H", "Ł", "M"]);
+    expect([...words].sort(collatorFor("cze_cz").compare)).toEqual(["H", "Ch", "Ł", "M"]);
+    expect([...words].sort(collatorFor(null).compare)).toEqual(["Ch", "H", "Ł", "M"]);
     expect(collatorFor(null)).toBe(nameCollator());
     expect(collatorFor("ger_de")).toBe(nameCollator());
   });

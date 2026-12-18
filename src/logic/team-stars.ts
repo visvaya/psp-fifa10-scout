@@ -16,7 +16,7 @@ const TEAM_STARS = {
 export const teamStars = (overalls: readonly number[]): number => {
   const best = overalls
     .slice(0, TEAM_STARS.linksRead)
-    .toSorted((a, b) => b - a)
+    .sort((a, b) => b - a)
     .slice(0, TEAM_STARS.best);
   const sum = best.reduce((total, overall) => total + overall, 0);
   const mean = best.length === 0 ? 0 : Math.floor(sum / best.length);

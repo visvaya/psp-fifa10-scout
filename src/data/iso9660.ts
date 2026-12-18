@@ -182,7 +182,7 @@ const readLocaleTables = async (volume: Volume, path: string): Promise<LocaleTab
   const idx = entries.find((entry) => entry.name === "STRING.IDX");
   const locs = entries
     .filter((entry) => !entry.directory && entry.name.endsWith(".LOC"))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name));
   if (idx === undefined || locs.length === 0) return null;
   if (locs.length > MAX_LANGUAGES) throw new SaveFormatError("Disc image lists too many languages");
   // One file after another, not all reads at once.

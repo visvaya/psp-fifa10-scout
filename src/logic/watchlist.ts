@@ -40,11 +40,11 @@ export const listedPlayers = (
   if (which === "game")
     return players
       .filter((player) => player.shortlisted)
-      .toSorted((a, b) => b.overall - a.overall)
+      .sort((a, b) => b.overall - a.overall)
       .map((player) => ({ id: player.id, player }));
   const byId = new Map(players.map((player) => [player.id, player] as const));
-  return list
-    .toSorted((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt))
+  return [...list]
+    .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt))
     .map(({ playerId }) => ({ id: playerId, player: byId.get(playerId) }));
 };
 

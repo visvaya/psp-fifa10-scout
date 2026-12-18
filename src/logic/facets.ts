@@ -18,10 +18,10 @@ const options = (
     ),
   ]
     .map(([id, name]) => ({ id, name }))
-    .toSorted((a, b) => collator.compare(a.name, b.name));
+    .sort((a, b) => collator.compare(a.name, b.name));
 
 const distinct = (values: readonly number[]): readonly number[] =>
-  [...new Set(values)].toSorted((a, b) => a - b);
+  [...new Set(values)].sort((a, b) => a - b);
 
 /**
  * The choices for the league, club, nationality and contract filters; clubs within the chosen leagues,

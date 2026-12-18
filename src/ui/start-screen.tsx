@@ -164,7 +164,7 @@ const LanguageStep = ({
         options={[
           ["", TEXT.languageFromDb],
           ...Object.keys(state.languages)
-            .toSorted()
+            .sort()
             .map((code) => [code, languageLabel(code)] as const),
         ]}
         onChoice={(chosen) => {

@@ -221,7 +221,7 @@ export const formationShapes = (db: EaDb, save: CareerSave): readonly (readonly 
   const shapes = new Map<string, readonly number[]>();
   for (const formation of rowsOrNone(db, save, "formations")) {
     const codes = startingEleven(formation);
-    const key = codes.toSorted((one, other) => one - other).join();
+    const key = [...codes].sort((one, other) => one - other).join();
     if (!shapes.has(key)) shapes.set(key, codes);
   }
   return [...shapes.values()];
