@@ -16,8 +16,12 @@ test("the worker keeps serving the security contact as plain text", async ({ pag
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  const response = await page.goto(PATH);
-  expect(response?.fromServiceWorker()).toBe(true);
-  expect(response?.headers()["content-type"]).toMatch(/^text\/plain/);
-  await expect(page.locator("body")).toContainText("Contact: https://");
+  await page.reload();
+  // Read from the page: WebKit's own viewer of a plain text file adds a style that the policy blocks.
+  const answered = page.waitForResponse(`**${PATH}`);
+  const text = await page.evaluate(async (path) => (await fetch(path)).text(), PATH);
+  const response = await answered;
+  expect(response.fromServiceWorker()).toBe(true);
+  expect(response.headers()["content-type"]).toMatch(/^text\/plain/);
+  expect(text).toContain("Contact: https://");
 });
