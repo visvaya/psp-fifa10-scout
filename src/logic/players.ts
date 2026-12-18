@@ -281,8 +281,8 @@ export const withNameOrder = (
   collator: Intl.Collator = nameCollator(),
 ): readonly Player[] => {
   const order = new Map(
-    players
-      .toSorted((a, b) => collator.compare(a.name, b.name) || a.id - b.id)
+    [...players]
+      .sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id)
       .map((player, index) => [player, index]),
   );
   return Object.freeze(

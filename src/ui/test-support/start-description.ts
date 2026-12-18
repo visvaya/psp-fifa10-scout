@@ -58,6 +58,11 @@ const tokenize = (html: string): Token[] => {
       const { tag, end } = readTag(html, index);
       tokens.push({ tag });
       index = end;
+      // A script's text is raw: a "<" in it (a regular expression) starts no tag.
+      if (tag.name === "script" && !tag.closing) {
+        const close = html.indexOf("</script", index);
+        index = close === -1 ? html.length : close;
+      }
     } else {
       const next = html.indexOf("<", index);
       const stop = next === -1 ? html.length : next;

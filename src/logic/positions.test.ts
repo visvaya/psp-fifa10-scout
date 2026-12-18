@@ -27,14 +27,12 @@ describe("positionOf", () => {
   });
 
   it("puts every code in one group and every group in one card row", () => {
-    expect(POSITION_GROUPS.flatMap(positionCodesOf).toSorted((a, b) => a - b)).toEqual(
-      POSITION_CODES,
-    );
+    expect(POSITION_GROUPS.flatMap(positionCodesOf).sort((a, b) => a - b)).toEqual(POSITION_CODES);
   });
 
   it("orders groups and card rows as the game orders its codes (scouting screen, code list)", () => {
     const groupCodes = POSITION_GROUPS.map((group) => firstCode([group]));
-    expect(groupCodes).toEqual(groupCodes.toSorted((a, b) => a - b));
+    expect(groupCodes).toEqual([...groupCodes].sort((a, b) => a - b));
   });
 
   it("separates the sweeper, the side midfielders and the wingers", () => {

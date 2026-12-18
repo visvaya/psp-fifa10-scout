@@ -77,7 +77,7 @@ const FormationTable = (props: {
               <span className="formation-codes">
                 {formation.codes
                   .filter((code) => code !== GOALKEEPER_CODE)
-                  .toSorted(byGameOrder)
+                  .sort(byGameOrder)
                   .map(props.positionName)
                   .join(" ")}
               </span>
@@ -127,8 +127,8 @@ const ElevenList = (props: {
   <section aria-labelledby={ELEVEN_TITLE_ID}>
     <h3 id={ELEVEN_TITLE_ID}>{CLUB_TEXT.eleven(props.formation.name)}</h3>
     <ol className="eleven-list">
-      {props.formation.slots
-        .toSorted((one, other) => byGameOrder(one.code, other.code))
+      {[...props.formation.slots]
+        .sort((one, other) => byGameOrder(one.code, other.code))
         .map(({ code, playerId, value }, index) => (
           // A formation can hold a code twice (two centre-backs as one code): the place keys the slot.
           // oxlint-disable-next-line react/no-array-index-key -- slots have no id but their place

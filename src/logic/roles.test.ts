@@ -77,7 +77,7 @@ describe("playerRoles in the club", () => {
     const values = [roles(STRIKER), roles(striker), roles(keeper), roles(KEEPER)].map(
       (fields) => fields.role ?? 0,
     );
-    expect(values.toSorted((a, b) => a - b)).toEqual([
+    expect([...values].sort((a, b) => a - b)).toEqual([
       roles(KEEPER).role,
       roles(STRIKER).role,
       roles(keeper).role,
@@ -133,7 +133,7 @@ describe("playerRoles: numbers from 6 on and the best eleven", () => {
     const values = [KEEPER, better, STRIKER, STOPPER].map(
       (player) => roles(player).bestEleven ?? 0,
     );
-    expect(values).toEqual(values.toSorted((one, other) => one - other));
+    expect(values).toEqual([...values].sort((one, other) => one - other));
   });
 });
 

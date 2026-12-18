@@ -43,7 +43,7 @@ const precacheFor = (release: Release) =>
 const HEADERS_SHA256 = sha256Hex("/*\n  X-Content-Type-Options: nosniff\n");
 const cacheNameOf = (release: Release) =>
   `${CACHE_PREFIX}${cacheIdOf(precacheFor(release), HEADERS_SHA256)}`;
-const sorted = (names: Iterable<string>) => [...names].toSorted();
+const sorted = (names: Iterable<string>) => [...names].sort();
 
 interface Registration {
   installing: unknown;

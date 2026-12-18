@@ -44,8 +44,8 @@ export const buildStringIdx = (entries: readonly (readonly [number, number])[]):
   const view = new DataView(bytes.buffer);
   view.setUint32(0, IDX_MAGIC, true);
   view.setUint32(4, entries.length, true);
-  entries
-    .toSorted(([a], [b]) => a - b)
+  [...entries]
+    .sort(([a], [b]) => a - b)
     .forEach(([key, index], position) => {
       view.setUint32(8 + position * 8, key, true);
       view.setUint32(12 + position * 8, index, true);

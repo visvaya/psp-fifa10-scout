@@ -246,6 +246,28 @@ input[inputmode="numeric"] {
   margin: 0;
 }
 
+/* Old browser (index.html): the check in the page sets data-unsupported-browser on <html>. Flat selectors, since
+   a browser this old may not read nested CSS. The page shows its description and drops what promises an app. */
+.old-browser {
+  display: none;
+  margin: 0;
+  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px))
+    calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  font-weight: 600;
+}
+
+[data-unsupported-browser] .old-browser {
+  display: block;
+}
+
+[data-unsupported-browser] .loading-note,
+[data-unsupported-browser] .skeleton {
+  display: none;
+}
+
 /* Start screen */
 .start {
   width: 100%;

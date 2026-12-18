@@ -154,7 +154,7 @@ const rankedValues = (
   // One key gives values of one type: text compares in the collation, numbers and booleans by size.
   const compare = (a: Scalar, b: Scalar) =>
     typeof a === "string" && typeof b === "string" ? collator.compare(a, b) : Number(a) - Number(b);
-  const distinct = [...new Set(values.filter((value) => value !== null))].toSorted(compare);
+  const distinct = [...new Set(values.filter((value) => value !== null))].sort(compare);
   const rank = new Map(distinct.map((value, index) => [value, index]));
   return values.map((value) => (value === null ? null : (rank.get(value) ?? 0)));
 };
@@ -187,10 +187,11 @@ export const sortPlayers = (
   // largest key is about count cubed (2.2e12 for 13 000 players), far below 2^53 for any field.
   const count = players.length;
   const scale = Math.max(0, ...players.map((player) => player.nameOrder)) + 1;
+  // A typed array sorts numerically, and this one is a fresh copy.
   const keys = Float64Array.from(
     players,
     (player, index) =>
       (((primary[index] ?? missing) - lowest) * scale + player.nameOrder) * count + index,
-  ).toSorted();
+  ).sort();
   return Array.from(keys).flatMap((combined) => players[combined % count] ?? []);
 };

@@ -49,7 +49,7 @@ describe("assignRows", () => {
       [3, 2, 2],
     ];
     const columns = assignRows(weights);
-    expect(columns.toSorted((a, b) => a - b)).toEqual([0, 1, 2]);
+    expect([...columns].sort((a, b) => a - b)).toEqual([0, 1, 2]);
     // Row 0 to column 0, row 1 to column 2, row 2 to column 1: 4 + 5 + 2, the highest of the six.
     expect(columns.reduce((sum, column, row) => sum + (weights[row]?.[column] ?? 0), 0)).toBe(11);
   });

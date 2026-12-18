@@ -14,7 +14,7 @@ import type { FilterChange, FilterId, ScoutFilters } from "./scout-state.ts";
 /** The known keys in the order the record holds them: the order filters were added orders the columns. */
 export const inRecordOrder = <K extends PropertyKey>(keys: readonly K[], record: object): K[] => {
   const order = Object.keys(record);
-  return keys.toSorted((a, b) => order.indexOf(String(a)) - order.indexOf(String(b)));
+  return [...keys].sort((a, b) => order.indexOf(String(a)) - order.indexOf(String(b)));
 };
 
 /** The entries of `keys` in `record` whose value passes `keep`, or undefined when none does. */

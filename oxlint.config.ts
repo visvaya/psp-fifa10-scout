@@ -101,8 +101,10 @@ export default defineConfig({
     "no-eval": "error",
     "no-new-func": "error",
     "no-script-url": "error",
-    "unicorn/no-array-reverse": "error",
-    "unicorn/no-array-sort": "error",
+    // Off at ES2022 (tsconfig lib): toSorted and toReversed are ES2023, which Firefox 114 of Vite 8's
+    // default target lacks. Sort a copy ([...items].sort(compare)) and never the caller's array.
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off",
     "unicorn/filename-case": ["error", { case: "kebabCase" }],
     "unicorn/throw-new-error": "error",
 

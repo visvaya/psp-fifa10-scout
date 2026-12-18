@@ -187,7 +187,7 @@ export const formationName = (codes: readonly number[]): string =>
     .join("-");
 
 const sameCodes = (one: readonly number[], other: readonly number[]): boolean =>
-  one.toSorted((a, b) => a - b).join() === other.toSorted((a, b) => a - b).join();
+  [...one].sort((a, b) => a - b).join() === [...other].sort((a, b) => a - b).join();
 
 /** The ranked formation with these codes, the best one while none is chosen or it is gone. */
 export const chosenFormation = (
@@ -211,7 +211,7 @@ export const rankFormations = (
       current: sameCodes(codes, currentCodes),
       ...bestEleven(squad, codes),
     }))
-    .toSorted((one, other) => other.average - one.average);
+    .sort((one, other) => other.average - one.average);
 
 /** A squad player the eleven leaves out, with the slot he would fill best and his value there. */
 export interface Substitute {
@@ -242,5 +242,5 @@ export const substitutesOf = (
         ? []
         : [{ playerId: player.id, code: best, value: player.valueAt(best) }];
     })
-    .toSorted((one, other) => other.value - one.value);
+    .sort((one, other) => other.value - one.value);
 };

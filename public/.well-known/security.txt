@@ -1,0 +1,7 @@
+# Security contact of PSP FIFA 10 Scout (RFC 9116). Renew Expires before it passes; the unit test
+# scripts/security-txt.test.ts fails 30 days ahead.
+Contact: https://github.com/visvaya/psp-fifa10-scout/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en, pl
+Canonical: https://psp-fifa10-scout.visvaya.workers.dev/.well-known/security.txt
+Policy: https://github.com/visvaya/psp-fifa10-scout/blob/main/SECURITY.md

@@ -7,6 +7,8 @@ export default defineConfig({
   // Relative URLs: the same build works at the site root and under a sub-path (GitHub Pages).
   base: "./",
   plugins: [react()],
+  // No build.target: Vite 8's default (Chrome and Edge 111, Firefox 114, Safari 16.4) holds, so tsconfig `lib`
+  // stays at ES2022, the newest year inside it (toSorted needs Firefox 115). Move both together.
   // The host's headers (public/_headers), so the browser tests run under the production security policy.
   preview: { headers: headersForAllPaths(readFileSync("public/_headers", "utf8")) },
   test: {
