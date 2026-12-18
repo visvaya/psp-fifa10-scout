@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialScoutState, scoutReducer } from "../logic/scout-state.ts";
+import type { Preferences } from "../logic/scout-state.ts";
+import { memoryBackend } from "../logic/scout-store.ts";
 import {
   done,
   failed,
@@ -70,6 +72,36 @@ describe("createSession", () => {
     expect(waiting.unusedSave).toBe(true);
     session.forgetSave();
     expect(actions.reduce(scoutReducer, initialScoutState).unusedSave).toBe(false);
+  });
+});
+
+describe("the stored settings", () => {
+  const DEFAULTS: Preferences = {
+    filters: {},
+    sort: initialScoutState.sort,
+    showPotential: false,
+  };
+
+  // The app stores both as soon as it is ready, and again when a load changes nothing in them.
+  it("stay as a newer version wrote them until there is a change to save", async () => {
+    const backend = memoryBackend();
+    const [preferences, languages] = [
+      { schemaVersion: 99, value: "preferences" },
+      { schemaVersion: 99, value: "languages" },
+    ];
+    await backend.set("preferences", preferences);
+    await backend.set("languages", languages);
+    const { session, stored } = await openSession(backend);
+    for (let times = 0; times < 2; times += 1) {
+      session.savePreferences({ ...DEFAULTS, filters: {} });
+      session.saveLanguages({});
+    }
+    expect(await stored("preferences")).toEqual(preferences);
+    expect(await stored("languages")).toEqual(languages);
+    session.savePreferences({ ...DEFAULTS, showPotential: true });
+    expect(await stored("preferences")).toMatchObject({ value: { showPotential: true } });
+    session.savePreferences(DEFAULTS);
+    expect(await stored("preferences")).toMatchObject({ value: { showPotential: false } });
   });
 });
 

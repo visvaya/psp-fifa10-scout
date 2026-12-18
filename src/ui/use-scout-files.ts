@@ -59,12 +59,27 @@ const restore = (dispatch: Dispatch<ScoutAction>, stored: StoredScout) => {
   }
 };
 
+/**
+ * Passes on only a value that differs from the one before it; the first is what the store restored. So
+ * a record the app cannot read (of a newer version) stays as it is until there is something to save.
+ */
+const onlyChanges = <T>(save: (value: T) => void) => {
+  let last: string | null = null;
+  return (value: T) => {
+    const text = JSON.stringify(value);
+    if (last !== null && text !== last) save(value);
+    last = text;
+  };
+};
+
 /** What the app keeps in the store besides the game and the career save; each waits for the store. */
 const storeSaves = (withStore: (run: StoreRun) => void) => ({
-  savePreferences: (preferences: Preferences) =>
+  savePreferences: onlyChanges((preferences: Preferences) =>
     withStore(async (opened) => opened.savePreferences(preferences)),
-  saveLanguages: (languages: GameLanguages) =>
+  ),
+  saveLanguages: onlyChanges((languages: GameLanguages) =>
     withStore(async (opened) => opened.saveLanguages(languages)),
+  ),
   saveWatchlist: (watchlist: readonly WatchEntry[]) =>
     withStore(async (opened) => opened.saveWatchlist(watchlist)),
   saveNotes: (notes: readonly PlayerNote[]) => withStore(async (opened) => opened.saveNotes(notes)),
