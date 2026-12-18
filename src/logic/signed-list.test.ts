@@ -323,7 +323,7 @@ describe("the profile at the peak", () => {
     expect(moneyShown(built(both, [atPeak]))).toEqual([{ price: 1_000_000, wage: 10_000 }]);
   });
 
-  it("keeps the role, the state, the best eleven, the stars and the level-up of today", () => {
+  it("keeps the role, the state, the best eleven, the stars, the level-up and the retirement of today", () => {
     const today = {
       role: 3 * 1024,
       roleName: "3. GK",
@@ -332,6 +332,7 @@ describe("the profile at the peak", () => {
       bestElevenName: "GK",
       clubStars: 2,
       levelUpPoints: 4,
+      retiring: false,
     } as const;
     const inProfile = testPlayer({
       ...AFTER,
@@ -342,6 +343,7 @@ describe("the profile at the peak", () => {
       bestElevenName: null,
       clubStars: 4,
       levelUpPoints: 0,
+      retiring: true,
     });
     const career = { ...loaded(initialScoutState), players: [{ ...BEFORE, ...today }] };
     for (const state of [switched(career), peak(potential(career))]) {

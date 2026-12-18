@@ -268,13 +268,6 @@ const withPreferences = (state: ScoutState, preferences: Preferences): ScoutStat
   };
 };
 
-/** Whether a career load brings another formation than the career loaded before it. */
-const formationChanged = (before: CareerSummary | null, after: CareerSummary | null): boolean =>
-  before !== null &&
-  after !== null &&
-  (before.formationCodes.length !== after.formationCodes.length ||
-    before.formationCodes.some((code, index) => code !== after.formationCodes[index]));
-
 /**
  * The filters and sort without what needs a career: without one they do nothing, so they would leave a
  * chip that does not apply or a sort the list cannot show.
@@ -345,9 +338,9 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
         curves: action.curves,
         ...(action.myTeamId === null
           ? withoutCareer(state)
-          : formationChanged(state.career, action.career)
-            ? { filters: withFormationLists(state.filters, []) }
-            : {}),
+          : {
+              filters: withFormationLists(state.filters, action.career?.formationCodes ?? []),
+            }),
         gameName: loading.gameName === undefined ? state.gameName : loading.gameName,
         languages: { ...state.languages, ...action.languages },
         ...(action.attachedLanguage === null ? {} : { gameLanguage: action.attachedLanguage }),

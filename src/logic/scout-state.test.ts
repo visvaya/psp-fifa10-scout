@@ -51,13 +51,15 @@ describe("scoutReducer loading", () => {
         cleanSheets: { min: 1 },
       },
       flags: { clubWillSell: true, transferListed: true, loanListed: true, loaned: false },
-      lists: { role: [1056], squadState: ["toSell"], target: [1056], peakTarget: [2080] },
+      lists: { role: [1093], squadState: ["toSell"], target: [1093], peakTarget: [2117] },
     } as const;
     expect(loaded(null, { ...loadingState(), filters }).filters).toEqual({
       text: "a",
       ranges: { age: { max: 21 } },
     });
-    expect(loaded(5, { ...loadingState(), filters }).filters).toEqual(filters);
+    const career = { ...TEST_CAREER, formationCodes: [0, 3, 5] };
+    const inCareer = { ...SUCCEEDED, myTeamId: 5, career };
+    expect(scoutReducer({ ...loadingState(), filters }, inCareer).filters).toEqual(filters);
     const byPeak = { ...loadingState(), sort: { key: "peak", direction: "descending" } } as const;
     expect(loaded(null, byPeak).sort).toEqual(DEFAULT_SORT);
     expect(loaded(5, byPeak).sort).toEqual(byPeak.sort);

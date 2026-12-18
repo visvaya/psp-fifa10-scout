@@ -70,7 +70,7 @@ const SIGNING_ACTIONS: ReadonlySet<string> = new Set([
 export const isSigningAction = (action: { readonly type: string }): action is SigningAction =>
   SIGNING_ACTIONS.has(action.type);
 
-/** The fields that describe today's squad, club and level-up, which no profile changes. */
+/** The fields that describe today's squad, club, level-up and retirement, which no profile changes. */
 const todayOf = ({
   role,
   roleName,
@@ -79,6 +79,7 @@ const todayOf = ({
   bestElevenName,
   clubStars,
   levelUpPoints,
+  retiring,
 }: Player) => ({
   role,
   roleName,
@@ -87,6 +88,7 @@ const todayOf = ({
   bestElevenName,
   clubStars,
   levelUpPoints,
+  retiring,
 });
 
 /**
@@ -145,8 +147,8 @@ const withTransferWage = (state: ScoutState, players: readonly Player[]): readon
 };
 
 /**
- * A built list with today's fields, its money at the user's club, the state's best peak tie order and shown currency,
- * as its players have them.
+ * A built list with today's fields, its money at the user's club, the state's best peak tie order and
+ * shown currency, as its players have them.
  */
 const shownAsPlayers = (state: ScoutState, players: readonly Player[]): readonly Player[] => {
   // Broken again in the default order too: a list broken in another order keeps those ties otherwise.
