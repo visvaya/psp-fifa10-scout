@@ -58,6 +58,21 @@
       "howToBump": "set packageManager in package.json and deploy/package.json to the new version, run pnpm install in both and the gate"
     },
     {
+      "name": "pnpm (packageManager of deploy/)",
+      "mechanism": "job",
+      "check": {
+        "file": "deploy/package.json",
+        "pattern": "\"packageManager\": \"pnpm@([0-9.]+)\"",
+        "npm": "pnpm"
+      },
+      "howToBump": "raise it together with the pnpm entry above"
+    },
+    {
+      "name": "Workers compatibility date",
+      "mechanism": "manual",
+      "where": "compatibility_date in deploy/wrangler.jsonc; it matters only to a Worker script, so set it to the current date when one is added (today the app is static files only)"
+    },
+    {
       "name": "Node patch release",
       "mechanism": "check-latest",
       "where": ".nvmrc holds the major line; every setup-node step has check-latest"
