@@ -13,6 +13,7 @@ export default defineConfig({
   preview: { headers: headersForAllPaths(readFileSync("public/_headers", "utf8")) },
   test: {
     environment: "node",
+    setupFiles: ["scripts/test-support/console-guard.ts"],
     // Browser tests run under Playwright (pnpm test:e2e).
     exclude: [...configDefaults.exclude, "e2e/**"],
     coverage: {
