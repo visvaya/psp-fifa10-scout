@@ -266,6 +266,9 @@ export const checkItems = async ({ list, readText, fetchJson, nowMs }) => {
       const pinned = readPin(readText(check.file), check.pattern);
       const source = Object.keys(RELEASE_SOURCES).find((key) => typeof check[key] === 'string');
       const releases = await RELEASE_SOURCES[source](fetchJson, check[source]);
+      // An answer without one stable x.y.z release says nothing about the pin, so it must not pass as current.
+      if (releases.every((release) => parseVersion(release.version) === undefined))
+        return { name: item.name, status: 'unreadable', text: `${source} lists no stable x.y.z release of ${check[source]}` };
       const newest = newestEligible(releases, { nowMs, minAgeDays });
       return { name: item.name, ...pinResult({ pinned, newest, howToBump: item.howToBump, minAgeDays }) };
     }),

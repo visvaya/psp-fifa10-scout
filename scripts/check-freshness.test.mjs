@@ -176,6 +176,18 @@ test('only job items are checked, with the release age applied to pins', async (
   assert.match(results[1].text, /pinned 12[.]14[.]0, latest 12[.]21[.]0: set packageManager/);
 });
 
+test('a source without a readable stable release is reported, not passed as current', async () => {
+  for (const versions of [{}, { '2.0.0-rc.1': {} }]) {
+    const [result] = await checkItems({
+      list: { minimumReleaseAgeDays: 7, items: [LIST.items.find((item) => item.name === 'pnpm')] },
+      readText: (file) => FILES[file],
+      fetchJson: () => Promise.resolve({ versions, time: { '2.0.0-rc.1': daysAgo(20) } }),
+      nowMs: NOW,
+    });
+    assert.equal(result.status, 'unreadable');
+  }
+});
+
 test('the Node floor reads .node-version when the repository has no .nvmrc', async () => {
   const { '.nvmrc': nvmrc, ...rest } = FILES;
   const files = { ...rest, '.node-version': nvmrc };
