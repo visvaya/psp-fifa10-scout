@@ -59,7 +59,9 @@ test("the app is installable", async ({ page, browserName }) => {
   await offlineReady(page);
   const session = await page.context().newCDPSession(page);
   const { installabilityErrors } = await session.send("Page.getInstallabilityErrors");
-  expect(installabilityErrors).toEqual([]);
+  // Every context of the tests is a private one, which no browser installs from (Edge reports it, Chromium does
+  // not), so that one reason is left out.
+  expect(installabilityErrors.filter((error) => error.errorId !== "in-incognito")).toEqual([]);
 });
 
 const NEXT_RELEASE_MARK = '<meta name="e2e-release" content="next" />';

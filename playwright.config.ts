@@ -4,6 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 // already on the port may be another checkout's build.
 const PORT = Number(process.env["E2E_PORT"] ?? "4173");
 const CI = (process.env["CI"] ?? "") !== "";
+// BROWSER_TESTS_EDGE (the Edge on Windows workflow): Chromium runs in the Microsoft Edge that is already on the
+// machine, and WebKit is left out.
+const EDGE = (process.env["BROWSER_TESTS_EDGE"] ?? "") !== "";
 
 export default defineConfig({
   testDir: "e2e",
@@ -15,8 +18,11 @@ export default defineConfig({
   // A failed test keeps its trace, which CI uploads (a flaky test left no other evidence).
   use: { baseURL: `http://localhost:${String(PORT)}`, trace: "retain-on-failure" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], ...(EDGE ? { channel: "msedge" } : {}) },
+    },
+    ...(EDGE ? [] : [{ name: "webkit", use: { ...devices["Desktop Safari"] } }]),
   ],
   webServer: {
     command: `node scripts/write-synthetic-db.ts && vite build && node scripts/write-service-worker.ts && vite preview --port ${String(PORT)} --strictPort`,
