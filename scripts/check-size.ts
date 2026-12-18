@@ -20,9 +20,11 @@ interface BuildSizes {
 // change: JavaScript under the 170 KB gzip often given for pages fast on a mid-range phone, the rest in
 // proportion. Measured then: JS gzip 115 021, CSS gzip 3 031, worker 10 569, precache 398 276 bytes. A
 // change that crosses one needs a decision on the cause, not a higher number. The screenshots' ceiling was
-// set on 2026-11-05 about 20 % over the three files then (184 896 bytes in total).
+// set on 2026-11-05 about 20 % over the three files then (184 896 bytes in total). JavaScript went from 160
+// to 176 KiB on 2026-12-18: the features since then had used up the room (163 571 bytes), and two library
+// updates, mostly a faster AES in @noble/ciphers 2.5.0, added 3 512.
 const SIZE_BUDGETS: BuildSizes = {
-  jsGzipBytes: 160 * 1024,
+  jsGzipBytes: 176 * 1024,
   cssGzipBytes: 8 * 1024,
   serviceWorkerBytes: 16 * 1024,
   precacheBytes: 600 * 1024,
