@@ -223,3 +223,47 @@ describe("substitutesOf", () => {
     });
   });
 });
+
+describe("the best eleven at its edges", () => {
+  it("averages the eleven of no slots at 0", () => {
+    expect(bestEleven([member(1, 70)], [])).toEqual({ slots: [], average: 0 });
+    expect(assignRows([])).toEqual([]);
+  });
+
+  it("marks the current formation whatever the order of its codes", () => {
+    const ranked = rankFormations([member(1, 70)], [[0, 30, 5, 9]], [9, 5, 0, 30]);
+    expect(ranked.map((formation) => formation.current)).toEqual([true]);
+    expect(rankFormations([member(1, 70)], [[0, 30, 5, 9]], [9, 5, 0, 31])[0]?.current).toBe(false);
+  });
+});
+
+const eleven = (codes: readonly number[]) => ({
+  slots: codes.map((code) => ({ code, playerId: 0, value: 0 })),
+  average: 0,
+});
+
+describe("substitutesOf: the choice of slot and the order", () => {
+  it("lists nobody for an eleven of no slots", () => {
+    expect(substitutesOf([member(1, 70)], eleven([]))).toEqual([]);
+  });
+
+  it("puts the higher value before a better fit, and keeps the first slot of equal ones", () => {
+    const squad = [
+      {
+        id: 1,
+        valueAt: (code: number) => (code === 5 ? 70 : 69),
+        fitAt: (code: number) => (code === 5 ? 0 : 3),
+      },
+      member(2, 50),
+    ];
+    expect(substitutesOf(squad, eleven([30, 5]))).toEqual([
+      { playerId: 1, code: 5, value: 70 },
+      { playerId: 2, code: 30, value: 50 },
+    ]);
+  });
+
+  it("orders the substitutes from the strongest, whatever the squad's order", () => {
+    const squad = [member(1, 40), member(2, 60), member(3, 50), member(4, 70)];
+    expect(substitutesOf(squad, eleven([30])).map((sub) => sub.playerId)).toEqual([4, 2, 3, 1]);
+  });
+});
