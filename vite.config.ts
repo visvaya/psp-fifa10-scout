@@ -15,7 +15,8 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["scripts/test-support/console-guard.ts"],
     // Browser tests run under Playwright (pnpm test:e2e).
-    exclude: [...configDefaults.exclude, "e2e/**"],
+    // The .mjs script tests are written for node:test (pnpm test:scripts).
+    exclude: [...configDefaults.exclude, "e2e/**", "scripts/*.test.mjs"],
     coverage: {
       provider: "v8",
       include: ["src/logic/**", "src/data/**"],

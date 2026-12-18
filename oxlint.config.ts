@@ -285,12 +285,25 @@ export default defineConfig({
       files: ["scripts/service-worker-template.js"],
       rules: {
         "no-await-in-loop": "off",
+      },
+    },
+    // Plain JavaScript without types.
+    {
+      files: ["scripts/*.js", "scripts/*.mjs"],
+      rules: {
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-call": "off",
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
         "typescript/strict-boolean-expressions": "off",
+      },
+    },
+    // Files shared by several repositories, kept the same in each: their shape is decided at their source.
+    {
+      files: ["scripts/check-comment-language.mjs"],
+      rules: {
+        "oxc/no-map-spread": "off",
       },
     },
     {

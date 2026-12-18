@@ -23,6 +23,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "check:text": "node scripts/check-text.ts",
+    "lint:comment-language": "node scripts/check-comment-language.mjs",
     "check:unused": "cross-env KNIP_DISABLE_RAW_TRANSFER=1 knip",
     "check:size": "node scripts/check-size.ts",
     "check:playwright-image": "node scripts/check-playwright-image.ts",
@@ -31,8 +32,9 @@
     "check:duplicates": "jscpd . --ignore-identifiers --ignore-literals",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "verify:fast": "pnpm lint && pnpm format:check",
-    "verify": "pnpm format:check && pnpm lint:md && pnpm check:text &&pnpm check:playwright-image && pnpm typecheck && pnpm lint && pnpm test:coverage && pnpm check:duplicates && pnpm check:unused && pnpm build && pnpm check:size",
+    "verify": "pnpm format:check && pnpm lint:md && pnpm check:text && pnpm lint:comment-language && pnpm check:playwright-image && pnpm typecheck && pnpm lint && pnpm test:scripts && pnpm test:coverage && pnpm check:duplicates && pnpm check:unused && pnpm build && pnpm check:size",
     "test:e2e": "playwright test",
     "measure:web-vitals": "node scripts/write-synthetic-db.ts && pnpm build && node scripts/measure-web-vitals.ts",
     "mutation": "stryker run"

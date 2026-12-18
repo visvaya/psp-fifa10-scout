@@ -1,5 +1,5 @@
-// The game's images in line with a name (roadmap 121, owner 2026-11-14: "widać ze flaga nie jest
-// wyśrodkowana w pionie"): each image's middle at the middle of the text after it. The synthetic database
+// The game's images in line with a name (roadmap 121, owner 2026-11-14: the flag is visibly
+// off the vertical centre): each image's middle at the middle of the text after it. The synthetic database
 // has no images, so the probe places one of each shape in a card's row, as game-image.tsx draws them.
 import { expect, loadDatabase, test } from "./support.ts";
 

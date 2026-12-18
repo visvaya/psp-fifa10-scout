@@ -56,7 +56,7 @@ describe("phoneColumns", () => {
     ]);
     expect(phoneColumns({ ...base, sortKey: "stamina" })).toEqual(["overall", "stamina"]);
     expect(phoneColumns({ ...base, sortKey: "clubName" })).toEqual(["overall", "stamina"]);
-    // A yes / no field it sorts by shows too: tak or nie, as short as a number.
+    // A yes / no field it sorts by shows too, as short as a number.
     expect(phoneColumns({ ...base, sortKey: "leadership" })).toEqual([
       "overall",
       "stamina",
