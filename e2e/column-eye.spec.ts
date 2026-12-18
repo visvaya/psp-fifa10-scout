@@ -1,6 +1,7 @@
 // The eye beside a filter shows or hides its column, in the wide table and in the phone rows.
 import type { Page } from "@playwright/test";
 import {
+  drawnBox,
   expandSections,
   expect,
   expectNoAxeViolations,
@@ -291,11 +292,10 @@ test.describe("phone filter panel", () => {
     const age = dialog.getByRole("group", { name: "Wiek", exact: true });
     await age.getByLabel("do", { exact: true }).fill("25");
     const [help, eye, clear] = await Promise.all([
-      dialog.getByRole("button", { name: "Wyjaśnienie: Wiek", exact: true }).boundingBox(),
-      eyeOf(page, "Wiek").boundingBox(),
-      dialog.getByRole("button", { name: "Wyczyść: Wiek" }).boundingBox(),
+      drawnBox(dialog.getByRole("button", { name: "Wyjaśnienie: Wiek", exact: true })),
+      drawnBox(eyeOf(page, "Wiek")),
+      drawnBox(dialog.getByRole("button", { name: "Wyczyść: Wiek" })),
     ]);
-    if (help === null || eye === null || clear === null) throw new Error("a button is not drawn");
     for (const box of [help, eye]) {
       expect(box.width).toBeGreaterThanOrEqual(34);
       expect(box.height).toBeGreaterThanOrEqual(44);

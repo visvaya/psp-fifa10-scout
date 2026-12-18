@@ -14,6 +14,11 @@ export default defineConfig({
   workers: 1,
   forbidOnly: CI,
   retries: 0,
+  // A browser that stops answering fails every later test at its full timeout; ten failures end the run, so its
+  // traces are still uploaded before the job's time limit.
+  maxFailures: CI ? 10 : 0,
+  // Should retries ever be turned on for diagnosis, a test that passes only on a retry still fails the run.
+  failOnFlakyTests: CI,
   reporter: "list",
   // A failed test keeps its trace, which CI uploads (a flaky test left no other evidence).
   use: { baseURL: `http://localhost:${String(PORT)}`, trace: "retain-on-failure" },

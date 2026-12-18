@@ -1,25 +1,28 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { hexToBytes } from "@noble/ciphers/utils.js";
 import { describe, expect, it } from "vitest";
 import { applyKeystream, computeSaveHash } from "./psp-save-crypto.ts";
-import { FIFA10, readSaveData } from "./read-save-data.ts";
+import { readSaveData } from "./read-save-data.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 import { buildFileList, buildParamSfo, syntheticBytes } from "./test-support/synthetic-save.ts";
 
+/** The savedata key the game passes to the PSP firmware. */
+const SAVE_KEY = hexToBytes("f0c7f22683e651c8cec54e343241504b");
 const PLAIN = syntheticBytes(2080, 3);
 
 const encryptedSave = (): { dataBin: Uint8Array; paramSfo: Uint8Array } => {
   const header = syntheticBytes(16, 9);
   const dataBin = new Uint8Array(16 + PLAIN.length);
   dataBin.set(header);
-  dataBin.set(applyKeystream(header, PLAIN, FIFA10.saveKey), 16);
+  dataBin.set(applyKeystream(header, PLAIN, SAVE_KEY), 16);
   const params = new Uint8Array(128);
   params[0] = 0x41;
   const paramSfo = buildParamSfo([
     { key: "SAVEDATA_DIRECTORY", value: "ULES01328081" },
     {
       key: "SAVEDATA_FILE_LIST",
-      value: buildFileList("DATA.BIN", computeSaveHash(dataBin, FIFA10.saveKey)),
+      value: buildFileList("DATA.BIN", computeSaveHash(dataBin, SAVE_KEY)),
     },
     { key: "SAVEDATA_PARAMS", value: params },
     { key: "PARENTAL_LEVEL", value: 2 },

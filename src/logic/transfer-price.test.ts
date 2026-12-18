@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  exchangeRate,
-  moneyIn,
-  priceInEuro,
-  roundMoney,
-  roundPrice,
-  wageInEuro,
-} from "./transfer-price.ts";
+import { roundMoney, roundPrice } from "./test-support/money.ts";
+import { exchangeRate, moneyIn, priceInEuro, wageInEuro } from "./transfer-price.ts";
 import type { PriceInput } from "./transfer-price.ts";
 
 /** OVR + OVR in five years = 195, the divider: the base is exactly 100 000 + 39 000 000. */

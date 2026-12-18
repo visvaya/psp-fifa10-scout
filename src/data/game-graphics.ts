@@ -63,7 +63,7 @@ const viewOf = (bytes: Uint8Array): DataView =>
 const latin1 = (bytes: Uint8Array): string => new TextDecoder("latin1").decode(bytes);
 
 /** The entries of a BIG4 table by name. */
-export const parseBig4 = (bytes: Uint8Array): ReadonlyMap<string, BigEntry> => {
+const parseBig4 = (bytes: Uint8Array): ReadonlyMap<string, BigEntry> => {
   if (bytes.length < 16 || latin1(bytes.subarray(0, 4)) !== "BIG4")
     throw new SaveFormatError("Not a BIG4 table");
   const view = viewOf(bytes);

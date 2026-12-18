@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretAfterDigits, digitsBefore, editGrouped } from "./grouped-number.ts";
+import { caretAfterDigits, editGrouped } from "./grouped-number.ts";
 
 const NBSP = " ";
 const typing = (typed: string, caret: number, shown = "", inputType = "insertText") =>
@@ -17,7 +17,6 @@ describe("grouped numbers", () => {
     // Typed "10000|0" (caret before the last digit) becomes "100 000": the caret stays after 5 digits.
     const { digitsBeforeCaret } = typing("100000", 5, `10${NBSP}000`);
     expect(digitsBeforeCaret).toBe(5);
-    expect(digitsBefore("100000", 5)).toBe(5);
     expect(caretAfterDigits(`100${NBSP}000`, digitsBeforeCaret)).toBe(6);
     expect(caretAfterDigits(`100${NBSP}000`, 3)).toBe(3);
     expect(caretAfterDigits(`100${NBSP}000`, 0)).toBe(0);

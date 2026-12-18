@@ -57,7 +57,7 @@ const stringReader = (bytes: Uint8Array): ((start: number) => string) => {
 };
 
 /** The strings of a .loc file in index order. Throws SaveFormatError on a malformed file. */
-export const parseLoc = (bytes: Uint8Array): readonly string[] => {
+const parseLoc = (bytes: Uint8Array): readonly string[] => {
   checkSize(bytes, MAX_LOC_BYTES, 20);
   const view = viewOf(bytes);
   if (tagAt(bytes, 0) !== "LOCH") throw new SaveFormatError("Not a locale file", "wrong-file");
@@ -77,7 +77,7 @@ export const parseLoc = (bytes: Uint8Array): readonly string[] => {
 };
 
 /** The (key, string index) pairs of a string.idx file. Throws SaveFormatError on a malformed file. */
-export const parseStringIdx = (bytes: Uint8Array): readonly (readonly [number, number])[] => {
+const parseStringIdx = (bytes: Uint8Array): readonly (readonly [number, number])[] => {
   checkSize(bytes, MAX_IDX_BYTES, 8);
   const view = viewOf(bytes);
   if (view.getUint32(0, true) !== IDX_MAGIC)

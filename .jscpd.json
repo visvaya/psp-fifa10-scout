@@ -5,5 +5,13 @@
   "reporters": ["console"],
   "gitignore": true,
   "format": ["typescript", "tsx", "javascript", "css"],
-  "ignore": ["**/pnpm-lock.yaml", "**/*.md", "LICENSE", "node_modules/**", "dist/**", "coverage/**"]
+  "ignore": [
+    "**/pnpm-lock.yaml",
+    "scripts/check-freshness.test.mjs",
+    "**/*.md",
+    "LICENSE",
+    "node_modules/**",
+    "dist/**",
+    "coverage/**"
+  ]
 }

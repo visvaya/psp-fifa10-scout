@@ -31,7 +31,7 @@ export const decimalSeparator = lazy(
 );
 
 /** The Polish noun form for an integer count: 1 rok, 2–4 lata, 5–21 lat, 22–24 lata. */
-export const plural = (count: number, forms: PluralForms): string => {
+const plural = (count: number, forms: PluralForms): string => {
   const category = pluralRules().select(count);
   return category === "one" ? forms.one : category === "few" ? forms.few : forms.many;
 };

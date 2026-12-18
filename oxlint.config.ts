@@ -237,6 +237,32 @@ export default defineConfig({
         "max-nested-callbacks": "off",
       },
     },
+    // Browser tests are where a test most easily passes without checking anything: an assertion in a branch,
+    // a skipped test, a fixed wait. oxlint has no native Playwright plugin, and no category turns on a rule of
+    // a JS plugin, so each rule is listed.
+    {
+      files: ["e2e/**"],
+      jsPlugins: ["eslint-plugin-playwright"],
+      rules: {
+        // The helpers that hold a test's assertions.
+        "playwright/expect-expect": [
+          "error",
+          {
+            assertFunctionNames: [
+              "expectHelpsOnTheirLines",
+              "expectSectionHelpOnSummary",
+              "expectWideHelpsOnTheirLines",
+            ],
+          },
+        ],
+        "playwright/no-conditional-expect": "error",
+        "playwright/no-conditional-in-test": "error",
+        "playwright/no-skipped-test": ["error", { allowConditional: true }],
+        "playwright/no-focused-test": "error",
+        "playwright/no-wait-for-timeout": "error",
+        "playwright/no-networkidle": "error",
+      },
+    },
     {
       files: ["e2e/**/*.spec.ts"],
       rules: {
@@ -259,12 +285,42 @@ export default defineConfig({
       files: ["scripts/service-worker-template.js"],
       rules: {
         "no-await-in-loop": "off",
+      },
+    },
+    // Plain JavaScript without types.
+    {
+      files: [
+        "scripts/service-worker-template.js",
+        "scripts/check-comment-language.mjs",
+        "scripts/check-comment-language.test.mjs",
+        "scripts/check-freshness.mjs",
+        "scripts/check-freshness.test.mjs",
+      ],
+      rules: {
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-call": "off",
         "typescript/no-unsafe-member-access": "off",
         "typescript/no-unsafe-return": "off",
         "typescript/strict-boolean-expressions": "off",
+      },
+    },
+    // Files shared by several repositories, kept the same in each: their shape is decided at their source.
+    {
+      files: [
+        "scripts/check-comment-language.mjs",
+        "scripts/check-freshness.mjs",
+        "scripts/check-freshness.test.mjs",
+      ],
+      rules: {
+        complexity: "off",
+        "oxc/no-map-spread": "off",
+      },
+    },
+    {
+      files: ["scripts/check-freshness.test.mjs"],
+      rules: {
+        "no-await-in-loop": "off",
       },
     },
     {

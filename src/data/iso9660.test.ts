@@ -2,7 +2,13 @@ import { existsSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { parseEaDb } from "./ea-db.ts";
-import { type ReadRange, readGameDatabase, readIsoFile, readIsoLocales } from "./iso9660.ts";
+import {
+  openDiscImage,
+  type ReadRange,
+  readGameDatabase,
+  readIsoLocales,
+  readVolumeFile,
+} from "./iso9660.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 import { buildIso } from "./test-support/synthetic-iso.ts";
 import { buildParamSfo, syntheticBytes } from "./test-support/synthetic-save.ts";
@@ -62,7 +68,14 @@ describe("synthetic ISO builder", () => {
   });
 });
 
-describe("readIsoFile", () => {
+/** One file of an image, large enough for a volume descriptor whatever was cut off it. */
+const readIsoFile = async (read: ReadRange, path: string, maxBytes: number) => {
+  const volume = await openDiscImage(read, Infinity);
+  if (volume === null) throw new Error("No disc image");
+  return readVolumeFile(volume, path, maxBytes);
+};
+
+describe("readVolumeFile", () => {
   it("returns a nested file spanning several sectors, matching names case-insensitively", async () => {
     const { read } = reader(gameIso());
     expect(await readIsoFile(read, "/psp_game/usrdir/DATA/cmn/FIFA.DB", 1 << 20)).toEqual(database);
@@ -73,15 +86,13 @@ describe("readIsoFile", () => {
     expect(await readIsoFile(reader(image).read, "readme", 10)).toEqual(Uint8Array.of(9));
   });
 
-  const NOT_ISO = "Not an ISO 9660 disc image";
-  // No ISO at all is the wrong file; an ISO in a block size the reader cannot handle is unsupported.
+  // No data volume is the wrong file; an ISO in a block size the reader cannot handle is unsupported.
   it.each([
-    ["an image without CD001", 0x8001, 0x58, { message: NOT_ISO, kind: "wrong-file" }],
     [
       "a volume descriptor that is not primary",
       0x8000,
       2,
-      { message: NOT_ISO, kind: "wrong-file" },
+      { message: "Not an ISO 9660 disc image", kind: "wrong-file" },
     ],
     [
       "a block size other than 2048",
@@ -203,7 +214,7 @@ describe("readIsoFile", () => {
         kind: "wrong-file",
       }),
     );
-    expect(bytesRead()).toBe(6 * SECTOR); // PVD and five directories, no file data
+    expect(bytesRead()).toBe(6 + 6 * SECTOR); // The magic, PVD and five directories, no file data
     expect(await readIsoFile(read, DB_PATH, database.length)).toEqual(database);
   });
 
@@ -344,6 +355,12 @@ describe("readIsoLocales", () => {
       idx: Uint8Array.of(7),
       languages: [["pol_pl", Uint8Array.of(8)]],
     });
+  });
+
+  it("takes an image without CD001 for no disc image", async () => {
+    const image = localeIso();
+    image[0x8001] = 0x58;
+    expect(await openDiscImage(reader(image).read, image.length)).toBeNull();
   });
 
   it("returns null for a bare database, an image without the directory or without an index", async () => {

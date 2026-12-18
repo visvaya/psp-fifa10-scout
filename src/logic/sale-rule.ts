@@ -27,14 +27,17 @@ const SALE_RULE = {
 /** Why the game refuses any offer for a player, whatever the fee. */
 export type SaleRefusal = "position" | "squad" | "rivals";
 
-export interface ClubSquad {
+interface ClubSquad {
   /** Every player linked to the club, those on loan at it included. */
   readonly size: number;
   /** Players per position group, by preferred position, without those on loan at the club. */
   readonly groups: readonly number[];
 }
 
-/** The squad of each club from its players' links. */
+/**
+ * The squad of each club from its players' links.
+ * @internal The tests check the exact thresholds without a database for each case.
+ */
 export const squadsOf = (
   links: readonly {
     readonly teamId: number;
@@ -56,7 +59,10 @@ export const squadsOf = (
   return squads;
 };
 
-/** Why the club refuses to sell a player of this position (his own count included), or null. */
+/**
+ * Why the club refuses to sell a player of this position (his own count included), or null.
+ * @internal The tests check the exact thresholds without a database for each case.
+ */
 export const squadRefusal = (
   squad: ClubSquad,
   positionCode: number,

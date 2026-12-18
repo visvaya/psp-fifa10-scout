@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  assignRows,
   bestEleven,
   chosenFormation,
   substitutesOf,
   fitOf,
-  formationName,
   rankFormations,
 } from "./best-eleven.ts";
 import type { SquadMember } from "./best-eleven.ts";
@@ -27,7 +25,20 @@ const fitted = (
   player: { readonly positionCode: number; readonly preferredFoot: "left" | "right" },
 ) => ({ valueAt: () => value, fitAt: fitOf(player) });
 
-describe("assignRows", () => {
+/** The eleven of as many slots as rows, from a squad with the columns' values at each of them. */
+const elevenOf = (weights: readonly (readonly number[])[]) =>
+  bestEleven(
+    (weights[0] ?? []).map((_, column) =>
+      member(column, 0, Object.fromEntries(weights.map((row, code) => [code, row[column] ?? 0]))),
+    ),
+    weights.map((_, code) => code),
+  ).slots;
+const assignRows = (weights: readonly (readonly number[])[]) =>
+  elevenOf(weights).map((slot) => slot.playerId);
+const totalOf = (weights: readonly (readonly number[])[]): number =>
+  elevenOf(weights).reduce((sum, slot) => sum + slot.value, 0);
+
+describe("bestEleven's assignment", () => {
   it("gives each row a distinct column with the highest total", () => {
     // Greedy row by row would give row 0 column 0 (9) and row 1 column 1 (1): 10. The best is 8 + 7.
     expect(
@@ -48,10 +59,9 @@ describe("assignRows", () => {
       [2, 0, 5],
       [3, 2, 2],
     ];
-    const columns = assignRows(weights);
-    expect([...columns].sort((a, b) => a - b)).toEqual([0, 1, 2]);
-    // Row 0 to column 0, row 1 to column 2, row 2 to column 1: 4 + 5 + 2, the highest of the six.
-    expect(columns.reduce((sum, column, row) => sum + (weights[row]?.[column] ?? 0), 0)).toBe(11);
+    // 4 + 5 + 2, the highest of the six.
+    expect(assignRows(weights)).toEqual([0, 2, 1]);
+    expect(totalOf(weights)).toBe(11);
   });
 });
 
@@ -81,7 +91,7 @@ const bruteForce = (
   return Math.max(...totals);
 };
 
-describe("assignRows against every assignment", () => {
+describe("bestEleven against every assignment", () => {
   it("finds the highest total on random tables of up to 4 rows and 6 columns", () => {
     const next = numbers(7);
     const tables = Array.from({ length: 60 }, (_, index) => {
@@ -89,10 +99,9 @@ describe("assignRows against every assignment", () => {
       const columns = rows + (index % 3);
       return Array.from({ length: rows }, () => Array.from({ length: columns }, next));
     });
-    const found = tables.map((weights) =>
-      assignRows(weights).reduce((sum, column, row) => sum + (weights[row]?.[column] ?? 0), 0),
+    expect(tables.map((weights) => totalOf(weights))).toEqual(
+      tables.map((weights) => bruteForce(weights)),
     );
-    expect(found).toEqual(tables.map((weights) => bruteForce(weights)));
   });
 });
 
@@ -139,7 +148,9 @@ describe("bestEleven", () => {
   });
 });
 
-describe("formationName", () => {
+const formationName = (codes: readonly number[]) => rankFormations([], [codes], [])[0]?.name;
+
+describe("a formation's name", () => {
   it("counts the players of each line from the defence up, the goalkeeper aside", () => {
     expect(formationName([0, 3, 4, 6, 7, 15, 16, 18, 19, 29, 31])).toBe("4-4-2");
     // A diamond: one defensive midfielder, two wide, one attacking.

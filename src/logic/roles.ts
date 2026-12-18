@@ -86,11 +86,14 @@ const SHOWN_NUMBER_MAX = 6;
 const roleValue = (number: number, index: number, code: number): number =>
   Math.min(number, SHOWN_NUMBER_MAX) * NUMBER_SPAN + index * CODE_SPAN + code;
 
-/** A club player the best eleven leaves out: after every slot. */
+/**
+ * A club player the best eleven leaves out: after every slot.
+ * @internal The tests need the stored value.
+ */
 export const OUTSIDE_ELEVEN = NUMBER_SPAN - 1;
 
 /** The position code of a slot in the best eleven; null outside it. */
-export const elevenCodeOf = (value: number | null): number | null =>
+const elevenCodeOf = (value: number | null): number | null =>
   value === null || value === OUTSIDE_ELEVEN ? null : value % CODE_SPAN;
 
 /** The position of a slot in the best eleven, named by `nameOf`; null outside it. */
@@ -175,7 +178,7 @@ const isDeclining = ({ overallByAge: [now, nextYear] }: RoleInput): boolean =>
   now !== undefined && nextYear !== undefined && nextYear < now;
 
 /** A club player's state from his role's number; one on loan to the club is not his to loan out or sell. */
-export const squadStateOf = (player: RoleInput, roleNumber: number): SquadState => {
+const squadStateOf = (player: RoleInput, roleNumber: number): SquadState => {
   const config = SCOUT_CONFIG;
   const benched = roleNumber >= config.benchRoleNumberFrom && player.loanedFromId === null;
   const developing =

@@ -12,14 +12,14 @@ const TEAM_STARS = {
   halfStarFrom: [55, 60, 63, 65, 68, 71, 75, 78, 82],
 } as const;
 
-/** Stars 0.5..5 in halves from the OVRs of a team's links in table order. */
-export const teamStars = (overalls: readonly number[]): number => {
+/** Stars 0.5..5 in halves from the OVRs of a team's links, at least one, in table order. */
+const teamStars = (overalls: readonly number[]): number => {
   const best = overalls
     .slice(0, TEAM_STARS.linksRead)
     .sort((a, b) => b - a)
     .slice(0, TEAM_STARS.best);
   const sum = best.reduce((total, overall) => total + overall, 0);
-  const mean = best.length === 0 ? 0 : Math.floor(sum / best.length);
+  const mean = Math.floor(sum / best.length);
   return (1 + TEAM_STARS.halfStarFrom.filter((threshold) => mean >= threshold).length) / 2;
 };
 

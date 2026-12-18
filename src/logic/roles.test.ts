@@ -3,14 +3,7 @@ import { parseCareerSave } from "../data/career-save.ts";
 import { parseEaDb } from "../data/ea-db.ts";
 import { buildPlayers } from "./players.ts";
 import type { Player } from "./players.ts";
-import {
-  elevenCodeOf,
-  NO_ROLES,
-  OUTSIDE_ELEVEN,
-  playerRoles,
-  roleNameOf,
-  squadStateOf,
-} from "./roles.ts";
+import { elevenNameOf, NO_ROLES, OUTSIDE_ELEVEN, playerRoles, roleNameOf } from "./roles.ts";
 import { testPlayer } from "./test-support/player-fixtures.ts";
 import { buildPlainSave, buildScoutDb, SCOUT_USER_TEAM_ID } from "./test-support/scout-db.ts";
 
@@ -125,10 +118,10 @@ describe("playerRoles: numbers from 6 on and the best eleven", () => {
     // The placed centre-back is worse at CB than the benched one, who takes his slot in the best eleven.
     const better = member(4, [40, 75, 40]);
     const roles = rolesOf([better], [4]);
-    expect(elevenCodeOf(roles(better).bestEleven)).toBe(5);
+    expect(elevenNameOf(roles(better).bestEleven, String)).toBe("5");
     expect(roles(STOPPER).bestEleven).toBe(OUTSIDE_ELEVEN);
-    expect(elevenCodeOf(roles(KEEPER).bestEleven)).toBe(0);
-    expect(elevenCodeOf(OUTSIDE_ELEVEN)).toBeNull();
+    expect(elevenNameOf(roles(KEEPER).bestEleven, String)).toBe("0");
+    expect(elevenNameOf(OUTSIDE_ELEVEN, String)).toBeNull();
     // Slots sort in the formation's order, the players outside the eleven after them.
     const values = [KEEPER, better, STRIKER, STOPPER].map(
       (player) => roles(player).bestEleven ?? 0,
@@ -162,43 +155,59 @@ describe("playerRoles outside the club", () => {
   });
 });
 
-describe("squadStateOf", () => {
+/** The state of a club player with these fields whose role has this number, behind better strikers. */
+const squadStateOf = (extra: Partial<Player>, roleNumber: number) => {
+  const player = member(4, [30, 30, 60], extra);
+  const ahead = Array.from({ length: roleNumber - 1 }, (_, index) =>
+    member(5 + index, [40, 40, 70]),
+  );
+  const [first, ...bench] = [...ahead, player].map(({ id }) => id);
+  const sheet = [
+    [1, 0],
+    [2, 5],
+    [first ?? 0, 30],
+    ...bench.map((id) => [id, BENCH] as const),
+  ] as const;
+  const { roleName, squadState } = playerRoles(
+    [KEEPER, STOPPER, ...ahead, player],
+    new Map(sheet),
+    FORMATION,
+  )(player);
+  expect(roleName).toBe(`${String(roleNumber)}. ST`);
+  return squadState;
+};
+
+describe("a club player's state", () => {
   const youngster = { age: 20, peakGain: 6, overallByAge: [60, 62] };
   const veteran = { age: 31, peakGain: 0, overallByAge: [70, 68] };
 
   it("takes the first rule that matches, retirement and the contract first", () => {
-    expect(squadStateOf(testPlayer({ retiring: true, contractYearsLeft: 0 }), 1)).toBe("retiring");
-    expect(squadStateOf(testPlayer({ contractYearsLeft: 0, ...youngster }), 3)).toBe(
-      "contractEnding",
-    );
+    expect(squadStateOf({ retiring: true, contractYearsLeft: 0 }, 1)).toBe("retiring");
+    expect(squadStateOf({ contractYearsLeft: 0, ...youngster }, 3)).toBe("contractEnding");
   });
 
   it("loans a youngster out and sells a declining player from 3. down", () => {
-    expect(squadStateOf(testPlayer(youngster), 3)).toBe("toLoan");
-    expect(squadStateOf(testPlayer(youngster), 2)).toBe("toDevelop");
-    expect(squadStateOf(testPlayer(veteran), 3)).toBe("toSell");
-    expect(squadStateOf(testPlayer(veteran), 2)).toBe("declining");
+    expect(squadStateOf(youngster, 3)).toBe("toLoan");
+    expect(squadStateOf(youngster, 2)).toBe("toDevelop");
+    expect(squadStateOf(veteran, 3)).toBe("toSell");
+    expect(squadStateOf(veteran, 2)).toBe("declining");
   });
 
   it("develops a player up to 21 with at least 5 to grow", () => {
     const of21 = { ...youngster, age: 21 };
-    expect(squadStateOf(testPlayer({ ...of21, peakGain: 5 }), 1)).toBe("toDevelop");
-    expect(squadStateOf(testPlayer({ ...of21, peakGain: 4 }), 1)).toBe("growing");
+    expect(squadStateOf({ ...of21, peakGain: 5 }, 1)).toBe("toDevelop");
+    expect(squadStateOf({ ...of21, peakGain: 4 }, 1)).toBe("growing");
   });
 
   it("never loans out or sells a player on loan to the club", () => {
     const loanedIn = { loanedFromId: 241, contractYearsLeft: null };
-    expect(squadStateOf(testPlayer({ ...youngster, ...loanedIn }), 3)).toBe("toDevelop");
-    expect(squadStateOf(testPlayer({ ...veteran, ...loanedIn }), 3)).toBe("declining");
+    expect(squadStateOf({ ...youngster, ...loanedIn }, 3)).toBe("toDevelop");
+    expect(squadStateOf({ ...veteran, ...loanedIn }, 3)).toBe("declining");
   });
 
   it("calls a player at his peak developed and the rest growing", () => {
-    expect(squadStateOf(testPlayer({ age: 27, peakGain: 0, overallByAge: [70, 70] }), 1)).toBe(
-      "developed",
-    );
-    expect(squadStateOf(testPlayer({ age: 22, peakGain: 6, overallByAge: [60, 62] }), 1)).toBe(
-      "growing",
-    );
+    expect(squadStateOf({ age: 27, peakGain: 0, overallByAge: [70, 70] }, 1)).toBe("developed");
+    expect(squadStateOf({ age: 22, peakGain: 6, overallByAge: [60, 62] }, 1)).toBe("growing");
   });
 
   it("gives a club player his state with his role", () => {

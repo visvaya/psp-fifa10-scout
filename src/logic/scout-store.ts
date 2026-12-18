@@ -50,6 +50,7 @@ import { isFiniteNumber, isRecord, recordOf, versioned } from "./stored-record.t
  * match rating itself; 6: one list choice for the two list flags, more club statuses. Game
  * database 2: the game file's name. Languages 2: position abbreviations; 3: full position names.
  * Watchlist 2: the notes moved to their own record.
+ * @internal The tests write stored records of a given version.
  */
 export const SCHEMA_VERSION = {
   gameDb: 2,
@@ -371,7 +372,7 @@ const notesOf = (value: unknown): readonly PlayerNote[] =>
  * The notes a version 1 watchlist held in its entries: each non-empty one, dated by when its player was
  * added (the closest known change) and without a name, which the list did not keep.
  */
-export const notesFromWatchlist = (entries: unknown): readonly PlayerNote[] =>
+const notesFromWatchlist = (entries: unknown): readonly PlayerNote[] =>
   notesOf(
     (Array.isArray(entries) ? entries : []).map((item: unknown) => {
       const { playerId, note, addedAt } = recordOf(item);
@@ -389,6 +390,7 @@ const writesInOrder = () => {
   };
 };
 
+/** @internal The tests use the store over a memory backend. */
 export const createScoutStore = (backend: StorageBackend) => {
   // The list and the notes share the notes record while a version 1 list moves its notes out.
   const inOrder = writesInOrder();

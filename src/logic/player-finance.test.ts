@@ -12,7 +12,8 @@ import { baseOverall, CURVE_COLUMNS } from "./overall-rating.ts";
 import { buildPlayers } from "./players.ts";
 import type { Player } from "./players.ts";
 import { attributes, floatBits, playerRow, table } from "./test-support/player-fixtures.ts";
-import { priceInEuro, roundMoney, roundPrice, wageInEuro } from "./transfer-price.ts";
+import { roundMoney, roundPrice } from "./test-support/money.ts";
+import { priceInEuro, wageInEuro } from "./transfer-price.ts";
 import type { PriceInput } from "./transfer-price.ts";
 
 const daysSince1582 = (year: number, month: number, day: number): number =>

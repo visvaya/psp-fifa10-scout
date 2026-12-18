@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  checkSetName,
-  filterSetsAfter,
-  renamedSet,
-  savedSet,
-  usesPotential,
-  withoutSet,
-} from "./saved-filters.ts";
-import type { FilterSet } from "./saved-filters.ts";
+import { checkSetName, filterSetsAfter } from "./saved-filters.ts";
+import type { FilterSet, FilterSetAction } from "./saved-filters.ts";
 
 const BY_AGE = { key: "age", direction: "ascending" } as const;
 const set = (name: string, min = 70): FilterSet => ({
@@ -15,6 +8,13 @@ const set = (name: string, min = 70): FilterSet => ({
   filters: { ranges: { overall: { min } } },
   sort: BY_AGE,
 });
+
+/** The preferences after an action, with these sets and the filters and sort of `shown`. */
+const after = (
+  filterSets: readonly FilterSet[],
+  action: FilterSetAction,
+  { filters, sort }: FilterSet = set(""),
+) => filterSetsAfter({ filters, sort, showPotential: false, filterSets }, action, null);
 
 describe("checkSetName", () => {
   const sets = [set("A"), set("B")];
@@ -34,15 +34,18 @@ describe("checkSetName", () => {
   });
 });
 
-describe("savedSet", () => {
+const savedSet = (sets: readonly FilterSet[], shown: FilterSet) =>
+  after(sets, { type: "filter-set-saved", name: shown.name }, shown).filterSets;
+
+describe("saving a set", () => {
   it("adds a new set last, its name trimmed", () => {
-    expect(savedSet([set("A")], set("  B  ")).map((each) => each.name)).toEqual(["A", "B"]);
+    expect(savedSet([set("A")], set("  B  "))?.map((each) => each.name)).toEqual(["A", "B"]);
   });
 
   it("overwrites a set of the same name in its place", () => {
     const sets = savedSet([set("A"), set("B")], set("A", 80));
-    expect(sets.map((each) => each.name)).toEqual(["A", "B"]);
-    expect(sets[0]?.filters.ranges?.overall).toEqual({ min: 80 });
+    expect(sets?.map((each) => each.name)).toEqual(["A", "B"]);
+    expect(sets?.[0]?.filters.ranges?.overall).toEqual({ min: 80 });
   });
 
   it("saves nothing without a name", () => {
@@ -51,9 +54,12 @@ describe("savedSet", () => {
   });
 });
 
-describe("renamedSet", () => {
+const renamedSet = (sets: readonly FilterSet[], from: string, to: string) =>
+  after(sets, { type: "filter-set-renamed", from, to }).filterSets;
+
+describe("renaming a set", () => {
   it("renames a set in its place", () => {
-    expect(renamedSet([set("A"), set("B")], "A", " C ").map((each) => each.name)).toEqual([
+    expect(renamedSet([set("A"), set("B")], "A", " C ")?.map((each) => each.name)).toEqual([
       "C",
       "B",
     ]);
@@ -66,14 +72,18 @@ describe("renamedSet", () => {
   });
 });
 
-describe("withoutSet", () => {
+describe("deleting a set", () => {
   it("deletes a set by name", () => {
-    expect(withoutSet([set("A"), set("B")], "A").map((each) => each.name)).toEqual(["B"]);
+    const { filterSets } = after([set("A"), set("B")], { type: "filter-set-deleted", name: "A" });
+    expect(filterSets).toEqual([set("B")]);
   });
 });
 
-describe("usesPotential", () => {
-  it("tells a set that filters or sorts by a value of the potential", () => {
+const usesPotential = (loaded: FilterSet) =>
+  after([loaded], { type: "filter-set-loaded", name: loaded.name }).showPotential;
+
+describe("loading a set", () => {
+  it("shows the potential for a set that filters or sorts by a value of it", () => {
     expect(usesPotential(set("A"))).toBe(false);
     expect(usesPotential({ ...set("A"), filters: { ranges: { growth: undefined } } })).toBe(false);
     expect(usesPotential({ ...set("A"), filters: { ranges: { growth: { min: 5 } } } })).toBe(true);

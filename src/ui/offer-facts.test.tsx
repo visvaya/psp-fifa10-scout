@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { CurrencyCode } from "../data/career-save.ts";
 import { testPlayer } from "../logic/test-support/player-fixtures.ts";
-import { roundPrice } from "../logic/transfer-price.ts";
+import { roundPrice } from "../logic/test-support/money.ts";
 import { OfferFacts } from "./offer-facts.tsx";
 import { TEXT } from "./text.ts";
 import { OFFER_TEXT } from "./text-offer.ts";

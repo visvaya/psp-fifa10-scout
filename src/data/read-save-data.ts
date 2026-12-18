@@ -4,8 +4,7 @@ import { decryptSaveData } from "./psp-save-crypto.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 
 /** The supported game release. */
-export const FIFA10 = {
-  titleId: "ULES01328",
+const FIFA10 = {
   dataFileName: "DATA.BIN",
   /** Savedata key the game passes to the PSP firmware; a constant in its executable. */
   saveKey: hexToBytes("f0c7f22683e651c8cec54e343241504b"),

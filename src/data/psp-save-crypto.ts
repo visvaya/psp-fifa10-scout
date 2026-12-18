@@ -41,6 +41,7 @@ const counterBlock = (seed: Uint8Array, counter: number): Uint8Array => {
 /**
  * XORs `body` with the mode 5 keystream derived from the 16-byte file header and the game key.
  * The keystream is symmetric: the same call encrypts and decrypts.
+ * @internal The tests encrypt a save with it; the app only decrypts.
  */
 export const applyKeystream = (
   header: Uint8Array,
@@ -64,7 +65,10 @@ export const applyKeystream = (
   return out;
 };
 
-/** Doubling in GF(2^128) as CMAC uses it for its subkey. */
+/**
+ * Doubling in GF(2^128) as CMAC uses it for its subkey.
+ * @internal The app's fixed key runs one of its two cases; the RFC 4493 vectors in the test cover both.
+ */
 export const doubleBlock = (block: Uint8Array): Uint8Array =>
   block.map((value, index) => {
     const carry = (block[index + 1] ?? 0) >> 7;
@@ -72,7 +76,10 @@ export const doubleBlock = (block: Uint8Array): Uint8Array =>
     return index === BLOCK_BYTES - 1 && ((block[0] ?? 0) & 0x80) !== 0 ? shifted ^ 0x87 : shifted;
   });
 
-/** The 16-byte hash PARAM.SFO stores for an encrypted file (header and body together). */
+/**
+ * The 16-byte hash PARAM.SFO stores for an encrypted file (header and body together).
+ * @internal The tests sign a save with it.
+ */
 export const computeSaveHash = (file: Uint8Array, gameKey: Uint8Array): Uint8Array => {
   const head = file.subarray(0, file.length - BLOCK_BYTES);
   const last = file.subarray(file.length - BLOCK_BYTES);

@@ -1,5 +1,16 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
-  "ignorePatterns": ["*.md", "LICENSE", "dist", "coverage", ".scratch"]
+  "ignorePatterns": [
+    "*.md",
+    "LICENSE",
+    "dist",
+    "coverage",
+    ".scratch",
+    "scripts/check-comment-language.mjs",
+    "scripts/check-comment-language.test.mjs",
+    "scripts/comment-language.json",
+    "scripts/check-freshness.mjs",
+    "scripts/check-freshness.test.mjs"
+  ]
 }

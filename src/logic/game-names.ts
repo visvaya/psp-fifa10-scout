@@ -132,7 +132,7 @@ export const localizePlayers = (
 export const languageLabel = (code: string): string => LANGUAGES[code]?.label ?? code;
 
 /** The game language matching the first browser language that has one, or null (fifa.db names). */
-export const defaultLanguage = (
+const defaultLanguage = (
   codes: readonly string[],
   browserLanguages: readonly string[],
 ): string | null => {

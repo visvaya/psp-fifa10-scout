@@ -216,6 +216,7 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
   };
 };
 
+/** @internal Tested alone: the hook runs it in an effect. */
 export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: () => void) => {
   /** The store once open; saves wait for it, so a game picked before it opens is still kept. */
   let store: Promise<ScoutStore> | null = null;

@@ -34,3 +34,11 @@ overrides:
   "qs@6.15.1": 6.16.1
   "minimatch@10.2.6": 11.0.12
   "katex@<0.18.2": 0.18.11
+
+# eslint-plugin-playwright declares eslint as a peer, but oxlint loads it as a JS plugin and the plugin itself
+# imports only `globals`; marked optional, the peer is not installed (about 70 packages of ESLint).
+packageExtensions:
+  eslint-plugin-playwright:
+    peerDependenciesMeta:
+      eslint:
+        optional: true

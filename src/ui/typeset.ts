@@ -12,6 +12,7 @@ const TIED_BEFORE =
 
 const CONTEXT_LENGTH = 6;
 
+/** @internal The text rules test applies it to every text. */
 export const tie = (text: string): string => text.replace(TIED_BEFORE, NBSP);
 
 /**

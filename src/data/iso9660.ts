@@ -55,11 +55,11 @@ const readExtent = (view: DataView, offset: number): Extent => ({
   directory: (view.getUint8(offset + 25) & FLAG_DIRECTORY) !== 0,
 });
 
+/** The volume of an image that isIsoVolume has recognised. */
 const openVolume = async (read: ReadRange): Promise<Volume> => {
   const pvd = await readExactly(read, PVD_OFFSET, SECTOR_BYTES);
   const view = new DataView(pvd.buffer, pvd.byteOffset, pvd.length);
-  if (pvd[0] !== 1 || !isIsoVolume(pvd))
-    throw new SaveFormatError("Not an ISO 9660 disc image", "wrong-file");
+  if (pvd[0] !== 1) throw new SaveFormatError("Not an ISO 9660 disc image", "wrong-file");
   if (view.getUint16(128, true) !== SECTOR_BYTES) {
     throw new SaveFormatError("Unsupported ISO 9660 block size");
   }
@@ -140,13 +140,6 @@ export const readVolumeFile = async (
     throw new SaveFormatError(`Not a file in the disc image: ${path}`, "wrong-file");
   return readExtentBytes(volume, extent, maxBytes);
 };
-
-/** The bytes of one file of an ISO 9660 image. Throws SaveFormatError on a malformed image or missing file. */
-export const readIsoFile = async (
-  read: ReadRange,
-  path: string,
-  maxBytes: number,
-): Promise<Uint8Array> => readVolumeFile(await openVolume(read), path, maxBytes);
 
 const readDatabaseFromIso = async (read: ReadRange): Promise<Uint8Array> => {
   const volume = await openVolume(read);

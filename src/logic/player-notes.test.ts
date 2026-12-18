@@ -1,37 +1,39 @@
 import { describe, expect, it } from "vitest";
 import { SCOUT_CONFIG } from "./config.ts";
-import { notedPlayer, notePreview, notesNewestFirst } from "./player-notes.ts";
+import { notePreview, notesNewestFirst } from "./player-notes.ts";
 import type { PlayerNote } from "./player-notes.ts";
 import { initialScoutState, scoutReducer } from "./scout-state.ts";
 
-const note = (
-  playerId: number,
-  text: string,
-  changedAt = "2026-11-05T10:00:00.000Z",
-): PlayerNote => ({
+const note = (playerId: number, text: string, changedAt = "2026-11-05T10:00:00.000Z") => ({
   playerId,
   text,
   name: `Player ${String(playerId)}`,
   changedAt,
 });
 
-describe("notedPlayer", () => {
+/** The notes after the user changes one. */
+const notesAfter = (
+  notes: readonly PlayerNote[],
+  { playerId: id, ...changed }: ReturnType<typeof note>,
+) => scoutReducer({ ...initialScoutState, notes }, { type: "note-changed", id, ...changed }).notes;
+
+describe("a changed note", () => {
   it("adds a note and replaces a player's note with the new time", () => {
-    const added = notedPlayer([note(1, "a")], note(2, "b"));
+    const added = notesAfter([note(1, "a")], note(2, "b"));
     expect(added).toEqual([note(1, "a"), note(2, "b")]);
-    const changed = notedPlayer(added, note(1, "c", "2026-11-06T10:00:00.000Z"));
+    const changed = notesAfter(added, note(1, "c", "2026-11-06T10:00:00.000Z"));
     expect(changed).toEqual([note(1, "c", "2026-11-06T10:00:00.000Z"), note(2, "b")]);
   });
 
   it("removes the note when its text is empty or only spaces", () => {
-    expect(notedPlayer([note(1, "a"), note(2, "b")], note(1, ""))).toEqual([note(2, "b")]);
-    expect(notedPlayer([note(1, "a")], note(1, " \n "))).toEqual([]);
-    expect(notedPlayer([], note(3, ""))).toEqual([]);
+    expect(notesAfter([note(1, "a"), note(2, "b")], note(1, ""))).toEqual([note(2, "b")]);
+    expect(notesAfter([note(1, "a")], note(1, " \n "))).toEqual([]);
+    expect(notesAfter([], note(3, ""))).toEqual([]);
   });
 
   it("cuts a note to the technical limit", () => {
     const long = "x".repeat(SCOUT_CONFIG.noteMaxChars + 5);
-    expect(notedPlayer([], note(1, long))[0]?.text).toHaveLength(SCOUT_CONFIG.noteMaxChars);
+    expect(notesAfter([], note(1, long))[0]?.text).toHaveLength(SCOUT_CONFIG.noteMaxChars);
   });
 });
 

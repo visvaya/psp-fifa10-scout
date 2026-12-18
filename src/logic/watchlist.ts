@@ -10,17 +10,15 @@ export interface WatchEntry {
 }
 
 /** The list with a player added last; a player already on it keeps his entry. */
-export const watchedPlayer = (
+const watchedPlayer = (
   list: readonly WatchEntry[],
   playerId: number,
   addedAt: string,
 ): readonly WatchEntry[] =>
   list.some((entry) => entry.playerId === playerId) ? list : [...list, { playerId, addedAt }];
 
-export const unwatchedPlayer = (
-  list: readonly WatchEntry[],
-  playerId: number,
-): readonly WatchEntry[] => list.filter((entry) => entry.playerId !== playerId);
+const unwatchedPlayer = (list: readonly WatchEntry[], playerId: number): readonly WatchEntry[] =>
+  list.filter((entry) => entry.playerId !== playerId);
 
 export const watchedIds = (list: readonly WatchEntry[]): ReadonlySet<number> =>
   new Set(list.map((entry) => entry.playerId));

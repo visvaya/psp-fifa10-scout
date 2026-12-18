@@ -6,13 +6,22 @@ import type { EaDbRow } from "../data/ea-db.ts";
 import { buildPlayers } from "./players.ts";
 import { ATTRIBUTE_NAMES } from "./attributes.ts";
 import type { Player } from "./players.ts";
-import { clubStarsOf, teamStars } from "./team-stars.ts";
+import { clubStarsOf } from "./team-stars.ts";
 import { buildPlainSave, buildScoutDb } from "./test-support/scout-db.ts";
 import { grownRow, table } from "./test-support/player-fixtures.ts";
 
 const sixteen = (overall: number): readonly number[] => Array.from({ length: 16 }, () => overall);
 
-describe("teamStars", () => {
+const link = (teamid: number, playerid: number): EaDbRow => ({ teamid, playerid });
+
+/** The stars of a club whose links place players of these OVRs in it, in this order. */
+const teamStars = (overalls: readonly number[]) =>
+  clubStarsOf(
+    overalls.map((overall, id) => ({ id, overall })),
+    overalls.map((_, id) => link(1, id)),
+  )(1);
+
+describe("a squad's stars", () => {
   it("gives half a star below 55 and one star from 55", () => {
     expect(teamStars(sixteen(54))).toBe(0.5);
     expect(teamStars(sixteen(55))).toBe(1);
@@ -46,13 +55,7 @@ describe("teamStars", () => {
   it("reads only the first 30 of more links", () => {
     expect(teamStars([...Array.from({ length: 30 }, () => 60), ...sixteen(90)])).toBe(1.5);
   });
-
-  it("gives half a star to an empty squad, as the game's mean of 0", () => {
-    expect(teamStars([])).toBe(0.5);
-  });
 });
-
-const link = (teamid: number, playerid: number): EaDbRow => ({ teamid, playerid });
 
 describe("clubStarsOf", () => {
   it("rates each club from its own links, skipping players without an OVR, none without a club", () => {

@@ -32,7 +32,7 @@ export const checkSetName = (
 };
 
 /** The sets with this one saved under its trimmed name: in place of a set of that name, else last. */
-export const savedSet = (sets: readonly FilterSet[], set: FilterSet): readonly FilterSet[] => {
+const savedSet = (sets: readonly FilterSet[], set: FilterSet): readonly FilterSet[] => {
   const check = checkSetName(sets, set.name);
   if (!check.ok && check.error === "empty") return sets;
   const named = { ...set, name: set.name.trim() };
@@ -43,21 +43,17 @@ export const savedSet = (sets: readonly FilterSet[], set: FilterSet): readonly F
 };
 
 /** The sets with one renamed in its place; an empty name or another set's name changes nothing. */
-export const renamedSet = (
-  sets: readonly FilterSet[],
-  from: string,
-  to: string,
-): readonly FilterSet[] => {
+const renamedSet = (sets: readonly FilterSet[], from: string, to: string): readonly FilterSet[] => {
   const check = checkSetName(sets, to, from);
   if (!check.ok) return sets;
   return sets.map((each) => (each.name === from ? { ...each, name: check.name } : each));
 };
 
-export const withoutSet = (sets: readonly FilterSet[], name: string): readonly FilterSet[] =>
+const withoutSet = (sets: readonly FilterSet[], name: string): readonly FilterSet[] =>
   sets.filter((each) => each.name !== name);
 
 /** The set filters or sorts by a value that shows only with the potential. */
-export const usesPotential = ({ filters, sort }: FilterSet): boolean =>
+const usesPotential = ({ filters, sort }: FilterSet): boolean =>
   POTENTIAL_KEYS.has(sort.key) ||
   filters.lists?.peakTarget !== undefined ||
   filters.positionRating?.peak !== undefined ||

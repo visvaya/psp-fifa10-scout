@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeShpm, parseBig4, readGameGraphics, unrefpack } from "./game-graphics.ts";
+import { decodeShpm, readGameGraphics, unrefpack } from "./game-graphics.ts";
 import type { ReadRange } from "./iso9660.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 import { buildBig4, buildShpm, refpackLiterals } from "./test-support/synthetic-graphics.ts";
@@ -40,50 +40,16 @@ const archive = (entries: readonly (readonly [string, string])[], gap = 3) => {
 /** A BIG4 table of `count` entries all named a.msh. */
 const names = (count: number) => Array.from({ length: count }, () => ["a.msh", 0, 1] as const);
 
-/** A BIG4 table of `count` crests of 64 KiB, all at offset 0. */
+/** The entries of `count` crests of 64 KiB, all at offset 0. */
 const overlapping = (count: number) =>
-  buildBig4(Array.from({ length: count }, (_, id) => [`tl${String(id)}.msh`, 0, 64 * 1024]));
+  Array.from({ length: count }, (_, id) => [`tl${String(id)}.msh`, 0, 64 * 1024] as const);
 
-describe("parseBig4", () => {
-  it("reads each entry's offset, size and name", () => {
-    const table = buildBig4([
-      ["tl1873.msh", 0x10, 300],
-      ["ls37.msh", 0x1_00_00_00_00 - 1, 5],
-    ]);
-    expect([...parseBig4(table)]).toEqual([
-      ["tl1873.msh", { offset: 0x10, size: 300 }],
-      ["ls37.msh", { offset: 0xff_ff_ff_ff, size: 5 }],
-    ]);
-  });
-
-  it.each([
-    ["no BIG4 magic", buildBig4([]).fill(0x46, 3, 4)],
-    ["a table shorter than its header", buildBig4([]).subarray(0, 15)],
-  ])("rejects %s", (_, table) => {
-    expect(() => parseBig4(table)).toThrow(
-      expect.objectContaining({ name: "SaveFormatError", message: "Not a BIG4 table" }),
-    );
-  });
-
-  it("rejects a table listing more than 65536 entries before reading them", () => {
-    expect(parseBig4(buildBig4(names(65_536))).size).toBe(1);
-    expect(() => parseBig4(buildBig4(names(65_537)))).toThrow(
-      expect.objectContaining({
-        name: "SaveFormatError",
-        message: "BIG4 table lists too many entries",
-      }),
-    );
-  });
-
-  it("rejects a name without its terminator and a count past the end", () => {
-    const table = buildBig4([["a.msh", 0, 1]]);
-    expect(() => parseBig4(table.subarray(0, table.length - 1))).toThrow(
-      expect.objectContaining({ message: "BIG4 entry is out of range" }),
-    );
-    new DataView(table.buffer).setUint32(8, 2, false);
-    expect(() => parseBig4(table)).toThrow(SaveFormatError);
-  });
-});
+/** A BIG4 table of one entry with its count changed to 2. */
+const countPastEnd = (): Uint8Array => {
+  const table = buildBig4([["a.msh", 0, 1]]);
+  new DataView(table.buffer).setUint32(8, 2, false);
+  return table;
+};
 
 describe("unrefpack", () => {
   it("restores a stream of literal blocks and the stop code's last bytes", () => {
@@ -296,7 +262,27 @@ describe("readGameGraphics", () => {
     );
   });
 
+  const NO_TABLE = "Not a BIG4 table";
+  const TOO_SHORT = "BIG4 entry is out of range";
   it.each([
+    ["without the BIG4 magic", buildBig4([]).fill(0x46, 3, 4), NO_TABLE],
+    ["shorter than its header", buildBig4([]).subarray(0, 15), NO_TABLE],
+    ["of more than 65536 entries", buildBig4(names(65_537)), "BIG4 table lists too many entries"],
+    ["of 65536 other entries", buildBig4(names(65_536)), "Disc image has no graphics table"],
+    ["with an unterminated name", buildBig4([["a.msh", 0, 1]]).subarray(0, -1), TOO_SHORT],
+    ["with a count past its end", countPastEnd(), TOO_SHORT],
+  ])("rejects a boot table %s", async (_, boot, message) => {
+    const image = iso(boot);
+    await expect(readGameGraphics(reader(image), image.length, always)).rejects.toThrow(
+      expect.objectContaining({ name: "SaveFormatError", message }),
+    );
+  });
+
+  it.each([
+    [
+      "an entry at the highest offset",
+      () => bootArchive(buildBig4([["tl1.msh", 0xff_ff_ff_ff, 1]])),
+    ],
     ["the table of cro_base past its archive", () => bootArchive().subarray(0, 1001)],
     [
       "an entry past its archive",
@@ -317,7 +303,7 @@ describe("readGameGraphics", () => {
   });
 
   it("rejects overlapping entries adding up to over 48 MiB before reading an archive", async () => {
-    const image = iso(bootArchive(overlapping(769)));
+    const image = iso(bootArchive(buildBig4(overlapping(769))));
     const lengths: number[] = [];
     const read: ReadRange = async (offset, length) => {
       lengths.push(length);
@@ -328,10 +314,9 @@ describe("readGameGraphics", () => {
     );
     expect(lengths).not.toContain(base.data.length);
     // Exactly 48 MiB with the 18 bytes of fe's kept entries: past the total cap, the range is checked.
-    const exact = [...parseBig4(overlapping(767))].map(
-      ([name, { offset, size }]) => [name, offset, size] as const,
+    const atCap = iso(
+      bootArchive(buildBig4([...overlapping(767), ["ll1.msh", 0, 64 * 1024 - 18]])),
     );
-    const atCap = iso(bootArchive(buildBig4([...exact, ["ll1.msh", 0, 64 * 1024 - 18]])));
     await expect(readGameGraphics(reader(atCap), atCap.length, always)).rejects.toThrow(
       "Graphics entry is out of range",
     );

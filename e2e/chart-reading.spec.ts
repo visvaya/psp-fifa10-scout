@@ -1,6 +1,6 @@
 // Reading the large development chart at an age (owner, 2026-11-13): a finger or the mouse along the
 // chart, or the keys, show its value at that age under it.
-import { expect, expectNoAxeViolations, loadDatabase, test } from "./support.ts";
+import { drawnBox, expect, expectNoAxeViolations, loadDatabase, test } from "./support.ts";
 
 test.describe("chart reading", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -16,8 +16,7 @@ test.describe("chart reading", () => {
     const words = chart.locator(".chart-reading");
     await expect(words).toHaveText(/^Przesuń palcem/u);
     await expect(chart.locator(".reading-mark")).toHaveCount(0);
-    const box = await reading.boundingBox();
-    if (box === null) throw new Error("The chart has no reading area");
+    const box = await drawnBox(reading);
     // At the plot's left edge: the first age of the synthetic curve.
     await page.mouse.click(box.x + 1, box.y + box.height / 2);
     await expect(words).toHaveText(/^w\swieku 15\slat: poziom \d+$/u);

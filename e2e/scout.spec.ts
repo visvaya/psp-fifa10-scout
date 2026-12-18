@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import {
   SYNTHETIC_DB_PATH,
   SYNTHETIC_LOCALE_PATHS,
@@ -402,10 +403,29 @@ test.describe("game language", () => {
   });
 });
 
+/** Phone: scans the open filter dialog, then opens a player card. */
+const scanFilterDialog = async (page: Page) => {
+  await page.getByRole("button", { name: "Filtry" }).click();
+  await expandSections(page);
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: "Zamknij" }).click();
+  await page.getByRole("button", { name: /^Lionel Messi/u }).click();
+};
+
+/** Wide screen: scans the filter panel beside the list, then opens a player card. */
+const scanFilterPanel = async (page: Page) => {
+  await expandSections(page);
+  await expectNoAxeViolations(page);
+  await page.getByRole("button", { name: "Lionel Messi" }).click();
+};
+
 // Two scans per test: a WebKit axe scan of a whole screen takes 4 to 7 s at 1280 px (measured
 // 2026-11-06), so four in one test came close to the 30 s timeout.
 for (const colorScheme of ["light", "dark"] as const) {
-  for (const width of [390, 1280]) {
+  for (const { width, scanFilters } of [
+    { width: 390, scanFilters: scanFilterDialog },
+    { width: 1280, scanFilters: scanFilterPanel },
+  ]) {
     test.describe(`axe at ${String(width)} px, ${colorScheme}`, () => {
       test.use({ colorScheme, viewport: { width, height: 844 } });
 
@@ -420,17 +440,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       test("finds no violations in the open filters and the card", async ({ page }) => {
         await loadDatabase(page);
-        if (width < 960) {
-          await page.getByRole("button", { name: "Filtry" }).click();
-          await expandSections(page);
-          await expectNoAxeViolations(page);
-          await page.getByRole("button", { name: "Zamknij" }).click();
-          await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-        } else {
-          await expandSections(page);
-          await expectNoAxeViolations(page);
-          await page.getByRole("button", { name: "Lionel Messi" }).click();
-        }
+        await scanFilters(page);
         await expect(page.getByRole("dialog")).toBeVisible();
         await expectNoAxeViolations(page);
       });

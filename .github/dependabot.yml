@@ -85,6 +85,18 @@ updates:
       prefix: ci
       include: scope
 
+  - package-ecosystem: docker
+    directory: /.github/lychee
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Warsaw
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

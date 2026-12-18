@@ -9,6 +9,8 @@ overrides:
   minimatch@10.2.6: 11.0.12
   katex@<0.18.2: 0.18.11
 
+packageExtensionsChecksum: sha256-Tv+aDUk0Q9+Loz2+6QUROkDPUYxKPNyInEJ3io455Fo=
+
 importers:
 
   .:
@@ -62,6 +64,9 @@ importers:
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
+      eslint-plugin-playwright:
+        specifier: 2.12.2
+        version: 2.12.2
       jscpd:
         specifier: 5.4.3
         version: 5.4.3
@@ -1800,6 +1805,15 @@ packages:
     resolution: {integrity: sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA==}
     engines: {node: '>=6'}
 
+  eslint-plugin-playwright@2.12.2:
+    resolution: {integrity: sha512-sYRCyAEACD3URVoFTfldZcvZNdlJ1r5414gilOTsDCu26PY7l4dUl/3o9ohIEltZgaDS1VXD1mG5xU1KlIGJSw==}
+    engines: {node: '>=16.9.0'}
+    peerDependencies:
+      eslint: '>=8.40.0'
+    peerDependenciesMeta:
+      eslint:
+        optional: true
+
   estree-walker@3.0.3:
     resolution: {integrity: sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g==}
 
@@ -1904,6 +1918,10 @@ packages:
   global-directory@5.0.0:
     resolution: {integrity: sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w==}
     engines: {node: '>=20'}
+
+  globals@17.15.0:
+    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
+    engines: {node: '>=18'}
 
   globby@16.2.4:
     resolution: {integrity: sha512-c8B/VNLmxRcmqqenRA9t+9IyOjf9+V6lTxPaUJLqOCONdQkWZ0ETYgX0qbtJqPsgCNusT9MZ5Jeidw8Eb9tn2g==}
@@ -4132,6 +4150,10 @@ snapshots:
 
   escalade@3.2.0: {}
 
+  eslint-plugin-playwright@2.12.2:
+    dependencies:
+      globals: 17.15.0
+
   estree-walker@3.0.3:
     dependencies:
       '@types/estree': 1.0.10
@@ -4252,6 +4274,8 @@ snapshots:
   global-directory@5.0.0:
     dependencies:
       ini: 6.0.0
+
+  globals@17.15.0: {}
 
   globby@16.2.4:
     dependencies:
