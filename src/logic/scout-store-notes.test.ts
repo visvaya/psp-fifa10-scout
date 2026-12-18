@@ -161,3 +161,22 @@ describe("notes moved out of a version 1 watchlist", () => {
     expect(await backend.get("watchlist")).toEqual(v1List);
   });
 });
+
+describe("saving the list over a version 1 list", () => {
+  it("leaves notes already stored as they are", async () => {
+    const { backend } = await loadWith({
+      watchlist: v1List,
+      notes: { schemaVersion: SCHEMA_VERSION.notes, value: [] },
+    });
+    await createScoutStore(backend).saveWatchlist([]);
+    expect(await backend.get("notes")).toEqual({ schemaVersion: SCHEMA_VERSION.notes, value: [] });
+  });
+
+  it("stores no notes record when the old list held none", async () => {
+    const { backend } = await loadWith({
+      watchlist: { schemaVersion: 1, value: [v1List.value[1]] },
+    });
+    await createScoutStore(backend).saveWatchlist([]);
+    expect(await backend.get("notes")).toBeUndefined();
+  });
+});

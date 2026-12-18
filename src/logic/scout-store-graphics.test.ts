@@ -27,6 +27,11 @@ describe("the stored game graphics", () => {
     expect(await loadGraphics(pack, SCHEMA_VERSION.graphics + 1)).toBeNull();
   });
 
+  it("keeps an entry of no length", async () => {
+    const entries = [["empty", 0, 0]];
+    expect(await loadGraphics({ ...pack, entries })).toEqual({ ...pack, entries });
+  });
+
   it.each([
     ["no bytes", { ...pack, bytes: [1, 2, 3, 4, 5] }],
     ["no index", { ...pack, entries: "tl1873" }],
@@ -36,6 +41,9 @@ describe("the stored game graphics", () => {
     ["an entry past the bytes", { ...pack, entries: [["ls37", 2, 4]] }],
     ["a negative offset", { ...pack, entries: [["ls37", -1, 1]] }],
     ["a fractional length", { ...pack, entries: [["ls37", 0, 1.5]] }],
+    ["an entry of four values", { ...pack, entries: [["ls37", 0, 1, 9]] }],
+    ["a negative length", { ...pack, entries: [["ls37", 2, -1]] }],
+    ["a bad entry after good ones", { ...pack, entries: [...pack.entries, ["ls37", 2, 4]] }],
   ])("ignores a pack with %s", async (_, value) => {
     expect(await loadGraphics(value)).toBeNull();
   });
