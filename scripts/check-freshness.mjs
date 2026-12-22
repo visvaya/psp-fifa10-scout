@@ -10,7 +10,7 @@
 //     endoflife.date product) against its end of support, EOL_LEAD_DAYS ahead when a newer line exists, and
 //     against the newer line itself once that has been out for NEWER_LINE_AFTER_DAYS.
 // Usage: node scripts/check-freshness.mjs [path/to/freshness.json]   (GITHUB_TOKEN raises the API limit)
-// Exit codes: 0 all current, 1 outdated item, unreadable pin or invalid list, 2 network or API failure.
+// Exit codes: 0 all current, 1 outdated item, unreadable pin or release source, invalid list, 2 network or API failure.
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,6 +43,10 @@ export const compareVersions = (a, b) => {
 };
 
 const show = (version) => version.join('.');
+
+/** @param {{ version: string, publishedAt: string }} release */
+const isDatedStable = (release) =>
+  parseVersion(release.version) !== undefined && !Number.isNaN(Date.parse(release.publishedAt));
 
 /** The newest stable release published at least minAgeDays before now, or undefined. */
 export const newestEligible = (releases, { nowMs, minAgeDays }) =>
@@ -78,7 +82,11 @@ export const parseList = (raw) => {
   return errors.length > 0 ? { ok: false, error: errors } : { ok: true, value: { minimumReleaseAgeDays, items } };
 };
 
-/** The pinned version of a job item, or undefined when the pattern no longer matches. */
+/**
+ * The pinned version of a job item, or undefined when the pattern no longer matches. The pattern comes from
+ * the committed freshness list, not from outside input.
+ */
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 export const readPin = (text, pattern) => parseVersion(new RegExp(pattern, 'm').exec(text)?.[1]);
 
 /**
@@ -251,6 +259,8 @@ export const checkItems = async ({ list, readText, fetchJson, nowMs }) => {
         return { name: item.name, ...nodeFloorResult({ nvmrc: runtimeLine(readText), engines, index }) };
       }
       if (typeof check.eol === 'string') {
+        // The pattern comes from the committed freshness list, not from outside input.
+        // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
         const cycle = new RegExp(check.pattern, 'm').exec(readText(check.file))?.[1];
         const doc = await fetchJson(`https://endoflife.date/api/v1/products/${check.eol}`);
         const result = eolResult({
@@ -265,10 +275,11 @@ export const checkItems = async ({ list, readText, fetchJson, nowMs }) => {
       }
       const pinned = readPin(readText(check.file), check.pattern);
       const source = Object.keys(RELEASE_SOURCES).find((key) => typeof check[key] === 'string');
+      /** @type {{ version: string, publishedAt: string }[]} */
       const releases = await RELEASE_SOURCES[source](fetchJson, check[source]);
-      // An answer without one stable x.y.z release says nothing about the pin, so it must not pass as current.
-      if (releases.every((release) => parseVersion(release.version) === undefined))
-        return { name: item.name, status: 'unreadable', text: `${source} lists no stable x.y.z release of ${check[source]}` };
+      // An answer without one dated stable x.y.z release says nothing about the pin, so it must not pass as current.
+      if (!releases.some((release) => isDatedStable(release)))
+        return { name: item.name, status: 'unreadable', text: `${source} lists no dated stable x.y.z release of ${check[source]}` };
       const newest = newestEligible(releases, { nowMs, minAgeDays });
       return { name: item.name, ...pinResult({ pinned, newest, howToBump: item.howToBump, minAgeDays }) };
     }),

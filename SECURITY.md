@@ -7,8 +7,9 @@ Only the current `main` branch is supported.
 ## Reporting a vulnerability
 
 Report it privately through GitHub: open the repository's **Security** tab and choose **Report a
-vulnerability**. Do not open a public issue for it. Include what you found, how to reproduce it and
-which commit you tested.
+vulnerability**, or go straight to the
+[private report form](https://github.com/visvaya/psp-fifa10-scout/security/advisories/new). Do not open a
+public issue for it. Include what you found, how to reproduce it and which commit you tested.
 
 This is a spare-time project, so replies come as time allows. Fixes are merged into the default
 branch, and the report is credited unless you ask otherwise.
