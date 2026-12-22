@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   careerManager,
   careerStuckSeason,
+  scanCareerSave,
   effectiveRows,
   parseCareerSave,
   repairCareerSave,
@@ -131,21 +132,20 @@ describe("careerStuckSeason", () => {
     const bytes = buildCareerSave([]);
     const save = parseCareerSave(db, bytes);
     expect(careerManager(db, save).teamId).toBe(TEAM_ID);
-    expect(careerStuckSeason(db, save, bytes)).toBeNull();
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
   });
 
   it("reports a stuck squad without a patchable row as an empty list", () => {
     const { db } = makeDb([{ teamid: TEAM_ID, playerid: 10, year: 2011 }]);
     const bytes = buildCareerSave([]);
-    const save = parseCareerSave(db, bytes);
-    expect(careerStuckSeason(db, save, bytes)).toEqual({ playerIds: [] });
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [] });
     expect(() => repairCareerSave(db, bytes, SFO, 10)).toThrow(/cannot be repaired/);
   });
 
   it("does not call an empty squad stuck", () => {
     const { db } = makeDb([]);
     const bytes = buildCareerSave([]);
-    expect(careerStuckSeason(db, parseCareerSave(db, bytes), bytes)).toBeNull();
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
   });
 
   it("ignores loaned players in both the stuck check and the candidates", () => {
@@ -161,8 +161,7 @@ describe("careerStuckSeason", () => {
       { teamid: TEAM_ID, playerid: 20, year: 2005 },
     ];
     const bytes = saveWithLinks(db, rows, fullBitmap(2));
-    const save = parseCareerSave(db, bytes);
-    expect(careerStuckSeason(db, save, bytes)).toEqual({ playerIds: [10] });
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [10] });
     expect(() => repairCareerSave(db, bytes, SFO, 20)).toThrow(/cannot be repaired/);
   });
 
@@ -173,16 +172,14 @@ describe("careerStuckSeason", () => {
       { teamid: 9, playerid: 30, year: 2005 },
     ]);
     const bytes = saveWithLinks(db, [{ teamid: TEAM_ID, playerid: 10, year: 2012 }], [0x01]);
-    const save = parseCareerSave(db, bytes);
-    expect(careerStuckSeason(db, save, bytes)).toEqual({ playerIds: [10] });
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [10] });
     expect(() => repairCareerSave(db, bytes, SFO, 20)).toThrow(/cannot be repaired/);
   });
 
   it("reports null for a squad that is not stuck even when a row is patchable", () => {
     const { db } = makeDb([{ teamid: TEAM_ID, playerid: 10, year: 2011 }]);
     const bytes = saveWithLinks(db, [{ teamid: TEAM_ID, playerid: 10, year: 2010 }], fullBitmap(1));
-    const save = parseCareerSave(db, bytes);
-    expect(careerStuckSeason(db, save, bytes)).toBeNull();
+    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
     expect(() => repairCareerSave(db, bytes, SFO, 10)).toThrow(/cannot be repaired/);
   });
 });

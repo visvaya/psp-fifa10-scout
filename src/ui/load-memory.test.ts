@@ -37,6 +37,14 @@ const downloaded = async ({ session }: Awaited<ReturnType<typeof openSession>>) 
   return saveByte(save === null ? {} : { save });
 };
 
+const repairedReply = (requestId: number) =>
+  ({
+    type: "repaired",
+    requestId,
+    playerId: 7,
+    save: { dataBin: Uint8Array.of(requestId), paramSfo: Uint8Array.of(7) },
+  }) as const;
+
 describe("the career save", () => {
   it("offers for download the save in use, not one still loading, and none once forgotten", async () => {
     const opened = await openCareer();
@@ -295,5 +303,17 @@ describe("the game", () => {
     reply(done(4));
     reply(graphics(4, null));
     expect(await stored("graphics")).toMatchObject({ value: { bytes: Uint8Array.of(2) } });
+  });
+
+  it("drops a repaired save of a career no longer shown", async () => {
+    const { session, actions, reply } = await openSession();
+    session.pickGame(gameFile());
+    reply(done(1));
+    session.pickSave(saveFiles(2));
+    reply(done(2));
+    reply(repairedReply(1));
+    expect(actions.reduce(scoutReducer, initialScoutState).repairedSave).toBeNull();
+    reply(repairedReply(2));
+    expect(actions.reduce(scoutReducer, initialScoutState).repairedSave).not.toBeNull();
   });
 });

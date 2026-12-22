@@ -81,7 +81,10 @@ export const parseParamSfo = (bytes: Uint8Array): ReadonlyMap<string, SfoValue> 
  * unencrypted. Throws SaveFormatError when the file has no binary SAVEDATA_PARAMS.
  */
 export const withoutSaveEncryption = (bytes: Uint8Array): Uint8Array => {
-  const entry = locatedEntries(bytes).find(({ key }) => key === "SAVEDATA_PARAMS");
+  // Keyed like parseParamSfo, so of two entries with one key both take the last.
+  const entry = new Map(locatedEntries(bytes).map((located) => [located.key, located])).get(
+    "SAVEDATA_PARAMS",
+  );
   if (entry === undefined) {
     throw new SaveFormatError("PARAM.SFO does not describe a save", "wrong-file");
   }

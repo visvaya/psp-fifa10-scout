@@ -107,7 +107,7 @@ const parseChunk = (
  * 4-byte steps for the tag; a chunk whose table index is unknown or whose directory offset is not
  * its fifa.db table's (the trailing language.db chunk) is skipped.
  */
-const scanCareerSave = (db: EaDb, bytes: Uint8Array): ScannedSave => {
+export const scanCareerSave = (db: EaDb, bytes: Uint8Array): ScannedSave => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const tables = [...db.tables.values()];
   const seen = new Set<string>();
@@ -137,7 +137,7 @@ const scanCareerSave = (db: EaDb, bytes: Uint8Array): ScannedSave => {
   return { replaced, chunks };
 };
 
-/** The tables a save replaces (see scanCareerSave). */
+/** @internal The tables a save replaces; the loader scans once, with scanCareerSave. */
 export const parseCareerSave = (db: EaDb, bytes: Uint8Array): CareerSave =>
   scanCareerSave(db, bytes).replaced;
 
@@ -290,36 +290,31 @@ const isSquadRow = (row: EaDbRow, teamId: number, loaned: ReadonlySet<number>): 
 interface RepairContext {
   readonly endYear: number;
   readonly stuck: boolean;
-  readonly candidates: ReadonlyMap<number, { readonly chunk: SaveChunk; readonly index: number }>;
+  readonly chunk: SaveChunk | undefined;
+  /** Each candidate's row index among the chunk's stored rows. */
+  readonly candidates: ReadonlyMap<number, number>;
 }
 
-const repairContext = (db: EaDb, save: CareerSave, chunks: ReadonlyMap<string, SaveChunk>) => {
-  const { teamId } = careerManager(db, save);
-  const loaned = loanedPlayerIds(db, save);
-  const squad = effectiveRows(db, save, "teamplayerlinks").filter((row) =>
+const repairContext = (db: EaDb, { replaced, chunks }: ScannedSave): RepairContext => {
+  const { teamId } = careerManager(db, replaced);
+  const loaned = loanedPlayerIds(db, replaced);
+  const squad = effectiveRows(db, replaced, "teamplayerlinks").filter((row) =>
     isSquadRow(row, teamId, loaned),
   );
-  const endYear = seasonStartDate(db, save).getUTCFullYear() + 1;
+  const endYear = seasonStartDate(db, replaced).getUTCFullYear() + 1;
   const stuck = squad.length > 0 && squad.every((row) => num(row, CONTRACT_YEAR) > endYear);
-  const candidates = new Map<number, { readonly chunk: SaveChunk; readonly index: number }>();
   const chunk = chunks.get("teamplayerlinks");
-  if (chunk !== undefined) {
-    chunk.storedRows.forEach((row, index) => {
-      if (isSquadRow(row, teamId, loaned)) {
-        candidates.set(num(row, "playerid"), { chunk, index });
-      }
-    });
-  }
-  return { endYear, stuck, candidates } satisfies RepairContext;
+  const candidates = new Map(
+    (chunk?.storedRows ?? []).flatMap((row, index) =>
+      isSquadRow(row, teamId, loaned) ? [[num(row, "playerid"), index] as const] : [],
+    ),
+  );
+  return { endYear, stuck, chunk, candidates };
 };
 
 /** The looping season's patchable squad player ids, or null when the season does not loop. */
-export const careerStuckSeason = (
-  db: EaDb,
-  save: CareerSave,
-  bytes: Uint8Array,
-): StuckSeason | null => {
-  const context = repairContext(db, save, scanCareerSave(db, bytes).chunks);
+export const careerStuckSeason = (db: EaDb, scanned: ScannedSave): StuckSeason | null => {
+  const context = repairContext(db, scanned);
   return context.stuck ? { playerIds: [...context.candidates.keys()] } : null;
 };
 
@@ -334,12 +329,12 @@ export const repairCareerSave = (
   playerId: number,
 ): RepairedSave => {
   const scanned = scanCareerSave(db, dataBin);
-  const context = repairContext(db, scanned.replaced, scanned.chunks);
-  const candidate = context.stuck ? context.candidates.get(playerId) : undefined;
-  if (candidate === undefined) {
+  const context = repairContext(db, scanned);
+  const index = context.stuck ? context.candidates.get(playerId) : undefined;
+  const { chunk } = context;
+  if (index === undefined || chunk === undefined) {
     throw new SaveFormatError(`Player ${String(playerId)} cannot be repaired`);
   }
-  const { chunk, index } = candidate;
   const record = chunk.recordsOffset + index * chunk.table.recordSize;
   const patched = dataBin.slice();
   const view = new DataView(patched.buffer, patched.byteOffset, patched.byteLength);

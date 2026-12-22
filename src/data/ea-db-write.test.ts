@@ -11,7 +11,7 @@ const ALIGNED: TableSpec = {
     lo: 10,
     hi: 500,
   })),
-  rows: [{ area: Array<number>(12).fill(0) }],
+  rows: [{ area: Array<number>(12).fill(0xff) }],
 };
 
 // A 7-bit field then a 31-bit field whose bits start 7 bits into a byte and span 5 bytes.

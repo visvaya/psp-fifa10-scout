@@ -7,8 +7,8 @@ import {
   careerManager,
   careerStuckSeason,
   formationShapes,
-  parseCareerSave,
   repairCareerSave,
+  scanCareerSave,
   userFormationCodes,
 } from "../data/career-save.ts";
 import type { CurrencyCode, StuckSeason } from "../data/career-save.ts";
@@ -110,8 +110,8 @@ export interface LoadResult {
 /** Builds the loaded career's players in a profile: once signed, at the peak or both (signed-list.ts). */
 export type SignedBuild = (mode: ProfileMode) => readonly Player[];
 
-/** Builds the repaired save for one candidate player of the loaded career; null if it cannot be built. */
-export type RepairSave = (playerId: number) => SaveFiles<Uint8Array> | null;
+/** Builds the repaired save for one candidate player of the loaded career; throws for any other. */
+export type RepairSave = (playerId: number) => SaveFiles<Uint8Array>;
 
 /**
  * Messages between the UI and the worker; requestId lets the UI drop results of a superseded load. A
@@ -258,13 +258,12 @@ export const loadScout = async (
   }
   onPhase("save");
   const saveContents = await readSave(save);
-  const career = await atStage("save", () => parseCareerSave(db, saveContents.plain));
+  const scanned = await atStage("save", () => scanCareerSave(db, saveContents.plain));
+  const career = scanned.replaced;
   const { teamId, managerName, lastGameDate, currency } = await atStage("save", () =>
     careerManager(db, career),
   );
-  const stuckSeason = await atStage("save", () =>
-    careerStuckSeason(db, career, saveContents.plain),
-  );
+  const stuckSeason = await atStage("save", () => careerStuckSeason(db, scanned));
   onPhase("players");
   const { players, offer } = await atStage("save", () => {
     const built = buildPlayers(db, career, names.curves);

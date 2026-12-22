@@ -124,7 +124,6 @@ describe("a career save's stuck season", () => {
       expect(fromCareer).toBeTypeOf("function");
       if (fromCareer === undefined) throw new Error("no repair capability");
       const repaired = fromCareer(7);
-      if (repaired === null) throw new Error("repair failed");
       expect(raw.dataBin).toEqual(original);
       expect(paramsFlag(raw.paramSfo)).toBe(kind === "encrypted" ? 0x41 : 0);
       expect(paramsFlag(repaired.paramSfo)).toBe(0);
