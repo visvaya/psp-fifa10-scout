@@ -177,7 +177,8 @@ test('only job items are checked, with the release age applied to pins', async (
 });
 
 test('a source without a readable stable release is reported, not passed as current', async () => {
-  for (const versions of [{}, { '2.0.0-rc.1': {} }]) {
+  // The last one is stable but has no publication date.
+  for (const versions of [{}, { '2.0.0-rc.1': {} }, { '2.0.0': {} }]) {
     const [result] = await checkItems({
       list: { minimumReleaseAgeDays: 7, items: [LIST.items.find((item) => item.name === 'pnpm')] },
       readText: (file) => FILES[file],
