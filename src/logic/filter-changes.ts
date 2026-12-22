@@ -2,14 +2,20 @@
 // ids of those that narrow the list (chips, the count on the button).
 import {
   bounded,
+  CAREER_FLAG_KEYS,
+  CAREER_LIST_KEYS,
+  CAREER_RANGE_KEYS,
+  CAREER_SORT_KEYS,
   compactRating,
   FLAG_KEYS,
   FORMATION_LIST_KEYS,
   LIST_FIELDS,
+  needsShortlist,
   RANGE_KEYS,
 } from "./filter-players.ts";
 import { inFormation } from "./roles.ts";
-import type { FilterChange, FilterId, ScoutFilters } from "./scout-state.ts";
+import { DEFAULT_SORT } from "./sort-players.ts";
+import type { FilterChange, FilterId, Preferences, ScoutFilters } from "./scout-state.ts";
 
 /** The known keys in the order the record holds them: the order filters were added orders the columns. */
 export const inRecordOrder = <K extends PropertyKey>(keys: readonly K[], record: object): K[] => {
@@ -106,3 +112,38 @@ export const withoutFilter = (filters: ScoutFilters, id: FilterId): ScoutFilters
     return compactFilters({ ...filters, flags: { ...filters.flags, [key]: undefined } });
   return compactFilters({ ...filters, [id]: undefined });
 };
+
+/** The position rating filter without its peak range, which needs a career and potential shown. */
+export const withoutRatingPeak = (filters: ScoutFilters): FilterChange => {
+  const { positionRating } = filters;
+  if (positionRating?.peak === undefined) return filters;
+  const { peak: _peak, ...rest } = positionRating;
+  return { ...filters, positionRating: rest };
+};
+
+/**
+ * The filters and sort without what needs a career: without one they do nothing, so they would leave a
+ * chip that does not apply or a sort the list cannot show.
+ */
+export const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "sort">) => ({
+  filters: compactFilters({
+    ...withoutRatingPeak(filters),
+    peakAtBest: undefined,
+    clubStatus: undefined,
+    myClub: undefined,
+    onList: needsShortlist(filters.onList) ? undefined : filters.onList,
+    ranges: {
+      ...filters.ranges,
+      ...Object.fromEntries(CAREER_RANGE_KEYS.map((key) => [key, undefined])),
+    },
+    flags: {
+      ...filters.flags,
+      ...Object.fromEntries(CAREER_FLAG_KEYS.map((key) => [key, undefined])),
+    },
+    lists: {
+      ...filters.lists,
+      ...Object.fromEntries(CAREER_LIST_KEYS.map((key) => [key, undefined])),
+    },
+  }),
+  sort: CAREER_SORT_KEYS.some((key) => key === sort.key) ? DEFAULT_SORT : sort,
+});

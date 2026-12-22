@@ -9,6 +9,8 @@ import type {
   FileSource,
   LoadInput,
   LoadRequest,
+  RepairSave,
+  SaveFiles,
   SignedBuild,
   WorkerMessage,
   WorkerRequest,
@@ -41,6 +43,8 @@ let latestLoad = 0;
 interface Loaded {
   /** The list after signing, built only when the UI asks for it; undefined without a career. */
   readonly build: SignedBuild | undefined;
+  /** The repair for the loaded career, built only when the UI asks for it; undefined without one. */
+  readonly repair: RepairSave | undefined;
   /** The game whose graphics are still to be read; null once sent. */
   readonly unread: LoadInput["game"] | null;
 }
@@ -60,12 +64,22 @@ const handleSigned = (requestId: number, mode: ProfileMode): void => {
   post({ type: "signed", requestId, players, mode });
 };
 
+const handleRepair = (requestId: number, playerId: number): void => {
+  let save: SaveFiles<Uint8Array> | null = null;
+  try {
+    save = loads.get(requestId)?.repair?.(playerId) ?? null;
+  } catch {
+    // A save that cannot be built leaves no download; the UI says so.
+  }
+  post({ type: "repaired", requestId, playerId, save });
+};
+
 /**
  * A load's graphics still to be read, sent without a copy. A newer load stops the reading; if it fails,
  * the graphics of the game still shown are read again.
  */
 const postGraphics = async (requestId: number): Promise<void> => {
-  const { build, unread: game = null } = loads.get(requestId) ?? {};
+  const { build, repair, unread: game = null } = loads.get(requestId) ?? {};
   if (game === null) return;
   const startedIn = latestLoad;
   const stillWanted = () => latestLoad === startedIn;
@@ -76,18 +90,22 @@ const postGraphics = async (requestId: number): Promise<void> => {
     // The tool works without them.
   }
   if (!stillWanted()) return;
-  loads.set(requestId, { build, unread: null });
+  loads.set(requestId, { build, repair, unread: null });
   post({ type: "graphics", requestId, graphics }, graphics === null ? [] : [graphics.bytes.buffer]);
 };
 
-const handle = async ({
-  requestId,
-  shown,
-  ...request
-}: Exclude<WorkerRequest, { readonly type: "signed" }>) => {
+type LoadOnlyRequest = Exclude<
+  WorkerRequest,
+  { readonly type: "signed" } | { readonly type: "repair" }
+>;
+
+const handle = async ({ requestId, shown, ...request }: LoadOnlyRequest) => {
   latestLoad = requestId;
   for (const id of loads.keys()) if (id !== shown) loads.delete(id);
-  const career: { build?: SignedBuild } = {};
+  const career: { build: SignedBuild | undefined; repair: RepairSave | undefined } = {
+    build: undefined,
+    repair: undefined,
+  };
   const input = inputOf(request);
   try {
     const result = await loadScout(
@@ -95,12 +113,19 @@ const handle = async ({
       (phase) => {
         post({ type: "phase", requestId, phase });
       },
-      (build) => {
+      (build, repair) => {
         career.build = build;
+        career.repair = repair;
       },
     );
     const latest = requestId === latestLoad;
-    if (latest) loads.set(requestId, { build: career.build, unread: input.game });
+    if (latest) {
+      loads.set(requestId, {
+        build: career.build,
+        repair: career.repair,
+        unread: input.game,
+      });
+    }
     const kept = latest && career.build !== undefined;
     // The bytes go to the UI without a copy, which detaches them here; the list after signing still
     // reads the database, so a kept career's load sends a copy and keeps them.
@@ -116,6 +141,10 @@ const handle = async ({
 };
 
 globalThis.addEventListener("message", ({ data }: MessageEvent<WorkerRequest>) => {
-  if ("type" in data) handleSigned(data.requestId, data.mode);
-  else void handle(data);
+  if (!("type" in data)) {
+    void handle(data);
+    return;
+  }
+  if (data.type === "signed") handleSigned(data.requestId, data.mode);
+  else handleRepair(data.requestId, data.playerId);
 });

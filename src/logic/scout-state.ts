@@ -2,25 +2,23 @@
 import type { CurrencyCode } from "../data/career-save.ts";
 import type { GraphicsPack } from "../data/game-graphics.ts";
 import { currencyChosen, withShownCurrency } from "./currency.ts";
-import {
-  CAREER_FLAG_KEYS,
-  CAREER_LIST_KEYS,
-  CAREER_RANGE_KEYS,
-  CAREER_SORT_KEYS,
-  isRangeKey,
-  needsShortlist,
-  peakField,
-} from "./filter-players.ts";
+import { isRangeKey, peakField } from "./filter-players.ts";
 import type { FlagKey, ListKey, PlayerFilters, RangeKey } from "./filter-players.ts";
 import type { GameLanguages } from "./game-names.ts";
-import type { CareerSummary, LoadError, LoadPhase } from "./load-scout.ts";
+import type { CareerSummary, LoadError, LoadPhase, SaveFiles } from "./load-scout.ts";
 import type { Curves } from "./overall-rating.ts";
 import type { Player } from "./players.ts";
 import { DEFAULT_SORT, nextDirection, POTENTIAL_KEYS, RATING_SORT_KEYS } from "./sort-players.ts";
 import type { SortDirection, SortKey } from "./sort-players.ts";
 import { filterSetsAfter } from "./saved-filters.ts";
 import { withUndo } from "./undo.ts";
-import { compactFilters, withFormationLists, withoutFilter } from "./filter-changes.ts";
+import {
+  compactFilters,
+  withFormationLists,
+  withoutCareer,
+  withoutFilter,
+  withoutRatingPeak,
+} from "./filter-changes.ts";
 import { columnReducer, isColumnAction } from "./column-preference.ts";
 import type { ColumnAction, ColumnPreference } from "./column-preference.ts";
 import { isNoteAction, notesReducer } from "./player-notes.ts";
@@ -128,6 +126,8 @@ export interface ScoutState extends Preferences, SigningState {
   readonly notesEdited: boolean;
   /** The game's images, from the store or the latest disc image loaded; null without any. */
   readonly graphics: GraphicsPack | null;
+  /** The worker's repaired save for the loaded career; null until asked or when it could not be built. */
+  readonly repairedSave: SaveFiles<Uint8Array> | null;
 }
 
 /** Null goes back to the career's currency. */
@@ -177,6 +177,7 @@ export type ScoutAction =
   | { readonly type: "languages-restored"; readonly languages: GameLanguages }
   /** From the store or a load; null (a load of a bare fifa.db) keeps those shown. */
   | { readonly type: "graphics-loaded"; readonly graphics: GraphicsPack | null }
+  | { readonly type: "save-repaired"; readonly save: SaveFiles<Uint8Array> | null }
   | { readonly type: "language-chosen"; readonly language: string | null }
   | ViewAction
   | { readonly type: "view-changed"; readonly view: ScoutState["view"] }
@@ -220,15 +221,8 @@ export const initialScoutState: ScoutState = {
   notes: [],
   notesEdited: false,
   graphics: null,
+  repairedSave: null,
 };
-/** The position rating filter without its peak range, which needs a career and potential shown. */
-const withoutRatingPeak = (filters: ScoutFilters): FilterChange => {
-  const { positionRating } = filters;
-  if (positionRating?.peak === undefined) return filters;
-  const { peak: _peak, ...rest } = positionRating;
-  return { ...filters, positionRating: rest };
-};
-
 /** Preferences without potential filters and sort when potential is hidden. */
 const withPotential = (preferences: Preferences): Preferences => {
   if (preferences.showPotential) return preferences;
@@ -279,33 +273,6 @@ const withPreferences = (state: ScoutState, preferences: Preferences): ScoutStat
 };
 
 /**
- * The filters and sort without what needs a career: without one they do nothing, so they would leave a
- * chip that does not apply or a sort the list cannot show.
- */
-const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "sort">) => ({
-  filters: compactFilters({
-    ...withoutRatingPeak(filters),
-    peakAtBest: undefined,
-    clubStatus: undefined,
-    myClub: undefined,
-    onList: needsShortlist(filters.onList) ? undefined : filters.onList,
-    ranges: {
-      ...filters.ranges,
-      ...Object.fromEntries(CAREER_RANGE_KEYS.map((key) => [key, undefined])),
-    },
-    flags: {
-      ...filters.flags,
-      ...Object.fromEntries(CAREER_FLAG_KEYS.map((key) => [key, undefined])),
-    },
-    lists: {
-      ...filters.lists,
-      ...Object.fromEntries(CAREER_LIST_KEYS.map((key) => [key, undefined])),
-    },
-  }),
-  sort: CAREER_SORT_KEYS.some((key) => key === sort.key) ? DEFAULT_SORT : sort,
-});
-
-/**
  * A filter set's action; a set loaded without a career leaves out what needs one, and under another
  * formation the slots that formation lacks, the set itself kept.
  */
@@ -341,7 +308,7 @@ const loadStarted = (state: ScoutState, action: LoadStartedAction): ScoutState =
   const { requestId, restored, gameName, error } = action;
   const loading = { requestId, phase: "game" as const, restored: restored === true };
   const named = gameName === undefined ? loading : { ...loading, gameName };
-  return { ...state, loading: named, error: error ?? null };
+  return { ...state, loading: named, error: error ?? null, repairedSave: null };
 };
 
 const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
@@ -370,6 +337,7 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
         loading: null,
         view: loading.restored ? "list" : state.view,
         openPlayerId: null,
+        repairedSave: null,
       };
     // Stryker disable next-line StringLiteral: the case falls through to default, so its label changes nothing.
     case "load-failed":
@@ -421,6 +389,7 @@ const changes = (
     | ViewAction
     | SigningAction
     | { readonly type: "graphics-loaded" }
+    | { readonly type: "save-repaired" }
   >,
 ): ScoutState => {
   if (isLoadAction(action)) return loadReducer(state, action);
@@ -474,6 +443,7 @@ const reduced = (state: ScoutState, action: Exclude<ScoutAction, UndoAction>): S
   if (action.type === "currency-chosen") return currencyChosen(state, action.currency);
   if (action.type === "graphics-loaded")
     return action.graphics === null ? state : { ...state, graphics: action.graphics };
+  if (action.type === "save-repaired") return { ...state, repairedSave: action.save };
   if (action.type === "tie-order-chosen") return tieOrderChosen(state, action.order);
   if (action.type === "portraits-chosen") {
     const { [action.setting]: _shown, ...rest } = state;

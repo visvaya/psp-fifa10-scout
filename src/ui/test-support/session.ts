@@ -8,12 +8,13 @@ import { EMPTY_LOAD_RESULT } from "../../logic/test-support/player-fixtures.ts";
 import { detectBackend } from "../browser-store.ts";
 import { createSession } from "../use-scout-files.ts";
 
-type SignedRequest = Extract<WorkerRequest, { type: "signed" }>;
-
 /** A session whose worker records its requests and replies when told. */
 export const openSession = async (backend = memoryBackend()) => {
   vi.mocked(detectBackend).mockResolvedValue(backend);
-  const posted: Exclude<WorkerRequest, SignedRequest>[] = [];
+  const posted: Exclude<
+    WorkerRequest,
+    { readonly type: "signed" } | { readonly type: "repair" }
+  >[] = [];
   /** The requestIds the list after signing was asked for. */
   const signedAsked: number[] = [];
   const workers: EventTarget[] = [];
@@ -23,8 +24,9 @@ export const openSession = async (backend = memoryBackend()) => {
     vi.fn(function fakeWorker() {
       const worker = Object.assign(new EventTarget(), {
         postMessage: (request: WorkerRequest) => {
-          if ("type" in request) signedAsked.push(request.requestId);
-          else posted.push(request);
+          if ("type" in request) {
+            if (request.type === "signed") signedAsked.push(request.requestId);
+          } else posted.push(request);
         },
         terminate: () => undefined,
       });

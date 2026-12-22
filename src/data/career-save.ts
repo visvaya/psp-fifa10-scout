@@ -5,8 +5,9 @@
 // fifa.db rows left unmarked plus the chunk's rows: a full bitmap replaces the table, a partial one
 // replaces or drops single rows, an empty one with rows adds them (a new season's rtsg). The save is
 // untrusted input.
-import { birthdateToDate, num, readRecords, readTable, stringReader } from "./ea-db.ts";
+import { birthdateToDate, num, readRecords, readTable, stringReader, writeField } from "./ea-db.ts";
 import type { EaDb, EaDbRow, EaDbTable } from "./ea-db.ts";
+import { withoutSaveEncryption } from "./param-sfo.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 
 const FILE_HEADER_BYTES = 16;
@@ -38,13 +39,28 @@ const rowBits = (view: DataView, offset: number, count: number): readonly boolea
     (_, row) => ((view.getUint8(offset + (row >>> 3)) >> (row & 7)) & 1) === 1,
   );
 
-/** The chunk at `offset` of `table`: its rows when it replaces the table, else null, and its end. */
+interface SaveChunk {
+  readonly table: EaDbTable;
+  readonly recordsOffset: number;
+  readonly storedRows: readonly EaDbRow[];
+}
+
+interface ScannedSave {
+  readonly replaced: Map<string, readonly EaDbRow[]>;
+  readonly chunks: Map<string, SaveChunk>;
+}
+
 const parseChunk = (
   db: EaDb,
   view: DataView,
   offset: number,
   table: EaDbTable,
-): { rows: readonly EaDbRow[] | null; end: number } => {
+): {
+  rows: readonly EaDbRow[] | null;
+  storedRows: readonly EaDbRow[];
+  recordsOffset: number;
+  end: number;
+} => {
   const truncated = `Save chunk of ${table.name} is truncated`;
   const u32 = (at: number): number => {
     if (at + 4 > view.byteLength) throw new SaveFormatError(truncated);
@@ -54,7 +70,8 @@ const parseChunk = (
   if (u32(offset + 8) !== 8 + rowCount * table.recordSize) {
     throw new SaveFormatError(`Save block length of ${table.name} does not match its rows`);
   }
-  const poolOffset = offset + CHUNK_HEAD_BYTES + rowCount * table.recordSize + 4;
+  const recordsOffset = offset + CHUNK_HEAD_BYTES;
+  const poolOffset = recordsOffset + rowCount * table.recordSize + 4;
   const poolLength = u32(poolOffset - 4);
   const bitmapOffset = poolOffset + poolLength + 4;
   const bitmapLength = u32(bitmapOffset - 4);
@@ -64,7 +81,9 @@ const parseChunk = (
     throw new SaveFormatError(`Save row bitmap of ${table.name} does not match fifa.db`);
   }
   const marked = rowBits(view, bitmapOffset, table.rowCount);
-  if (rowCount === 0 && !marked.includes(true)) return { rows: null, end };
+  if (rowCount === 0 && !marked.includes(true)) {
+    return { rows: null, storedRows: [], recordsOffset, end };
+  }
   const poolString = stringReader(
     new DataView(view.buffer, view.byteOffset + poolOffset, poolLength),
   );
@@ -75,23 +94,25 @@ const parseChunk = (
     }
     return poolString(ref - SAVE_STRING_BASE);
   };
-  const records = { ...table, rowCount, recordsOffset: offset + CHUNK_HEAD_BYTES };
+  const records = { ...table, rowCount, recordsOffset };
   const kept = marked.includes(false)
     ? readTable(db, table.name).filter((_, row) => marked[row] === false)
     : [];
-  return { rows: [...kept, ...readRecords(view, records, stringAt)], end };
+  const storedRows = readRecords(view, records, stringAt);
+  return { rows: [...kept, ...storedRows], storedRows, recordsOffset, end };
 };
 
 /**
- * The tables a save replaces. Chunks are found by scanning 4-byte steps for the tag; a chunk whose
- * table index is unknown or whose directory offset is not its fifa.db table's (the trailing
- * language.db chunk) is skipped.
+ * The tables a save replaces and the position of each save chunk. Chunks are found by scanning
+ * 4-byte steps for the tag; a chunk whose table index is unknown or whose directory offset is not
+ * its fifa.db table's (the trailing language.db chunk) is skipped.
  */
-export const parseCareerSave = (db: EaDb, bytes: Uint8Array): CareerSave => {
+const scanCareerSave = (db: EaDb, bytes: Uint8Array): ScannedSave => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const tables = [...db.tables.values()];
   const seen = new Set<string>();
   const replaced = new Map<string, readonly EaDbRow[]>();
+  const chunks = new Map<string, SaveChunk>();
   let offset = FILE_HEADER_BYTES;
   while (offset + CHUNK_HEAD_BYTES <= bytes.length) {
     if (view.getUint32(offset, true) !== CHUNK_TAG) {
@@ -108,12 +129,17 @@ export const parseCareerSave = (db: EaDb, bytes: Uint8Array): CareerSave => {
     }
     if (seen.has(table.name)) throw new SaveFormatError(`Save holds ${table.name} twice`);
     seen.add(table.name);
-    const { rows, end } = parseChunk(db, view, offset, table);
+    const { rows, storedRows, recordsOffset, end } = parseChunk(db, view, offset, table);
     if (rows !== null) replaced.set(table.name, rows);
+    chunks.set(table.name, { table, recordsOffset, storedRows });
     offset = Math.ceil(end / 4) * 4;
   }
-  return replaced;
+  return { replaced, chunks };
 };
+
+/** The tables a save replaces (see scanCareerSave). */
+export const parseCareerSave = (db: EaDb, bytes: Uint8Array): CareerSave =>
+  scanCareerSave(db, bytes).replaced;
 
 const rowsOf = (db: EaDb, save: CareerSave, name: string): readonly EaDbRow[] =>
   save.get(name) ?? readTable(db, name);
@@ -241,4 +267,86 @@ export const seasonStartDate = (db: EaDb, save: CareerSave): Date => {
   const first = fixtures.reduce((min, row) => Math.min(min, Number(row["game_number"])), Infinity);
   if (!Number.isFinite(first)) throw new SaveFormatError("Save fixtures lack game_number");
   return gameDate(first);
+};
+
+/** Players whose contract can be moved to the season's end year to stop its end from looping. */
+export interface StuckSeason {
+  readonly playerIds: readonly number[];
+}
+
+export interface RepairedSave {
+  readonly dataBin: Uint8Array;
+  readonly paramSfo: Uint8Array;
+}
+
+const CONTRACT_YEAR = "yearcontractvalidtil";
+
+const loanedPlayerIds = (db: EaDb, save: CareerSave): ReadonlySet<number> =>
+  new Set(careerList(db, save, "career_loaned_list").map((row) => num(row, "playerid")));
+
+const isSquadRow = (row: EaDbRow, teamId: number, loaned: ReadonlySet<number>): boolean =>
+  num(row, "teamid") === teamId && !loaned.has(num(row, "playerid"));
+
+interface RepairContext {
+  readonly endYear: number;
+  readonly stuck: boolean;
+  readonly candidates: ReadonlyMap<number, { readonly chunk: SaveChunk; readonly index: number }>;
+}
+
+const repairContext = (db: EaDb, save: CareerSave, chunks: ReadonlyMap<string, SaveChunk>) => {
+  const { teamId } = careerManager(db, save);
+  const loaned = loanedPlayerIds(db, save);
+  const squad = effectiveRows(db, save, "teamplayerlinks").filter((row) =>
+    isSquadRow(row, teamId, loaned),
+  );
+  const endYear = seasonStartDate(db, save).getUTCFullYear() + 1;
+  const stuck = squad.length > 0 && squad.every((row) => num(row, CONTRACT_YEAR) > endYear);
+  const candidates = new Map<number, { readonly chunk: SaveChunk; readonly index: number }>();
+  const chunk = chunks.get("teamplayerlinks");
+  if (chunk !== undefined) {
+    chunk.storedRows.forEach((row, index) => {
+      if (isSquadRow(row, teamId, loaned)) {
+        candidates.set(num(row, "playerid"), { chunk, index });
+      }
+    });
+  }
+  return { endYear, stuck, candidates } satisfies RepairContext;
+};
+
+/** The looping season's patchable squad player ids, or null when the season does not loop. */
+export const careerStuckSeason = (
+  db: EaDb,
+  save: CareerSave,
+  bytes: Uint8Array,
+): StuckSeason | null => {
+  const context = repairContext(db, save, scanCareerSave(db, bytes).chunks);
+  return context.stuck ? { playerIds: [...context.candidates.keys()] } : null;
+};
+
+/**
+ * A plain save whose picked player's contract now ends in the current season, and PARAM.SFO with
+ * the save encryption flag cleared. Throws SaveFormatError for a player id that is not a candidate.
+ */
+export const repairCareerSave = (
+  db: EaDb,
+  dataBin: Uint8Array,
+  paramSfo: Uint8Array,
+  playerId: number,
+): RepairedSave => {
+  const scanned = scanCareerSave(db, dataBin);
+  const context = repairContext(db, scanned.replaced, scanned.chunks);
+  const candidate = context.stuck ? context.candidates.get(playerId) : undefined;
+  if (candidate === undefined) {
+    throw new SaveFormatError(`Player ${String(playerId)} cannot be repaired`);
+  }
+  const { chunk, index } = candidate;
+  const record = chunk.recordsOffset + index * chunk.table.recordSize;
+  const patched = dataBin.slice();
+  const view = new DataView(patched.buffer, patched.byteOffset, patched.byteLength);
+  writeField(view, chunk.table, {
+    record,
+    field: CONTRACT_YEAR,
+    value: context.endYear,
+  });
+  return { dataBin: patched, paramSfo: withoutSaveEncryption(paramSfo) };
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseParamSfo, savedFileHash } from "./param-sfo.ts";
+import { parseParamSfo, savedFileHash, withoutSaveEncryption } from "./param-sfo.ts";
 import { SaveFormatError } from "./save-format-error.ts";
 import { buildFileList, buildParamSfo, syntheticBytes } from "./test-support/synthetic-save.ts";
 
@@ -92,6 +92,39 @@ describe("parseParamSfo", () => {
   it("rejects a key that is not terminated", () => {
     expect(() => parseParamSfo(patched(ENTRY(0), 0xfff0, 2))).toThrow(/not terminated/);
     expect(() => parseParamSfo(patched(ENTRY(0), 0xfff0, 2))).toThrow(SaveFormatError);
+  });
+});
+
+describe("withoutSaveEncryption", () => {
+  it("copies PARAM.SFO with only the first SAVEDATA_PARAMS byte cleared", () => {
+    const original = SAMPLE.slice();
+    const out = withoutSaveEncryption(SAMPLE);
+    const view = new DataView(SAMPLE.buffer);
+    const dataTable = view.getUint32(12, true);
+    const start = dataTable + view.getUint32(ENTRY(1) + 12, true);
+    expect(SAMPLE[start]).toBe(0x41);
+    expect(out[start]).toBe(0);
+    expect(out).not.toBe(SAMPLE);
+    const unchanged = [...out].filter((_, index) => index !== start);
+    const expected = [...SAMPLE].filter((_, index) => index !== start);
+    expect(unchanged).toEqual(expected);
+    expect(SAMPLE).toEqual(original);
+    expect(parseParamSfo(out).get("SAVEDATA_PARAMS")).toEqual(new Uint8Array([0, 0, 0, 0]));
+  });
+
+  it("rejects a file without binary SAVEDATA_PARAMS", () => {
+    for (const sfo of [
+      buildParamSfo([{ key: "TITLE", value: "x" }]),
+      buildParamSfo([{ key: "SAVEDATA_PARAMS", value: "x" }]),
+      buildParamSfo([{ key: "SAVEDATA_PARAMS", value: new Uint8Array() }]),
+    ]) {
+      expect(() => withoutSaveEncryption(sfo)).toThrow(
+        expect.objectContaining({
+          message: "PARAM.SFO does not describe a save",
+          kind: "wrong-file",
+        }),
+      );
+    }
   });
 });
 

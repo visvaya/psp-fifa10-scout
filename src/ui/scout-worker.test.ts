@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphicsPack } from "../data/game-graphics.ts";
 import { readGameGraphics } from "../data/game-graphics.ts";
 import { LoadFailure, loadScout } from "../logic/load-scout.ts";
-import type { LoadResult, WorkerMessage, WorkerRequest } from "../logic/load-scout.ts";
+import type { LoadResult, RepairSave, WorkerMessage, WorkerRequest } from "../logic/load-scout.ts";
 import { EMPTY_LOAD_RESULT, testPlayer } from "../logic/test-support/player-fixtures.ts";
 
 vi.mock("../data/game-graphics.ts");
@@ -37,11 +37,15 @@ const startWorker = async () => {
     listener = added;
   });
   const ends = new Map<number, { done: () => Promise<void>; failed: () => Promise<void> }>();
-  const request = (requestId: number, shown: number) => {
+  const request = (requestId: number, shown: number, canRepair = true) => {
     const { promise, resolve, reject } = deferred<LoadResult>();
+    const repair: RepairSave = (playerId) => {
+      if (!canRepair || playerId !== requestId) throw new Error("not a candidate");
+      return { dataBin: Uint8Array.of(requestId), paramSfo: Uint8Array.of(playerId) };
+    };
     vi.mocked(loadScout).mockImplementationOnce(async (_input, _onPhase, onCareer) => {
       const result = await promise;
-      onCareer?.(() => [testPlayer({ id: requestId })]);
+      onCareer?.(() => [testPlayer({ id: requestId })], repair);
       return result;
     });
     ends.set(requestId, {
@@ -81,6 +85,11 @@ const startWorker = async () => {
       messages.flatMap((message) =>
         message.type === "graphics" ? [[message.requestId, message.graphics !== null]] : [],
       ),
+    repairedOf: (requestId: number, playerId: number) => {
+      receive({ type: "repair", requestId, playerId });
+      const answer = messages.at(-1);
+      return answer?.type === "repaired" ? answer : undefined;
+    },
   };
 };
 
@@ -141,5 +150,52 @@ describe("the graphics", () => {
     await worker.reads[0]?.();
     expect(worker.reads).toHaveLength(1);
     expect(worker.graphicsOf()).toEqual([[2, true]]);
+  });
+});
+
+describe("the repaired save", () => {
+  it("is built for the shown load and refuses a non-candidate or an unknown load", async () => {
+    const worker = await startWorker();
+    worker.request(1, 0);
+    await worker.end(1)?.done();
+    expect(worker.repairedOf(1, 1)).toEqual({
+      type: "repaired",
+      requestId: 1,
+      playerId: 1,
+      save: { dataBin: Uint8Array.of(1), paramSfo: Uint8Array.of(1) },
+    });
+    expect(worker.repairedOf(1, 2)).toEqual({
+      type: "repaired",
+      requestId: 1,
+      playerId: 2,
+      save: null,
+    });
+    expect(worker.repairedOf(99, 1)).toEqual({
+      type: "repaired",
+      requestId: 99,
+      playerId: 1,
+      save: null,
+    });
+  });
+
+  it("is null for a load without repair and stays for the shown load after graphics", async () => {
+    const worker = await startWorker();
+    worker.request(1, 0, false);
+    await worker.end(1)?.done();
+    expect(worker.repairedOf(1, 1)).toEqual({
+      type: "repaired",
+      requestId: 1,
+      playerId: 1,
+      save: null,
+    });
+    worker.request(2, 0);
+    await worker.end(2)?.done();
+    await worker.reads[0]?.();
+    expect(worker.repairedOf(2, 2)).toEqual({
+      type: "repaired",
+      requestId: 2,
+      playerId: 2,
+      save: { dataBin: Uint8Array.of(2), paramSfo: Uint8Array.of(2) },
+    });
   });
 });

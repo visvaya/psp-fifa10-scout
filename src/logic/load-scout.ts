@@ -5,11 +5,13 @@ import { offerContextOf } from "./offer.ts";
 import type { OfferContext } from "./offer.ts";
 import {
   careerManager,
+  careerStuckSeason,
   formationShapes,
   parseCareerSave,
+  repairCareerSave,
   userFormationCodes,
 } from "../data/career-save.ts";
-import type { CurrencyCode } from "../data/career-save.ts";
+import type { CurrencyCode, StuckSeason } from "../data/career-save.ts";
 import { num, parseEaDb, readTable } from "../data/ea-db.ts";
 import type { EaDb } from "../data/ea-db.ts";
 import { MAX_IDX_BYTES, MAX_LOC_BYTES, readLocale } from "../data/game-locale.ts";
@@ -85,6 +87,8 @@ export interface CareerSummary {
   readonly formationCodes: readonly number[];
   /** Every distinct starting eleven of the database's formations (formationShapes), for roadmap 98. */
   readonly formations: readonly (readonly number[])[];
+  /** The looping season's patchable squad players, or null when the season does not loop. */
+  readonly stuckSeason: StuckSeason | null;
 }
 
 export interface LoadResult {
@@ -106,6 +110,9 @@ export interface LoadResult {
 /** Builds the loaded career's players in a profile: once signed, at the peak or both (signed-list.ts). */
 export type SignedBuild = (mode: ProfileMode) => readonly Player[];
 
+/** Builds the repaired save for one candidate player of the loaded career; null if it cannot be built. */
+export type RepairSave = (playerId: number) => SaveFiles<Uint8Array> | null;
+
 /**
  * Messages between the UI and the worker; requestId lets the UI drop results of a superseded load. A
  * load also names the load whose players the UI shows (0: none), so the worker keeps that one. A
@@ -114,7 +121,8 @@ export type SignedBuild = (mode: ProfileMode) => readonly Player[];
  */
 export type WorkerRequest =
   | (LoadRequest & { readonly requestId: number; readonly shown: number })
-  | { readonly type: "signed"; readonly requestId: number; readonly mode: ProfileMode };
+  | { readonly type: "signed"; readonly requestId: number; readonly mode: ProfileMode }
+  | { readonly type: "repair"; readonly requestId: number; readonly playerId: number };
 export type WorkerMessage =
   | { readonly type: "phase"; readonly requestId: number; readonly phase: LoadPhase }
   | { readonly type: "done"; readonly requestId: number; readonly result: LoadResult }
@@ -125,6 +133,13 @@ export type WorkerMessage =
       /** null: the list could not be built. */
       readonly players: readonly Player[] | null;
       readonly mode: ProfileMode;
+    }
+  | {
+      readonly type: "repaired";
+      readonly requestId: number;
+      readonly playerId: number;
+      /** null: the save could not be built. */
+      readonly save: SaveFiles<Uint8Array> | null;
     }
   | {
       readonly type: "graphics";
@@ -205,14 +220,27 @@ const readLanguages = async (db: EaDb, { game, locale }: LoadInput): Promise<Gam
   });
 };
 
+interface SaveContents {
+  readonly plain: Uint8Array;
+  readonly paramSfo: Uint8Array;
+}
+
+const readSave = (save: SaveFiles<FileSource>): Promise<SaveContents> =>
+  atStage("save", async () => {
+    const dataBin = await bytesOf(save.dataBin, MAX_DATA_BIN_BYTES);
+    const paramSfo = await bytesOf(save.paramSfo, MAX_SFO_BYTES);
+    return { plain: readSaveData(dataBin, paramSfo), paramSfo };
+  });
+
 /**
  * Reads the game database, its languages and the optional save; throws LoadFailure. onCareer gets the
- * build of the list after signing, for the worker to keep until the UI asks for it.
+ * build of the list after signing and the repair for the loaded career, for the worker to keep until
+ * the UI asks.
  */
 export const loadScout = async (
   input: LoadInput,
   onPhase: (phase: LoadPhase) => void,
-  onCareer?: (build: SignedBuild) => void,
+  onCareer?: (build: SignedBuild, repair: RepairSave) => void,
 ): Promise<LoadResult> => {
   onPhase("game");
   const { game, save } = input;
@@ -229,24 +257,23 @@ export const loadScout = async (
     return { players, myTeamId: null, career: null, gameDb, ...names };
   }
   onPhase("save");
-  const career = await atStage("save", async () =>
-    parseCareerSave(
-      db,
-      readSaveData(
-        await bytesOf(save.dataBin, MAX_DATA_BIN_BYTES),
-        await bytesOf(save.paramSfo, MAX_SFO_BYTES),
-      ),
-    ),
-  );
+  const saveContents = await readSave(save);
+  const career = await atStage("save", () => parseCareerSave(db, saveContents.plain));
   const { teamId, managerName, lastGameDate, currency } = await atStage("save", () =>
     careerManager(db, career),
+  );
+  const stuckSeason = await atStage("save", () =>
+    careerStuckSeason(db, career, saveContents.plain),
   );
   onPhase("players");
   const { players, offer } = await atStage("save", () => {
     const built = buildPlayers(db, career, names.curves);
     return { players: built, offer: offerContextOf(db, career, built) };
   });
-  onCareer?.((mode) => buildPlayers(db, career, names.curves, mode));
+  const build: SignedBuild = (mode) => buildPlayers(db, career, names.curves, mode);
+  const repair: RepairSave = (playerId) =>
+    repairCareerSave(db, saveContents.plain, saveContents.paramSfo, playerId);
+  onCareer?.(build, repair);
   const clubName = players.find((player) => player.clubId === teamId)?.clubName ?? null;
   return {
     players,
@@ -259,6 +286,7 @@ export const loadScout = async (
       offer,
       formationCodes: userFormationCodes(db, career),
       formations: formationShapes(db, career),
+      stuckSeason,
     },
     gameDb,
     ...names,

@@ -20,7 +20,6 @@ const readCString = (bytes: Uint8Array, start: number): string => {
 };
 
 const readValue = (bytes: Uint8Array, format: number, start: number, length: number): SfoValue => {
-  if (start + length > bytes.length) throw new SaveFormatError("PARAM.SFO value is out of range");
   const raw = bytes.subarray(start, start + length);
   if (format === FORMAT_INT32 && length === 4) {
     return new DataView(raw.buffer, raw.byteOffset, 4).getUint32(0, true);
@@ -32,8 +31,15 @@ const readValue = (bytes: Uint8Array, format: number, start: number, length: num
   return raw;
 };
 
-/** Every entry of a PARAM.SFO by key. Throws SaveFormatError on a malformed file. */
-export const parseParamSfo = (bytes: Uint8Array): ReadonlyMap<string, SfoValue> => {
+interface LocatedEntry {
+  readonly key: string;
+  readonly format: number;
+  readonly start: number;
+  readonly length: number;
+}
+
+/** The entries' keys and positions in the data table. Throws SaveFormatError on a malformed file. */
+const locatedEntries = (bytes: Uint8Array): readonly LocatedEntry[] => {
   if (bytes.length < HEADER_BYTES)
     throw new SaveFormatError("PARAM.SFO is too short", "wrong-file");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -47,19 +53,45 @@ export const parseParamSfo = (bytes: Uint8Array): ReadonlyMap<string, SfoValue> 
   }
   // Entries that do not overlap cannot add up to more than the file.
   let budgetBytes = bytes.length;
-  return new Map(
-    Array.from({ length: count }, (_, index) => {
-      const entry = HEADER_BYTES + index * ENTRY_BYTES;
-      const key = readCString(bytes, keyTable + view.getUint16(entry, true));
-      const format = view.getUint16(entry + 2, true);
-      const length = view.getUint32(entry + 4, true);
-      const start = dataTable + view.getUint32(entry + 12, true);
-      const value = readValue(bytes, format, start, length);
-      budgetBytes -= key.length + 1 + length;
-      if (budgetBytes < 0) throw new SaveFormatError("PARAM.SFO entries overlap");
-      return [key, value] as const;
-    }),
+  return Array.from({ length: count }, (_, index) => {
+    const entry = HEADER_BYTES + index * ENTRY_BYTES;
+    const key = readCString(bytes, keyTable + view.getUint16(entry, true));
+    const format = view.getUint16(entry + 2, true);
+    const length = view.getUint32(entry + 4, true);
+    const start = dataTable + view.getUint32(entry + 12, true);
+    if (start + length > bytes.length) {
+      throw new SaveFormatError("PARAM.SFO value is out of range");
+    }
+    budgetBytes -= key.length + 1 + length;
+    if (budgetBytes < 0) throw new SaveFormatError("PARAM.SFO entries overlap");
+    return { key, format, start, length };
+  });
+};
+
+/** Every entry of a PARAM.SFO by key. Throws SaveFormatError on a malformed file. */
+export const parseParamSfo = (bytes: Uint8Array): ReadonlyMap<string, SfoValue> =>
+  new Map(
+    locatedEntries(bytes).map(
+      ({ key, format, start, length }) => [key, readValue(bytes, format, start, length)] as const,
+    ),
   );
+
+/**
+ * A copy of PARAM.SFO whose SAVEDATA_PARAMS starts with 0: PPSSPP then reads DATA.BIN
+ * unencrypted. Throws SaveFormatError when the file has no binary SAVEDATA_PARAMS.
+ */
+export const withoutSaveEncryption = (bytes: Uint8Array): Uint8Array => {
+  const entry = locatedEntries(bytes).find(({ key }) => key === "SAVEDATA_PARAMS");
+  if (entry === undefined) {
+    throw new SaveFormatError("PARAM.SFO does not describe a save", "wrong-file");
+  }
+  const value = readValue(bytes, entry.format, entry.start, entry.length);
+  if (!(value instanceof Uint8Array) || value.length === 0) {
+    throw new SaveFormatError("PARAM.SFO does not describe a save", "wrong-file");
+  }
+  const copy = bytes.slice();
+  copy[entry.start] = 0;
+  return copy;
 };
 
 /** SAVEDATA_FILE_LIST entries: name (13 bytes), hash (16 bytes), padding (3 bytes). */
