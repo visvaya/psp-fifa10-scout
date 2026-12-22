@@ -35,11 +35,13 @@ export const LOAD_TEXT = {
   stages: STAGES,
   localeMissing: LOCALE_MISSING,
   phase: (phase: LoadPhase): string => PHASES[phase],
-  // The mismatch text names the save itself, so it goes without the stage.
-  error: (error: ScoutError): string =>
-    `${error.kind === "save-mismatch" ? "" : `${STAGES[error.stage]}: `}${
+  error: (error: ScoutError): string => {
+    // The mismatch text names the save itself, so it goes without the stage.
+    if (error.kind === "save-mismatch") return ERRORS[error.kind];
+    return `${STAGES[error.stage]}: ${
       error.stage === "locale" && error.kind === "missing-file"
         ? LOCALE_MISSING
         : ERRORS[error.kind]
-    }`,
+    }`;
+  },
 } as const;

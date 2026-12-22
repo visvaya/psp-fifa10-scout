@@ -161,6 +161,19 @@ describe("the career save", () => {
     });
     expect(await stored("careerSave")).toEqual(savedCareer(1));
   });
+
+  it.each([
+    ["wrong-file", "save-mismatch"],
+    ["unexpected", "unexpected"],
+  ] as const)("stored and failing the start as %s is reported as %s", async (kind, reported) => {
+    const { actions, reply } = await openSession(await storedCareer(1));
+    reply(failed(1, "save", kind));
+    reply(done(2));
+    expect(actions.reduce(scoutReducer, initialScoutState).error).toEqual({
+      stage: "save",
+      kind: reported,
+    });
+  });
 });
 
 describe("the language file", () => {
