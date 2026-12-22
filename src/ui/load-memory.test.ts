@@ -122,7 +122,7 @@ describe("the career save", () => {
     expect(posted.at(-1)?.save).toBeUndefined();
     reply(done(3));
     // Refused by the game, not damaged: it loaded before.
-    const refused = { error: { stage: "save", kind: "wrong-file" }, unusedSave: true };
+    const refused = { error: { stage: "save", kind: "save-mismatch" }, unusedSave: true };
     expect(actions.reduce(scoutReducer, initialScoutState)).toMatchObject(refused);
     expect(await stored("careerSave")).toEqual(savedCareer(1));
     expect(await downloaded(opened)).toBeNull();
@@ -156,10 +156,23 @@ describe("the career save", () => {
     expect(actions.reduce(scoutReducer, initialScoutState)).toMatchObject({
       view: "start",
       gameName: "stored.iso",
-      error: { stage: "save", kind: "wrong-file" },
+      error: { stage: "save", kind: "save-mismatch" },
       unusedSave: true,
     });
     expect(await stored("careerSave")).toEqual(savedCareer(1));
+  });
+
+  it.each([
+    ["wrong-file", "save-mismatch"],
+    ["unexpected", "unexpected"],
+  ] as const)("stored and failing the start as %s is reported as %s", async (kind, reported) => {
+    const { actions, reply } = await openSession(await storedCareer(1));
+    reply(failed(1, "save", kind));
+    reply(done(2));
+    expect(actions.reduce(scoutReducer, initialScoutState).error).toEqual({
+      stage: "save",
+      kind: reported,
+    });
   });
 });
 

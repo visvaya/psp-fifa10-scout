@@ -159,7 +159,7 @@ const afterFailure = (picked: Picked, error: LoadError): Failed => {
   return {
     picked: { ...picked, game: { ...game, started, save: null } },
     // The stored save loaded before, so it is not damaged: it is not this game's.
-    again: error.kind === "damaged" ? { ...error, kind: "wrong-file" } : error,
+    again: error.kind === "unexpected" ? error : { ...error, kind: "save-mismatch" },
   };
 };
 

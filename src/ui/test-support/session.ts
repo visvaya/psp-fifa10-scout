@@ -1,7 +1,7 @@
 // A file session over a stand-in worker and a store in memory, for the session's tests. Each test file
 // mocks ./browser-store.ts itself, so the session opens the backend given here.
 import { vi } from "vitest";
-import type { WorkerMessage, WorkerRequest } from "../../logic/load-scout.ts";
+import type { WorkerMessage, WorkerRequest, LoadErrorKind } from "../../logic/load-scout.ts";
 import { createScoutStore, memoryBackend } from "../../logic/scout-store.ts";
 import type { ScoutAction } from "../../logic/scout-state.ts";
 import { EMPTY_LOAD_RESULT } from "../../logic/test-support/player-fixtures.ts";
@@ -80,11 +80,11 @@ export const done = (requestId: number): WorkerMessage => ({
   requestId,
   result: EMPTY_LOAD_RESULT,
 });
-export const failed = (requestId: number, stage: "game" | "save" | "locale"): WorkerMessage => ({
-  type: "failed",
-  requestId,
-  error: { stage, kind: "damaged" },
-});
+export const failed = (
+  requestId: number,
+  stage: "game" | "save" | "locale",
+  kind: LoadErrorKind = "damaged",
+): WorkerMessage => ({ type: "failed", requestId, error: { stage, kind } });
 /** A load's graphics message: one byte of graphics, or none. */
 export const graphics = (requestId: number, byte: number | null): WorkerMessage => ({
   type: "graphics",

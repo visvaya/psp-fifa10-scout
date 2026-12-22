@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { decimalSeparator, formatNumber, formatRating, rangeLabel, TEXT } from "./text.ts";
 import { CHART_READING_TEXT } from "./text-chart-reading.ts";
 import { OFFER_TEXT } from "./text-offer.ts";
+import { LOAD_TEXT } from "./text-loading.ts";
 import { TEST_CAREER } from "../logic/test-support/player-fixtures.ts";
 import { NBSP } from "./typeset.ts";
 
@@ -128,5 +129,13 @@ describe("the number and date formats", () => {
 
   it("type decimals with the Polish comma", () => {
     expect(decimalSeparator()).toBe(",");
+  });
+});
+
+describe("a refused stored save", () => {
+  it("is named by its own message, without the stage before it", () => {
+    expect(LOAD_TEXT.error({ stage: "save", kind: "save-mismatch" }).replaceAll(NBSP, " ")).toBe(
+      "Zapis kariery nie pasuje do tej gry. Nadal go przechowujemy.",
+    );
   });
 });

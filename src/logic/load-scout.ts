@@ -30,7 +30,8 @@ import type { ProfileMode } from "./player-rating.ts";
 
 export type LoadPhase = "game" | "save" | "players";
 export type LoadStage = "game" | "save" | "locale";
-export type LoadErrorKind = SaveFormatErrorKind | "unexpected";
+/** save-mismatch: the game refuses the stored save, which the app keeps. */
+export type LoadErrorKind = SaveFormatErrorKind | "unexpected" | "save-mismatch";
 
 export interface LoadError {
   readonly stage: LoadStage;
