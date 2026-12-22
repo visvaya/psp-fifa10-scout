@@ -200,6 +200,81 @@ const fieldReader = (
   return (record) => view.getUint32(record + byteOffset, true);
 };
 
+/** The stored bits of a numeric field: value - lo for a bit field, the value itself for a word. */
+const storedBits = (field: EaDbField, value: number): number => {
+  if (!Number.isInteger(value)) {
+    throw new SaveFormatError(`Field ${field.name} value ${String(value)} is out of range`);
+  }
+  if (field.kind === "bits") {
+    const hi = field.bits === 32 && field.hi < field.lo ? field.hi >>> 0 : field.hi;
+    if (value < field.lo || value > hi) {
+      throw new SaveFormatError(`Field ${field.name} value ${String(value)} is out of range`);
+    }
+    return field.bits === 32 ? value : value - field.lo;
+  }
+  if (value < 0 || value > 0xffffffff) {
+    throw new SaveFormatError(`Field ${field.name} value ${String(value)} is out of range`);
+  }
+  return value;
+};
+
+/** Writes a bit field in the bit area, MSB first, or a 32-bit field as a little-endian word. */
+const writeBitValue = (view: DataView, field: BitField, record: number, stored: number): void => {
+  if (field.bits === 32) {
+    const at = record + field.bitOffset / 8;
+    if (at + 4 > view.byteLength) throw new SaveFormatError("Database offset is out of range");
+    view.setUint32(at, stored >>> 0, true);
+    return;
+  }
+  const skipped = field.bitOffset & 7;
+  const span = (skipped + field.bits + 7) >>> 3;
+  const first = record + (field.bitOffset >>> 3);
+  if (first + span > view.byteLength) throw new SaveFormatError("Database offset is out of range");
+  const divisor = 2 ** (8 * span - skipped - field.bits);
+  const modulus = 2 ** field.bits;
+  const block = divisor * modulus;
+  let window = 0;
+  for (let index = 0; index < span; index += 1) {
+    window = window * 256 + view.getUint8(first + index);
+  }
+  const high = Math.floor(window / block);
+  const low = window % divisor;
+  window = high * block + stored * divisor + low;
+  for (let index = span - 1; index >= 0; index -= 1) {
+    view.setUint8(first + index, window % 256);
+    window = Math.floor(window / 256);
+  }
+};
+
+/**
+ * Writes one numeric field of one record, the inverse of readRecords: bit fields are stored
+ * MSB first from the bit area after the word fields, 32-bit bit fields and word fields as
+ * little-endian words. Throws SaveFormatError when the field is not numeric or outside its range.
+ */
+export const writeField = (
+  view: DataView,
+  table: EaDbTable,
+  {
+    record,
+    field: name,
+    value,
+  }: { readonly record: number; readonly field: string; readonly value: number },
+): void => {
+  const field = table.fields.find((candidate) => candidate.name === name);
+  if (field === undefined) {
+    throw new SaveFormatError(`Database table ${table.name} has no field ${name}`);
+  }
+  if (field.kind === "string") throw new SaveFormatError(`Field ${name} is no number`);
+  const stored = storedBits(field, value);
+  if (field.kind === "bits") {
+    writeBitValue(view, field, record, stored);
+    return;
+  }
+  const at = record + field.bitOffset / 8;
+  if (at + 4 > view.byteLength) throw new SaveFormatError("Database offset is out of range");
+  view.setUint32(at, stored >>> 0, true);
+};
+
 /** Every row of a table as a frozen object keyed by field name. */
 export const readTable = (db: EaDb, name: string): readonly EaDbRow[] => {
   const table = db.tables.get(name);

@@ -7,27 +7,17 @@ import { SaveFormatError } from "../data/save-format-error.ts";
 import { buildIso } from "../data/test-support/synthetic-iso.ts";
 import { buildParamSfo } from "../data/test-support/synthetic-save.ts";
 import { classifyLoadError, loadScout, pickLocaleFiles, pickSaveFiles } from "./load-scout.ts";
-import type { FileSource, LoadInput, LoadPhase } from "./load-scout.ts";
+import type { FileSource, LoadPhase } from "./load-scout.ts";
 import type { Player } from "./players.ts";
 import {
   buildPlainSave,
   buildScoutDb,
   buildScoutLocale,
+  gameOf,
   SCOUT_USER_TEAM_ID,
+  sourceOf,
 } from "./test-support/scout-db.ts";
 import { playerRow, table } from "./test-support/player-fixtures.ts";
-
-/** A whole file as the worker passes it. */
-const source = (bytes: Uint8Array): FileSource => ({
-  size: bytes.length,
-  bytes: () => Promise.resolve(bytes.slice()),
-});
-
-/** A game file read by byte ranges, as the worker passes it. */
-const gameOf = (bytes: Uint8Array): LoadInput["game"] => ({
-  size: bytes.length,
-  read: (offset, length) => Promise.resolve(bytes.slice(offset, offset + length)),
-});
 
 describe("loadScout", () => {
   it("reads a bare fifa.db, reports the phases and returns the players and the database", async () => {
@@ -85,7 +75,7 @@ describe("loadScout", () => {
     const result = await loadScout(
       {
         game: gameOf(buildScoutDb()),
-        locale: { code: "pol_pl", loc: source(loc), idx: source(idx) },
+        locale: { code: "pol_pl", loc: sourceOf(loc), idx: sourceOf(idx) },
       },
       () => undefined,
     );
@@ -95,7 +85,7 @@ describe("loadScout", () => {
 
   it("tags a bad language file with its own stage", async () => {
     const { idx } = buildScoutLocale();
-    const locale = { code: "pol_pl", loc: source(new Uint8Array(32)), idx: source(idx) };
+    const locale = { code: "pol_pl", loc: sourceOf(new Uint8Array(32)), idx: sourceOf(idx) };
     await expect(
       loadScout({ game: gameOf(buildScoutDb()), locale }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "locale", kind: "wrong-file" } }));
@@ -108,7 +98,7 @@ describe("loadScout", () => {
     const result = await loadScout(
       {
         game: gameOf(buildScoutDb()),
-        save: { dataBin: source(dataBin), paramSfo: source(paramSfo) },
+        save: { dataBin: sourceOf(dataBin), paramSfo: sourceOf(paramSfo) },
       },
       (phase) => phases.push(phase),
       (build) => {
@@ -147,7 +137,7 @@ describe("loadScout", () => {
       },
     ]);
     const { dataBin, paramSfo } = buildPlainSave();
-    const save = { dataBin: source(dataBin), paramSfo: source(paramSfo) };
+    const save = { dataBin: sourceOf(dataBin), paramSfo: sourceOf(paramSfo) };
     const result = await loadScout({ game: gameOf(buildScoutDb([links])), save }, () => undefined);
     expect(result.myTeamId).toBe(SCOUT_USER_TEAM_ID);
     expect(result.career?.clubName).toBeNull();
@@ -164,7 +154,7 @@ describe("loadScout", () => {
     await expect(loadScout({ game: gameOf(new Uint8Array(8)) }, () => undefined)).rejects.toEqual(
       expect.objectContaining({ error: { stage: "game", kind: "wrong-file" } }),
     );
-    const bad = { dataBin: source(new Uint8Array(4)), paramSfo: source(new Uint8Array(4)) };
+    const bad = { dataBin: sourceOf(new Uint8Array(4)), paramSfo: sourceOf(new Uint8Array(4)) };
     await expect(
       loadScout({ game: gameOf(buildScoutDb()), save: bad }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "save", kind: "wrong-file" } }));
@@ -183,7 +173,7 @@ describe("loadScout", () => {
       { playerid: 7, potential_delta: 0, dribbling_delta: "x" },
     ]);
     const { dataBin, paramSfo } = buildPlainSave();
-    const save = { dataBin: source(dataBin), paramSfo: source(paramSfo) };
+    const save = { dataBin: sourceOf(dataBin), paramSfo: sourceOf(paramSfo) };
     await expect(
       loadScout({ game: gameOf(buildScoutDb([grown])), save }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "save", kind: "damaged" } }));
@@ -232,7 +222,7 @@ describe("loadScout", () => {
   it("blames the save when it has no user team", async () => {
     const noManager = { name: "team_manager", u32: ["team_id"], rows: [] };
     const { dataBin, paramSfo } = buildPlainSave();
-    const save = { dataBin: source(dataBin), paramSfo: source(paramSfo) };
+    const save = { dataBin: sourceOf(dataBin), paramSfo: sourceOf(paramSfo) };
     await expect(
       loadScout({ game: gameOf(buildScoutDb([noManager])), save }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "save", kind: "not-career" } }));
@@ -252,7 +242,11 @@ describe("loadScout size caps", () => {
   ] as const)("rejects a %s over its cap without reading it", async (_name, key, maxBytes) => {
     const { file, read } = oversized(maxBytes);
     const plain = buildPlainSave();
-    const save = { dataBin: source(plain.dataBin), paramSfo: source(plain.paramSfo), [key]: file };
+    const save = {
+      dataBin: sourceOf(plain.dataBin),
+      paramSfo: sourceOf(plain.paramSfo),
+      [key]: file,
+    };
     await expect(
       loadScout({ game: gameOf(buildScoutDb()), save }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "save", kind: "wrong-file" } }));
@@ -265,7 +259,7 @@ describe("loadScout size caps", () => {
   ] as const)("rejects an attached .%s over its cap without reading it", async (key, maxBytes) => {
     const { file, read } = oversized(maxBytes);
     const { loc, idx } = buildScoutLocale();
-    const locale = { code: "pol_pl", loc: source(loc), idx: source(idx), [key]: file };
+    const locale = { code: "pol_pl", loc: sourceOf(loc), idx: sourceOf(idx), [key]: file };
     await expect(
       loadScout({ game: gameOf(buildScoutDb()), locale }, () => undefined),
     ).rejects.toEqual(expect.objectContaining({ error: { stage: "locale", kind: "wrong-file" } }));
@@ -275,7 +269,7 @@ describe("loadScout size caps", () => {
   it("reads a file exactly at its cap", async () => {
     const { loc, idx } = buildScoutLocale();
     const atCap = { size: MAX_LOC_BYTES, bytes: () => Promise.resolve(loc.slice()) };
-    const locale = { code: "pol_pl", loc: atCap, idx: source(idx) };
+    const locale = { code: "pol_pl", loc: atCap, idx: sourceOf(idx) };
     const result = await loadScout({ game: gameOf(buildScoutDb()), locale }, () => undefined);
     expect(Object.keys(result.languages)).toEqual(["pol_pl"]);
   });

@@ -187,6 +187,8 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
 
   const receive = (message: WorkerMessage) => {
     if (message.type === "done" || message.type === "failed") return endLoad(message);
+    // A repair of a career no longer shown would be downloaded over the shown one.
+    if (message.type === "repaired" && message.requestId !== shownId()) return;
     if (message.type === "graphics") {
       // Those of the shown game, also when a later load runs or has failed.
       if (message.requestId !== shownId()) return;

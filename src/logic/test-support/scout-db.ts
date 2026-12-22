@@ -6,6 +6,7 @@ import type { TableSpec } from "../../data/test-support/synthetic-ea-db.ts";
 import { countryKey, labelKey, leagueKey, teamKey } from "../../data/game-locale.ts";
 import { buildLocale } from "../../data/test-support/synthetic-locale.ts";
 import { buildFileList, buildParamSfo } from "../../data/test-support/synthetic-save.ts";
+import type { FileSource, LoadInput } from "../load-scout.ts";
 import {
   attributes,
   daysSince1582,
@@ -224,3 +225,15 @@ export const buildPlainSave = (): { dataBin: Uint8Array; paramSfo: Uint8Array } 
     ]),
   };
 };
+
+/** A whole file as the worker passes it. */
+export const sourceOf = (bytes: Uint8Array): FileSource => ({
+  size: bytes.length,
+  bytes: () => Promise.resolve(bytes.slice()),
+});
+
+/** A game file read by byte ranges, as the worker passes it. */
+export const gameOf = (bytes: Uint8Array): LoadInput["game"] => ({
+  size: bytes.length,
+  read: (offset, length) => Promise.resolve(bytes.slice(offset, offset + length)),
+});
