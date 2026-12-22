@@ -13,6 +13,7 @@ const PHASES: Readonly<Record<LoadPhase, string>> = {
 const ERRORS: Readonly<Record<LoadErrorKind | "missing-file", string>> = {
   "wrong-game": pl`To plik innej gry. Narzędzie obsługuje FIFA 10 na PSP (ULES01328).`,
   "wrong-file": "To nie jest właściwy plik. Sprawdź, czy wybrano dobry plik.",
+  "save-mismatch": pl`Zapis kariery nie pasuje do tej gry. Nadal go przechowujemy.`,
   "not-career": pl`To zapis profilu albo składów, nie kariery. Wybierz pliki z folderu kariery, zwykle ULES01328081.`,
   damaged: "Plik jest uszkodzony albo niepełny. Skopiuj go jeszcze raz.",
   unexpected: "Nie udało się odczytać pliku. Spróbuj ponownie.",
@@ -34,8 +35,9 @@ export const LOAD_TEXT = {
   stages: STAGES,
   localeMissing: LOCALE_MISSING,
   phase: (phase: LoadPhase): string => PHASES[phase],
+  // The mismatch text names the save itself, so it goes without the stage.
   error: (error: ScoutError): string =>
-    `${STAGES[error.stage]}: ${
+    `${error.kind === "save-mismatch" ? "" : `${STAGES[error.stage]}: `}${
       error.stage === "locale" && error.kind === "missing-file"
         ? LOCALE_MISSING
         : ERRORS[error.kind]
