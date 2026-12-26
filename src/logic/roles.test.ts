@@ -183,8 +183,12 @@ describe("a club player's state", () => {
   const veteran = { age: 31, peakGain: 0, overallByAge: [70, 68] };
 
   it("takes the first rule that matches, retirement and the contract first", () => {
-    expect(squadStateOf({ retiring: true, contractYearsLeft: 0 }, 1)).toBe("retiring");
+    expect(squadStateOf({ retiring: true, contractYearsLeft: 1 }, 1)).toBe("retiring");
+    expect(squadStateOf({ contractYearsLeft: 1, ...youngster }, 3)).toBe("contractEnding");
     expect(squadStateOf({ contractYearsLeft: 0, ...youngster }, 3)).toBe("contractEnding");
+    expect(squadStateOf({ contractYearsLeft: -1, ...youngster }, 3)).toBe("contractEnding");
+    expect(squadStateOf({ contractYearsLeft: 2, ...youngster }, 3)).not.toBe("contractEnding");
+    expect(squadStateOf({ contractYearsLeft: null, ...youngster }, 3)).not.toBe("contractEnding");
   });
 
   it("loans a youngster out and sells a declining player from 3. down", () => {

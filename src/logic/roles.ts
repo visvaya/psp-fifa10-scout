@@ -184,7 +184,11 @@ const squadStateOf = (player: RoleInput, roleNumber: number): SquadState => {
   const developing =
     player.age <= config.developAgeMaxYears && (player.peakGain ?? 0) >= config.developGainMinOvr;
   if (player.retiring) return "retiring";
-  if (player.contractYearsLeft === 0) return "contractEnding";
+  if (
+    player.contractYearsLeft !== null &&
+    player.contractYearsLeft <= config.contractEnding.yearsLeftMax
+  )
+    return "contractEnding";
   if (benched && developing) return "toLoan";
   if (benched && isDeclining(player)) return "toSell";
   if (developing) return "toDevelop";

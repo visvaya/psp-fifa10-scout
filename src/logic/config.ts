@@ -23,6 +23,8 @@ export const SCOUT_CONFIG = {
   /** A club player up to this age with at least developGainMinOvr to his peak is one to develop (roles.ts). */
   developAgeMaxYears: 21,
   developGainMinOvr: 5,
+  /** A club player whose contract has at most this many years left finishes it (roles.ts). */
+  contractEnding: { yearsLeftMax: 1 },
   /** A club player whose best role number is this or higher sits on the bench: to loan out or sell. */
   benchRoleNumberFrom: 3,
   /** A player outside the club gets a target only where he would be at most this number. */
