@@ -263,15 +263,21 @@ export const loadScout = async (
   const { teamId, managerName, lastGameDate, currency } = await atStage("save", () =>
     careerManager(db, career),
   );
-  const stuckSeason = await atStage("save", () => careerStuckSeason(db, scanned));
   onPhase("players");
   const { players, offer } = await atStage("save", () => {
     const built = buildPlayers(db, career, names.curves);
     return { players: built, offer: offerContextOf(db, career, built) };
   });
+  const retiring = new Set(players.filter((player) => player.retiring).map((player) => player.id));
+  const stuckSeason = await atStage("save", () => careerStuckSeason(db, scanned, retiring));
   const build: SignedBuild = (mode) => buildPlayers(db, career, names.curves, mode);
   const repair: RepairSave = (playerId) =>
-    repairCareerSave(db, saveContents.plain, saveContents.paramSfo, playerId);
+    repairCareerSave(
+      db,
+      { dataBin: saveContents.plain, paramSfo: saveContents.paramSfo },
+      playerId,
+      retiring,
+    );
   onCareer?.(build, repair);
   const clubName = players.find((player) => player.clubId === teamId)?.clubName ?? null;
   return {

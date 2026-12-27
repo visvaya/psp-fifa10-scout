@@ -1,5 +1,6 @@
 // A synthetic career save whose season end loops: the user's only squad player has a contract ending
-// after the season. Shared by the repair tests and scripts/write-synthetic-db.ts for the browser tests.
+// after the season, and the user has lent another player to a different club. Shared by the repair
+// tests and scripts/write-synthetic-db.ts for the browser tests.
 import { parseEaDb } from "../../data/ea-db.ts";
 import { buildCareerSave, le32 } from "../../data/test-support/synthetic-career-save.ts";
 import type { ChunkSpec } from "../../data/test-support/synthetic-career-save.ts";
@@ -9,6 +10,10 @@ import { buildPlainSave, buildScoutDb, SCOUT_USER_TEAM_ID } from "./scout-db.ts"
 
 /** The squad player's id in the synthetic database (Paweł Brożek). */
 export const STUCK_PLAYER_ID = 7;
+/** The player the user's club has lent to another club in the synthetic database (Jan Wolny). */
+const LOANED_OUT_PLAYER_ID = 8;
+/** The other club the loaned player plays for in the synthetic database (Łódzki KS). */
+const LOAN_CLUB_ID = 10;
 /** The synthetic season ends in 2010; a contract ending later leaves the season stuck. */
 const STUCK_CONTRACT_YEAR = 2011;
 
@@ -34,7 +39,10 @@ const linkChunk = (dbBytes: Uint8Array, year: number): ChunkSpec => {
   };
 };
 
-/** The synthetic database with one squad player of the user's club, his contract ending in `year`. */
+/**
+ * The synthetic database with one squad player of the user's club, his contract ending in `year`, and
+ * a player lent by the user's club and linked at another club.
+ */
 export const stuckDatabase = (year: number = STUCK_CONTRACT_YEAR): Uint8Array =>
   buildScoutDb([
     table("teamplayerlinks", [
@@ -45,6 +53,16 @@ export const stuckDatabase = (year: number = STUCK_CONTRACT_YEAR): Uint8Array =>
         yearcontractvalidtil: year,
         position: 33,
       },
+      {
+        teamid: LOAN_CLUB_ID,
+        playerid: LOANED_OUT_PLAYER_ID,
+        jerseynumber: 11,
+        yearcontractvalidtil: 2005,
+        position: 33,
+      },
+    ]),
+    table("career_loaned_list", [
+      { playerid: LOANED_OUT_PLAYER_ID, oldteamid: SCOUT_USER_TEAM_ID },
     ]),
   ]);
 
