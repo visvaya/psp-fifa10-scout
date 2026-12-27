@@ -17,6 +17,8 @@ export const openSession = async (backend = memoryBackend()) => {
   >[] = [];
   /** The requestIds the list after signing was asked for. */
   const signedAsked: number[] = [];
+  /** The requests for a repaired save, with the shown load they named. */
+  const repairsAsked: { readonly requestId: number; readonly playerId: number }[] = [];
   const workers: EventTarget[] = [];
   // A constructor function: the session calls `new Worker(...)`, which returns this stand-in.
   vi.stubGlobal(
@@ -26,6 +28,7 @@ export const openSession = async (backend = memoryBackend()) => {
         postMessage: (request: WorkerRequest) => {
           if ("type" in request) {
             if (request.type === "signed") signedAsked.push(request.requestId);
+            else repairsAsked.push({ requestId: request.requestId, playerId: request.playerId });
           } else posted.push(request);
         },
         terminate: () => undefined,
@@ -50,7 +53,7 @@ export const openSession = async (backend = memoryBackend()) => {
     await settled();
     return backend.get(key);
   };
-  return { session, workers, posted, signedAsked, actions, reply, stored };
+  return { session, workers, posted, signedAsked, repairsAsked, actions, reply, stored };
 };
 
 const settled = async () => new Promise((resolve) => setTimeout(resolve, 5));

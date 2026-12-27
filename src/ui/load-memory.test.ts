@@ -16,7 +16,10 @@ import {
 } from "./test-support/session.ts";
 
 vi.mock("./browser-store.ts");
-vi.mock("./download-save.ts");
+vi.mock(import("./download-save.ts"), async (original) => ({
+  ...(await original()),
+  downloadSaveFile: vi.fn<typeof downloadSaveFile>(),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -311,9 +314,17 @@ describe("the game", () => {
     reply(done(1));
     session.pickSave(saveFiles(2));
     reply(done(2));
+    session.requestRepair(7);
     reply(repairedReply(1));
-    expect(actions.reduce(scoutReducer, initialScoutState).repairedSave).toBeNull();
+    expect(actions.reduce(scoutReducer, initialScoutState).repair).toEqual({
+      playerId: 7,
+      status: "building",
+    });
     reply(repairedReply(2));
-    expect(actions.reduce(scoutReducer, initialScoutState).repairedSave).not.toBeNull();
+    expect(actions.reduce(scoutReducer, initialScoutState).repair).toEqual({
+      playerId: 7,
+      status: "ready",
+      save: { dataBin: Uint8Array.of(2), paramSfo: Uint8Array.of(7) },
+    });
   });
 });

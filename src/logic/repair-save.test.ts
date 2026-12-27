@@ -4,8 +4,6 @@ import { effectiveRows, parseCareerSave } from "../data/career-save.ts";
 import { parseEaDb } from "../data/ea-db.ts";
 import { parseParamSfo } from "../data/param-sfo.ts";
 import { applyKeystream, computeSaveHash } from "../data/psp-save-crypto.ts";
-import { buildCareerSave, le32 } from "../data/test-support/synthetic-career-save.ts";
-import type { ChunkSpec } from "../data/test-support/synthetic-career-save.ts";
 import {
   buildFileList,
   buildParamSfo,
@@ -13,58 +11,10 @@ import {
 } from "../data/test-support/synthetic-save.ts";
 import { loadScout } from "./load-scout.ts";
 import type { RepairSave } from "./load-scout.ts";
-import { table } from "./test-support/player-fixtures.ts";
-import {
-  buildPlainSave,
-  buildScoutDb,
-  gameOf,
-  SCOUT_USER_TEAM_ID,
-  sourceOf,
-} from "./test-support/scout-db.ts";
+import { gameOf, SCOUT_USER_TEAM_ID, sourceOf } from "./test-support/scout-db.ts";
+import { stuckCareerSave, stuckDatabase } from "./test-support/stuck-save.ts";
 
 const SAVE_KEY = hexToBytes("f0c7f22683e651c8cec54e343241504b");
-
-const linksDb = (year: number): Uint8Array =>
-  buildScoutDb([
-    table("teamplayerlinks", [
-      {
-        teamid: SCOUT_USER_TEAM_ID,
-        playerid: 7,
-        jerseynumber: 9,
-        yearcontractvalidtil: year,
-        position: 33,
-      },
-    ]),
-  ]);
-
-const linkRecord = (year: number): readonly number[] => [
-  ...le32(SCOUT_USER_TEAM_ID),
-  ...le32(7),
-  ...le32(9),
-  ...le32(year),
-  ...le32(33),
-];
-
-const linkChunk = (
-  dbBytes: Uint8Array,
-  rows: readonly { readonly year: number }[],
-  bitmap: readonly number[],
-): ChunkSpec => {
-  const db = parseEaDb(dbBytes);
-  const links = db.tables.get("teamplayerlinks");
-  const index = [...db.tables.keys()].indexOf("teamplayerlinks");
-  if (links === undefined || index < 0) throw new Error("missing teamplayerlinks");
-  return {
-    index,
-    directoryOffset: links.directoryOffset,
-    rows: rows.length,
-    records: rows.flatMap((row) => [...linkRecord(row.year)]),
-    bitmap,
-  };
-};
-
-const plainSave = (dbBytes: Uint8Array, year: number): Uint8Array =>
-  buildCareerSave([linkChunk(dbBytes, [{ year }], [0x01])]);
 
 const padded = (bytes: Uint8Array): Uint8Array => {
   const out = new Uint8Array(Math.ceil(bytes.length / 16) * 16);
@@ -99,15 +49,10 @@ describe("a career save's stuck season", () => {
   it.each(["unencrypted", "encrypted"] as const)(
     "reports it and repairs a picked player from a %s save",
     async (kind) => {
-      const dbBytes = linksDb(2011);
-      const plain = plainSave(dbBytes, 2011);
-      const raw =
-        kind === "encrypted"
-          ? encryptedSave(plain)
-          : {
-              dataBin: plain,
-              paramSfo: buildPlainSave().paramSfo,
-            };
+      const dbBytes = stuckDatabase(2011);
+      const save = stuckCareerSave(dbBytes, 2011);
+      const plain = save.dataBin;
+      const raw = kind === "encrypted" ? encryptedSave(plain) : save;
       const original = raw.dataBin.slice();
       let fromCareer: RepairSave | undefined;
       const result = await loadScout(
@@ -146,12 +91,12 @@ describe("a career save's stuck season", () => {
   );
 
   it("reports null when a squad contract ends in R+1", async () => {
-    const dbBytes = linksDb(2010);
-    const plain = plainSave(dbBytes, 2010);
+    const dbBytes = stuckDatabase(2010);
+    const plain = stuckCareerSave(dbBytes, 2010);
     const result = await loadScout(
       {
         game: gameOf(dbBytes),
-        save: { dataBin: sourceOf(plain), paramSfo: sourceOf(buildPlainSave().paramSfo) },
+        save: { dataBin: sourceOf(plain.dataBin), paramSfo: sourceOf(plain.paramSfo) },
       },
       () => undefined,
     );

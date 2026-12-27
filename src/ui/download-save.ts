@@ -4,6 +4,12 @@ import type { SaveFiles } from "../logic/load-scout.ts";
 
 export type SaveFileName = "DATA.BIN" | "PARAM.SFO";
 
+/** A save's bytes as the files to store or hand out. */
+export const blobs = ({ dataBin, paramSfo }: SaveFiles<Uint8Array>): SaveFiles<Blob> => ({
+  dataBin: new Blob([dataBin.slice()]),
+  paramSfo: new Blob([paramSfo.slice()]),
+});
+
 const download = (blob: Blob, name: string) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

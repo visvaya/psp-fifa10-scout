@@ -276,6 +276,7 @@ export const App = (props: { registering: Promise<UpdatableRegistration> | null 
               onSave={files.pickSave}
               onForgetSave={files.forgetSave}
               onDownloadSave={files.downloadSave}
+              onRepair={files.requestRepair}
               onLocale={files.pickLocale}
               dispatch={dispatch}
               offline={!update.unregistered}
