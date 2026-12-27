@@ -60,7 +60,8 @@ export interface Player extends Finance, SeasonStats, TeamFields, RoleFields, Le
   readonly freeAgent: boolean;
   /**
    * Years to the end of the contract as the game counts them: its end year minus the year the season
-   * started; 0 runs out this season (a free transfer). Null without a contract.
+   * started; 1 runs out at the end of this season, 0 or less has already run out (a free
+   * transfer). Null without a contract.
    */
   readonly contractYearsLeft: number | null;
   readonly age: number;

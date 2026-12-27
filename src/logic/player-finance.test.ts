@@ -168,7 +168,7 @@ describe("career prices and wages", () => {
     });
   });
 
-  it("prices a contract that runs out this year at 0, its wage with the free-transfer factor", () => {
+  it("prices a contract that has run out at 0, its wage with the free-transfer factor", () => {
     const expired = input({ contractYearsLeft: 0 });
     expect(roundPrice(wageInEuro(expired, true))).toBeGreaterThan(
       roundPrice(wageInEuro(expired, false)),
