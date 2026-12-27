@@ -202,6 +202,8 @@ describe("careerStuckSeason", () => {
     const db = makeDb([userLink(10, 2011)]);
     const bytes = buildCareerSave([]);
     expect(stuckOf(db, bytes)).toBeNull();
+    // A player who retires at another club does not count.
+    expect(stuckOf(db, bytes, new Set([99]))).toBeNull();
   });
 
   it("calls the season stuck when the user has lent a player out", () => {

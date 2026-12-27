@@ -274,7 +274,7 @@ export interface StuckSeason {
   readonly playerIds: readonly number[];
 }
 
-/** An unencrypted save's DATA.BIN and its PARAM.SFO. */
+/** A save's decrypted DATA.BIN and its PARAM.SFO. */
 export interface PlainSave {
   readonly dataBin: Uint8Array;
   readonly paramSfo: Uint8Array;
