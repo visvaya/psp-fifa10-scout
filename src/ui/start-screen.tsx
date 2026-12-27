@@ -6,6 +6,7 @@ import { listedCount } from "../logic/effective-filters.ts";
 import { isRestoring } from "../logic/scout-state.ts";
 import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
 import { About } from "./about.tsx";
+import { SAVE_FILE_NAMES } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
 import { FieldHelp } from "./field-help.tsx";
 import { SaveRepair } from "./save-repair.tsx";
@@ -180,9 +181,6 @@ const CurrencyStep = ({
   );
 };
 
-/** One button per file: Safari on the iPhone keeps one download per tap. */
-const SAVE_FILE_NAMES: readonly SaveFileName[] = ["DATA.BIN", "PARAM.SFO"];
-
 /** The career save: what it holds once loaded, and how to forget it, also one the game did not load with. */
 const SaveStep = ({
   state,
@@ -231,9 +229,7 @@ const SaveStep = ({
       help={<p>{TEXT.saveHelp}</p>}
       details={TEXT.saveFolders}
     />
-    {state.career !== null && state.career.stuckSeason !== null && state.loading === null ? (
-      <SaveRepair state={state} onRepair={onRepair} />
-    ) : null}
+    <SaveRepair state={state} onRepair={onRepair} />
   </>
 );
 

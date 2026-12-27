@@ -5,7 +5,7 @@ import type { SaveFiles } from "../logic/load-scout.ts";
 import { nameCollator } from "../logic/player-names.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutState } from "../logic/scout-state.ts";
-import { blobs, downloadSaveFile } from "./download-save.ts";
+import { blobs, downloadSaveFile, SAVE_FILE_NAMES } from "./download-save.ts";
 import { StepSelect } from "./step-select.tsx";
 import { REPAIR_TEXT } from "./text-repair.ts";
 
@@ -60,7 +60,7 @@ const RepairStatus = ({
 /** The ready save's downloads, instructions and questions. */
 const RepairReady = ({ save }: { readonly save: SaveFiles<Uint8Array> }): JSX.Element => (
   <>
-    {(["DATA.BIN", "PARAM.SFO"] as const).map((name) => (
+    {SAVE_FILE_NAMES.map((name) => (
       <button
         key={name}
         type="button"

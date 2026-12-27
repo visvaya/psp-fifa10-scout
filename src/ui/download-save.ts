@@ -2,7 +2,10 @@
 // iPhone keeps only the last of several downloads started by one tap.
 import type { SaveFiles } from "../logic/load-scout.ts";
 
-export type SaveFileName = "DATA.BIN" | "PARAM.SFO";
+/** One button per file: Safari on the iPhone keeps one download per tap. */
+export const SAVE_FILE_NAMES = ["DATA.BIN", "PARAM.SFO"] as const;
+
+export type SaveFileName = (typeof SAVE_FILE_NAMES)[number];
 
 /** A save's bytes as the files to store or hand out. */
 export const blobs = ({ dataBin, paramSfo }: SaveFiles<Uint8Array>): SaveFiles<Blob> => ({

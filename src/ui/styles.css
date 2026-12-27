@@ -98,7 +98,9 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+h4,
+h5 {
   margin: 0;
   line-height: 1.2;
 }
@@ -107,6 +109,8 @@ h3 {
 h1,
 h2,
 h3,
+h4,
+h5,
 legend,
 summary,
 .button {
@@ -2013,11 +2017,13 @@ input[inputmode="numeric"] {
   overflow-wrap: anywhere;
 }
 
+.save-repair > p {
+  margin: 0;
+}
+
 .save-repair h4,
 .save-repair h5 {
-  margin: 0;
   font-size: var(--font-size-md);
-  line-height: 1.2;
 }
 
 .save-repair h5 {
