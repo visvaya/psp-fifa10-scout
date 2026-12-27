@@ -19,7 +19,7 @@ import type { WatchEntry } from "../logic/watchlist.ts";
 import { openScoutStore } from "../logic/scout-store.ts";
 import type { ScoutStore, StoredScout } from "../logic/scout-store.ts";
 import { detectBackend } from "./browser-store.ts";
-import { downloadSaveFile } from "./download-save.ts";
+import { blobs, downloadSaveFile } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
 import {
   graphicsRead,
@@ -34,11 +34,6 @@ import {
   withSave,
 } from "./load-memory.ts";
 import type { LoadEnd, LoadStarted, SessionFiles } from "./load-memory.ts";
-
-const blobs = ({ dataBin, paramSfo }: SaveFiles<Uint8Array>): SaveFiles<Blob> => ({
-  dataBin: new Blob([dataBin.slice()]),
-  paramSfo: new Blob([paramSfo.slice()]),
-});
 
 const bytes = async ({ dataBin, paramSfo }: SaveFiles<Blob>): Promise<SaveFiles<Uint8Array>> => ({
   dataBin: new Uint8Array(await dataBin.arrayBuffer()),
@@ -266,6 +261,11 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
       dispatch({ type: "signed-requested", mode });
       worker.post({ type: "signed", requestId: shownId(), mode });
     },
+    /** Asks for a repaired save of the shown career for one player; null clears the pick. */
+    requestRepair: (playerId: number | null) => {
+      dispatch({ type: "repair-requested", playerId });
+      if (playerId !== null) worker.post({ type: "repair", requestId: shownId(), playerId });
+    },
     pickGame: (file: File) => {
       pickGame(file, { gameName: file.name });
     },
@@ -321,6 +321,7 @@ export const useScoutFiles = (dispatch: Dispatch<ScoutAction>) => {
     forgetSave: session.forgetSave,
     downloadSave: session.downloadSave,
     requestSigned: session.requestSigned,
+    requestRepair: session.requestRepair,
     savePreferences: session.savePreferences,
     saveLanguages: session.saveLanguages,
     saveWatchlist: session.saveWatchlist,

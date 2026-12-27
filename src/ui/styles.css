@@ -98,7 +98,9 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+h4,
+h5 {
   margin: 0;
   line-height: 1.2;
 }
@@ -107,6 +109,8 @@ h3 {
 h1,
 h2,
 h3,
+h4,
+h5,
 legend,
 summary,
 .button {
@@ -2006,4 +2010,44 @@ input[inputmode="numeric"] {
   stroke: var(--color-muted);
   stroke-dasharray: 3 4;
   opacity: 0.6;
+}
+
+/* The repair of a looped season, under the save's step: long names and paths wrap on a narrow phone. */
+.save-repair {
+  overflow-wrap: anywhere;
+}
+
+.save-repair > p {
+  margin: 0;
+}
+
+.save-repair h4,
+.save-repair h5 {
+  font-size: var(--font-size-md);
+}
+
+.save-repair h5 {
+  margin-top: var(--space-2);
+}
+
+.save-repair ol {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.save-repair summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.save-repair dl {
+  margin: var(--space-2) 0 0;
+}
+
+.save-repair dt {
+  font-weight: 600;
+}
+
+.save-repair dd {
+  margin: var(--space-1) 0 var(--space-2);
 }

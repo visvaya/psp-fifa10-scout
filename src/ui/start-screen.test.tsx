@@ -17,6 +17,7 @@ const markup = (state: Partial<ScoutState>) =>
       onSave={() => undefined}
       onForgetSave={() => undefined}
       onDownloadSave={() => undefined}
+      onRepair={() => undefined}
       onLocale={() => undefined}
       dispatch={() => undefined}
       offline

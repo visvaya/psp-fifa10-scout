@@ -6,8 +6,11 @@ import { listedCount } from "../logic/effective-filters.ts";
 import { isRestoring } from "../logic/scout-state.ts";
 import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
 import { About } from "./about.tsx";
+import { SAVE_FILE_NAMES } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
 import { FieldHelp } from "./field-help.tsx";
+import { SaveRepair } from "./save-repair.tsx";
+import { StepSelect } from "./step-select.tsx";
 import { TEXT } from "./text.ts";
 import { LOAD_TEXT } from "./text-loading.ts";
 
@@ -21,6 +24,7 @@ interface StartScreenProps {
   readonly onSave: (files: readonly File[]) => void;
   readonly onForgetSave: () => void;
   readonly onDownloadSave: (name: SaveFileName) => void;
+  readonly onRepair: (playerId: number | null) => void;
   readonly onLocale: (files: readonly File[]) => void;
   readonly dispatch: Dispatch<ScoutAction>;
   /** The app is stored for offline use, or will be: false after a failed registration. */
@@ -105,35 +109,6 @@ const FileStep = (props: FileStepProps): JSX.Element => {
   );
 };
 
-/** A step's choice from a list, as [value, label] pairs. */
-const StepSelect = (props: {
-  readonly id: string;
-  readonly label: string;
-  readonly value: string;
-  readonly options: readonly (readonly [string, string])[];
-  /** The id of the step's help, if it has one in sight. */
-  readonly describedBy?: string;
-  readonly onChoice: (value: string) => void;
-}): JSX.Element => (
-  <div className="field">
-    <label htmlFor={props.id}>{props.label}</label>
-    <select
-      id={props.id}
-      value={props.value}
-      aria-describedby={props.describedBy}
-      onChange={(event) => {
-        props.onChoice(event.currentTarget.value);
-      }}
-    >
-      {props.options.map(([value, label]) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </select>
-  </div>
-);
-
 type LanguageStepProps = Pick<
   StartScreenProps,
   "state" | "ready" | "language" | "onLocale" | "dispatch"
@@ -206,9 +181,6 @@ const CurrencyStep = ({
   );
 };
 
-/** One button per file: Safari on the iPhone keeps one download per tap. */
-const SAVE_FILE_NAMES: readonly SaveFileName[] = ["DATA.BIN", "PARAM.SFO"];
-
 /** The career save: what it holds once loaded, and how to forget it, also one the game did not load with. */
 const SaveStep = ({
   state,
@@ -216,45 +188,49 @@ const SaveStep = ({
   onSave,
   onForgetSave,
   onDownloadSave,
+  onRepair,
 }: Pick<
   StartScreenProps,
-  "state" | "ready" | "onSave" | "onForgetSave" | "onDownloadSave"
+  "state" | "ready" | "onSave" | "onForgetSave" | "onDownloadSave" | "onRepair"
 >): JSX.Element => (
-  <FileStep
-    state={state}
-    ready={ready}
-    stage="save"
-    title={TEXT.saveStep}
-    label={TEXT.saveInput}
-    multiple
-    loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
-    onFiles={onSave}
-    after={
-      state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
-        <>
-          {state.career === null
-            ? null
-            : SAVE_FILE_NAMES.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    onDownloadSave(name);
-                  }}
-                >
-                  {TEXT.downloadSaveFile(name)}
-                </button>
-              ))}
-          <button type="button" className="button" onClick={onForgetSave}>
-            {TEXT.forgetSave}
-          </button>
-        </>
-      )
-    }
-    help={<p>{TEXT.saveHelp}</p>}
-    details={TEXT.saveFolders}
-  />
+  <>
+    <FileStep
+      state={state}
+      ready={ready}
+      stage="save"
+      title={TEXT.saveStep}
+      label={TEXT.saveInput}
+      multiple
+      loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
+      onFiles={onSave}
+      after={
+        state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
+          <>
+            {state.career === null
+              ? null
+              : SAVE_FILE_NAMES.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      onDownloadSave(name);
+                    }}
+                  >
+                    {TEXT.downloadSaveFile(name)}
+                  </button>
+                ))}
+            <button type="button" className="button" onClick={onForgetSave}>
+              {TEXT.forgetSave}
+            </button>
+          </>
+        )
+      }
+      help={<p>{TEXT.saveHelp}</p>}
+      details={TEXT.saveFolders}
+    />
+    <SaveRepair state={state} onRepair={onRepair} />
+  </>
 );
 
 /** Stands in for the list while the stored game loads: rows shaped like the player rows. */

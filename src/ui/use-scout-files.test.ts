@@ -178,3 +178,17 @@ describe("the list after signing", () => {
     expect(actions.at(-1)).toEqual({ type: "load-failed", requestId: 1, error: WORKER_FAILURE });
   });
 });
+
+describe("the repaired save", () => {
+  it("asks the worker for the shown load when a player is picked, and posts nothing when cleared", async () => {
+    const { session, repairsAsked, actions, reply } = await openSession();
+    session.pickGame(gameFile());
+    reply(done(1));
+    session.requestRepair(7);
+    expect(repairsAsked).toEqual([{ requestId: 1, playerId: 7 }]);
+    expect(actions.at(-1)).toEqual({ type: "repair-requested", playerId: 7 });
+    session.requestRepair(null);
+    expect(repairsAsked).toHaveLength(1);
+    expect(actions.at(-1)).toEqual({ type: "repair-requested", playerId: null });
+  });
+});
