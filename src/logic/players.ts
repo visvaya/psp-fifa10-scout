@@ -158,7 +158,7 @@ export interface Player extends Finance, SeasonStats, TeamFields, RoleFields, Le
   readonly saleRefusal: SaleRefusal | null;
   /**
    * In a career, whether his club may lend him to the user at all (loan-rule.ts); null without a club or
-   * career, in the user's club, or for the user's own player on loan elsewhere.
+   * career, in the user's club, or for a player already on loan.
    */
   readonly clubWillLoan: boolean | null;
   /** The loan verdict (loan-rule.ts); null when clubWillLoan is null. */
@@ -373,27 +373,21 @@ const loanVerdictsIn = (build: LoanBuild): ((player: Summary) => LoanVerdict | n
       .map((link) => num(link, "playerid")),
   );
   const isScored = (id: number) => squad.has(id) || market.loanListed.has(id);
-  const todayRate =
-    profile.afterSigning || profile.atPeak
-      ? rater(db, save, curves, { ...TODAY, loanedFrom: market.loanedFrom })
-      : null;
+  const today = {
+    ...context,
+    rate: rater(db, save, curves, { ...TODAY, loanedFrom: market.loanedFrom }),
+  };
   const todayPlayers =
-    todayRate === null
-      ? summaries
-      : rows
-          .filter((row) => isScored(num(row, "playerid")))
-          .map((row) => {
-            const id = num(row, "playerid");
-            const positionCode = num(row, "preferredposition1");
-            const overallByCode = byPositionCode(todayRate(row).overallAt);
-            return { id, positionCode, overall: overallByCode[positionCode] ?? 0, overallByCode };
-          });
+    profile.afterSigning || profile.atPeak
+      ? rows.filter((row) => isScored(num(row, "playerid"))).map((row) => summary(row, today))
+      : summaries;
   const todayById = new Map(todayPlayers.map((player) => [player.id, player]));
   const strength = squadStrengthOf(db, save, manager.teamId, todayPlayers);
   const userPrestige = teams.get(manager.teamId)?.clubPrestige ?? 0;
   return (player) =>
     loanVerdictOf({
-      saleVerdict: context.saleVerdict?.(player.id) ?? null,
+      // Whether the game takes an offer for a player already on loan is unknown: no verdict for him.
+      saleVerdict: player.loanedFromId === null ? (context.saleVerdict?.(player.id) ?? null) : null,
       loanListed: market.loanListed.has(player.id),
       userPrestige,
       clubPrestige: player.clubPrestige ?? 0,

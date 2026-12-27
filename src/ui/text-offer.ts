@@ -27,6 +27,6 @@ export const OFFER_TEXT = {
   /** The loan verdicts the card explains, beyond the sale refusals above (loan-rule.ts). */
   loanRefusals: {
     "double-offer": pl`Klub wypożyczy go tylko przy podwójnej ofercie.`,
-    "weak-team": pl`Klub odmówi wypożyczenia: twój zespół jest dla niego za słaby. W grze: „wypożycza zawodników tylko do silniejszych klubów”.`,
+    "weak-team": pl`Klub odmówi wypożyczenia: twój zespół jest dla niego za słaby.`,
   },
 } as const;

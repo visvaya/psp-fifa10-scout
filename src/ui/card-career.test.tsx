@@ -75,8 +75,8 @@ describe("the card's sale and loan flags", () => {
     const loan = both.indexOf(FLAG_LABELS.clubWillLoan);
     expect(sale).toBeGreaterThanOrEqual(0);
     expect(loan).toBeGreaterThan(sale);
-    expect(both).toContain("tak");
-    expect(both).toContain("nie");
+    expect(both.slice(sale, loan)).toMatch(/<dd[^>]*>tak/u);
+    expect(both.slice(loan)).toMatch(/<dd[^>]*>nie/u);
 
     const none = render({ clubWillSell: null, clubWillLoan: null });
     expect(none).not.toContain(FLAG_LABELS.clubWillSell);

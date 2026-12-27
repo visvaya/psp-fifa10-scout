@@ -5,7 +5,7 @@ import { loanFields, loanVerdictOf } from "./loan-rule.ts";
 import type { LoanVerdictInput } from "./loan-rule.ts";
 import { CURVE_COLUMNS } from "./overall-rating.ts";
 import { buildPlayers } from "./players.ts";
-import { table } from "./test-support/player-fixtures.ts";
+import { daysSince1582, table } from "./test-support/player-fixtures.ts";
 import { buildPlainSave, buildScoutDb, SCOUT_USER_TEAM_ID } from "./test-support/scout-db.ts";
 
 /** A rising development curve for every age, so the at-peak profile changes the ratings. */
@@ -128,6 +128,43 @@ describe("loanVerdictOf", () => {
   });
 });
 
+/** Messi on the loan list, rated 90 today, with the prestige of the user's club and its manager. */
+const messiVerdict = (
+  prestige: { readonly club: number; readonly manager?: number; readonly negotiator?: number },
+  profile = { afterSigning: false, atPeak: false },
+) => {
+  const base = parseEaDb(
+    buildScoutDb([
+      table("teams", [
+        { teamid: 241, teamname: "Lender", overallrating: 84, internationalprestige: 19 },
+        {
+          teamid: SCOUT_USER_TEAM_ID,
+          teamname: "User",
+          overallrating: 66,
+          internationalprestige: prestige.club,
+        },
+        { teamid: 10, teamname: "Third", overallrating: 58, internationalprestige: 4 },
+      ]),
+      table("team_manager", [
+        {
+          team_id: SCOUT_USER_TEAM_ID,
+          firstname: "Anna",
+          surname: "Kariera",
+          last_game_number: daysSince1582(2009, 8, 8) * 1024,
+          currency: 0,
+          prestige: prestige.manager ?? 0,
+          upgrade_fin: prestige.negotiator ?? 0,
+        },
+      ]),
+      table("curves", [risingCurve(1), risingCurve(3), risingCurve(15)]),
+      table("career_transfer_list", [{ playerid: 158_023, is_loan: 1, sold: 0 }]),
+    ]),
+  );
+  const career = parseCareerSave(base, buildPlainSave().dataBin);
+  return buildPlayers(base, career, undefined, profile).find((player) => player.id === 158_023)
+    ?.loanVerdict;
+};
+
 describe("loanVerdictOf through buildPlayers", () => {
   const db = parseEaDb(buildScoutDb());
   const save = parseCareerSave(db, buildPlainSave().dataBin);
@@ -176,35 +213,26 @@ describe("loanVerdictOf through buildPlayers", () => {
     expect(verdictOf(lentOut, 1017)).toBeNull();
   });
 
+  // His fit is -33 (best 54, average 51), so 32 points of prestige over his club give a score of 1.
+  it("scores with the prestige of both clubs, the manager and the negotiator", () => {
+    expect(messiVerdict({ club: 51 })).toBe("lends");
+    expect(messiVerdict({ club: 50 })).toBe("double-offer");
+    expect(messiVerdict({ club: 48 })).toBe("weak-team");
+    expect(messiVerdict({ club: 50, manager: 2 })).toBe("lends");
+    expect(messiVerdict({ club: 50, negotiator: 2 })).toBe("lends");
+  });
+
   it("judges today's player and squad under the after-signing and at-peak profiles", () => {
-    const profileDb = parseEaDb(
-      buildScoutDb([table("curves", [risingCurve(1), risingCurve(3), risingCurve(15)])]),
-    );
-    const profileSave = parseCareerSave(profileDb, buildPlainSave().dataBin);
-    const today = buildPlayers(profileDb, profileSave);
-    const profiles = [
-      { afterSigning: true, atPeak: false },
-      { afterSigning: false, atPeak: true },
-    ] as const;
-    const built = profiles.map((profile) =>
-      buildPlayers(profileDb, profileSave, undefined, profile),
-    );
-    for (const players of built) {
-      expect(players).toHaveLength(today.length);
-      for (const player of players) {
-        const now = today.find((candidate) => candidate.id === player.id);
-        expect(now?.loanVerdict).toBe(player.loanVerdict);
-        expect(now?.clubWillLoan).toBe(player.clubWillLoan);
-      }
-    }
-    // The profile changes the players' overall, so the test compares different ratings.
-    const peak = built[1];
-    expect(
-      peak?.some((player) => {
-        const now = today.find((candidate) => candidate.id === player.id);
-        return now !== undefined && now.overall !== player.overall;
-      }),
-    ).toBe(true);
+    // The ratings after signing would score 2 points less, those at the peak 56 more.
+    expect(messiVerdict({ club: 51 }, { afterSigning: true, atPeak: false })).toBe("lends");
+    expect(messiVerdict({ club: 45 }, { afterSigning: false, atPeak: true })).toBe("weak-team");
+  });
+
+  it("has no verdict for a player already on loan between two other clubs", () => {
+    const lent = new Map([...save, ["career_loaned_list", [{ playerid: 1000, oldteamid: 10 }]]]);
+    expect(verdictOf(save, 1000)).toBe("lends");
+    expect(verdictOf(lent, 1000)).toBeNull();
+    expect(loanOf(lent, 1000)).toBeNull();
   });
 
   it("puts the shared refusals before the loan list", () => {

@@ -219,40 +219,34 @@ export const offerTerms = (
 /** Team-sheet positions from 32 up are the bench and the reserves, rated at the preferred position. */
 export const BENCH_POSITION_FROM = 32;
 
-/** The OVRs of the user's squad at its team-sheet positions, one per team link. */
-const squadRatingsOf = (
+/**
+ * The user's squad strength as the game counts it, at the team-sheet positions: the integer mean OVR, and
+ * the best OVR of the players who do not retire after the season; both 0 without a squad.
+ */
+export const squadStrengthOf = (
   db: EaDb,
   save: CareerSave,
   teamId: number,
-  players: readonly Pick<Player, "id" | "positionCode" | "overall" | "overallByCode">[],
-): readonly number[] => {
+  players: readonly Pick<
+    Player,
+    "id" | "positionCode" | "overall" | "overallByCode" | "retiring"
+  >[],
+): { readonly average: number; readonly best: number } => {
   const byId = new Map(players.map((player) => [player.id, player]));
-  return effectiveRows(db, save, "teamplayerlinks")
+  const squad = effectiveRows(db, save, "teamplayerlinks")
     .filter((link) => num(link, "teamid") === teamId)
     .flatMap((link) => {
       const player = byId.get(num(link, "playerid"));
       if (player === undefined) return [];
       const position = num(link, "position");
       const code = position < BENCH_POSITION_FROM ? position : player.positionCode;
-      return [player.overallByCode[code] ?? player.overall];
+      const rating = player.overallByCode[code] ?? player.overall;
+      return [{ rating, retiring: player.retiring }];
     });
-};
-
-/**
- * The user's squad strength: the integer mean and the maximum OVR at its team-sheet positions; both 0
- * without a squad. The loan rule (loan-rule.ts) and the offer's squad average share the ratings.
- */
-export const squadStrengthOf = (
-  db: EaDb,
-  save: CareerSave,
-  teamId: number,
-  players: readonly Pick<Player, "id" | "positionCode" | "overall" | "overallByCode">[],
-): { readonly average: number; readonly best: number } => {
-  const ratings = squadRatingsOf(db, save, teamId, players);
-  const total = ratings.reduce((sum, rating) => sum + rating, 0);
+  const total = squad.reduce((sum, { rating }) => sum + rating, 0);
   return {
-    average: ratings.length === 0 ? 0 : Math.floor(total / ratings.length),
-    best: ratings.length === 0 ? 0 : Math.max(...ratings),
+    average: squad.length === 0 ? 0 : Math.floor(total / squad.length),
+    best: Math.max(0, ...squad.map(({ rating, retiring }) => (retiring ? 0 : rating))),
   };
 };
 
