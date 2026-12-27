@@ -7,6 +7,7 @@ import { roundPrice } from "../logic/test-support/money.ts";
 import { OfferFacts } from "./offer-facts.tsx";
 import { TEXT } from "./text.ts";
 import { OFFER_TEXT } from "./text-offer.ts";
+import { NBSP } from "./typeset.ts";
 
 const CONTEXT = {
   prestige: 0,
@@ -52,5 +53,50 @@ describe("the offer form's value of a free agent once signed", () => {
 
   it("shows nothing for a player who is no free agent", () => {
     expect(offerHtml(null)).not.toContain(OFFER_TEXT.signedValue);
+  });
+});
+
+/** The offer section of a club player of another club, with these verdicts. */
+const clubOfferHtml = (overrides: Parameters<typeof testPlayer>[0]): string =>
+  renderToStaticMarkup(
+    <OfferFacts
+      player={testPlayer({ id: 2, price: 100_000, wage: 3000, ...overrides })}
+      context={CONTEXT}
+      currency={0}
+    />,
+  );
+
+describe("the offer section's refusal sentences", () => {
+  it("shows the double-offer and weak-team loan sentences", () => {
+    expect(clubOfferHtml({ loanVerdict: "double-offer" })).toContain(
+      OFFER_TEXT.loanRefusals["double-offer"],
+    );
+    expect(clubOfferHtml({ loanVerdict: "weak-team" })).toContain(
+      OFFER_TEXT.loanRefusals["weak-team"],
+    );
+  });
+
+  it("shows no loan sentence for the accepted verdict, the loan list or a shared refusal", () => {
+    for (const verdict of ["lends", "not-listed", "position", "squad", "rivals"] as const) {
+      const html = clubOfferHtml({
+        loanVerdict: verdict,
+        saleRefusal: verdict === "lends" || verdict === "not-listed" ? null : verdict,
+      });
+      for (const sentence of Object.values(OFFER_TEXT.loanRefusals)) {
+        expect(html).not.toContain(sentence);
+      }
+    }
+  });
+
+  it("names both the sale and the loan in a shared refusal and puts the loan sentence below", () => {
+    for (const refusal of ["position", "squad", "rivals"] as const) {
+      const shared = clubOfferHtml({ saleRefusal: refusal, loanVerdict: refusal });
+      expect(shared).toContain(OFFER_TEXT.refusals[refusal]);
+      expect(OFFER_TEXT.refusals[refusal]).toContain(`sprzedaży i${NBSP}wypożyczenia`);
+    }
+    const html = clubOfferHtml({ saleRefusal: "squad", loanVerdict: "weak-team" });
+    expect(html.indexOf(OFFER_TEXT.refusals.squad)).toBeLessThan(
+      html.indexOf(OFFER_TEXT.loanRefusals["weak-team"]),
+    );
   });
 });

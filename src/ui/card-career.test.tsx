@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { testPlayer } from "../logic/test-support/player-fixtures.ts";
 import { CareerFacts } from "./card-career.tsx";
+import { FLAG_LABELS } from "./text.ts";
 
 const render = (
   overrides: Parameters<typeof testPlayer>[0],
@@ -64,5 +65,21 @@ describe("the card's place in the best eleven", () => {
     });
     expect(html).toMatch(/jedenastce.*<dd>CPS<\/dd>/u);
     expect(html).not.toContain("RWB");
+  });
+});
+
+describe("the card's sale and loan flags", () => {
+  it("shows each row only when its verdict exists, the loan after the sale", () => {
+    const both = render({ clubWillSell: true, clubWillLoan: false });
+    const sale = both.indexOf(FLAG_LABELS.clubWillSell);
+    const loan = both.indexOf(FLAG_LABELS.clubWillLoan);
+    expect(sale).toBeGreaterThanOrEqual(0);
+    expect(loan).toBeGreaterThan(sale);
+    expect(both.slice(sale, loan)).toMatch(/<dd[^>]*>tak/u);
+    expect(both.slice(loan)).toMatch(/<dd[^>]*>nie/u);
+
+    const none = render({ clubWillSell: null, clubWillLoan: null });
+    expect(none).not.toContain(FLAG_LABELS.clubWillSell);
+    expect(none).not.toContain(FLAG_LABELS.clubWillLoan);
   });
 });

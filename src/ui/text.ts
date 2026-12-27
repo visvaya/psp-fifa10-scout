@@ -182,6 +182,7 @@ export const FLAG_LABELS: Readonly<Record<FlagKey, string>> = {
   loanListed: "Na liście do wypożyczenia",
   loaned: "Wypożyczony",
   clubWillSell: "Klub może go sprzedać",
+  clubWillLoan: "Klub może go wypożyczyć",
 };
 
 export const FILTER_SECTION_LABELS = {

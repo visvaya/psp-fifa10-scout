@@ -117,6 +117,15 @@ export const CareerFacts = ({
                 FIELD_HELP.clubWillSell,
               ] as const,
             ]),
+        ...(player.clubWillLoan === null
+          ? []
+          : [
+              [
+                FLAG_LABELS.clubWillLoan,
+                yesNo(player.clubWillLoan),
+                FIELD_HELP.clubWillLoan,
+              ] as const,
+            ]),
       ]}
     />
   </section>

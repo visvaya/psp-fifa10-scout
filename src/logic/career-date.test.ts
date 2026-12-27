@@ -24,7 +24,7 @@ const DB = parseEaDb(
     table("teams", [{ teamid: 1, teamname: "Club", overallrating: 60, internationalprestige: 5 }]),
     table("leagueteamlinks", [{ leagueid: 1, teamid: 1 }]),
     table("teamplayerlinks", [
-      { teamid: 1, playerid: 5, jerseynumber: 1, yearcontractvalidtil: 2012 },
+      { teamid: 1, playerid: 5, jerseynumber: 1, position: 33, yearcontractvalidtil: 2012 },
     ]),
     table("country", [{ countryid: 1, countryname: "Country" }]),
     // Turns 21 on 2009-08-01: 20 on the first match day, 21 on the last game below.
@@ -56,7 +56,7 @@ const save = (fixtures: readonly EaDbRow[], lastGame = gameOn(2009, 10, 7)): Car
     ],
     [
       "teamplayerlinks",
-      [row({ teamid: 1, playerid: 5, jerseynumber: 9, yearcontractvalidtil: 2012 })],
+      [row({ teamid: 1, playerid: 5, jerseynumber: 9, position: 33, yearcontractvalidtil: 2012 })],
     ],
     ["fixtures", fixtures],
     ["playerstats", []],

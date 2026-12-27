@@ -219,6 +219,37 @@ export const offerTerms = (
 /** Team-sheet positions from 32 up are the bench and the reserves, rated at the preferred position. */
 export const BENCH_POSITION_FROM = 32;
 
+/**
+ * The user's squad strength as the game counts it, at the team-sheet positions: the integer mean OVR, and
+ * the best OVR of the players who do not retire after the season; both 0 without a squad.
+ */
+export const squadStrengthOf = (
+  db: EaDb,
+  save: CareerSave,
+  teamId: number,
+  players: readonly Pick<
+    Player,
+    "id" | "positionCode" | "overall" | "overallByCode" | "retiring"
+  >[],
+): { readonly average: number; readonly best: number } => {
+  const byId = new Map(players.map((player) => [player.id, player]));
+  const squad = effectiveRows(db, save, "teamplayerlinks")
+    .filter((link) => num(link, "teamid") === teamId)
+    .flatMap((link) => {
+      const player = byId.get(num(link, "playerid"));
+      if (player === undefined) return [];
+      const position = num(link, "position");
+      const code = position < BENCH_POSITION_FROM ? position : player.positionCode;
+      const rating = player.overallByCode[code] ?? player.overall;
+      return [{ rating, retiring: player.retiring }];
+    });
+  const total = squad.reduce((sum, { rating }) => sum + rating, 0);
+  return {
+    average: squad.length === 0 ? 0 : Math.floor(total / squad.length),
+    best: Math.max(0, ...squad.map(({ rating, retiring }) => (retiring ? 0 : rating))),
+  };
+};
+
 /** The user's side of every offer, from the career save and the players built from it. */
 export const offerContextOf = (
   db: EaDb,
@@ -226,23 +257,13 @@ export const offerContextOf = (
   players: readonly Player[],
 ): OfferContext => {
   const { teamId, prestige, negotiator } = careerManager(db, save);
-  const byId = new Map(players.map((player) => [player.id, player]));
-  const ratings = effectiveRows(db, save, "teamplayerlinks")
-    .filter((link) => num(link, "teamid") === teamId)
-    .flatMap((link) => {
-      const player = byId.get(num(link, "playerid"));
-      const position = num(link, "position");
-      if (player === undefined) return [];
-      const code = position < BENCH_POSITION_FROM ? position : player.positionCode;
-      return [player.overallByCode[code] ?? player.overall];
-    });
-  const total = ratings.reduce((sum, rating) => sum + rating, 0);
+  const { average: squadAverage } = squadStrengthOf(db, save, teamId, players);
   const leagueId = teamsById(db, save).get(teamId)?.leagueId;
   const league = readTable(db, "leagues").find((row) => num(row, "leagueid") === leagueId);
   return {
     prestige,
     negotiator,
-    squadAverage: ratings.length === 0 ? 0 : Math.floor(total / ratings.length),
+    squadAverage,
     countryId: league?.["countryid"] === undefined ? null : num(league, "countryid"),
     seasonEndYear: seasonStartDate(db, save).getUTCFullYear() + 1,
   };

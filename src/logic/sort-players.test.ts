@@ -215,15 +215,23 @@ describe("sortPlayers", () => {
 
   it("sorts a yes / no field by the filter's value, the unknown last", () => {
     const flagged = [
-      testPlayer({ id: 1, nameOrder: 0, traits: [], clubWillSell: null }),
-      testPlayer({ id: 2, nameOrder: 1, traits: ["leadership"], clubWillSell: false }),
-      testPlayer({ id: 3, nameOrder: 2, traits: [], clubWillSell: true }),
+      testPlayer({ id: 1, nameOrder: 0, traits: [], clubWillSell: null, clubWillLoan: null }),
+      testPlayer({
+        id: 2,
+        nameOrder: 1,
+        traits: ["leadership"],
+        clubWillSell: false,
+        clubWillLoan: false,
+      }),
+      testPlayer({ id: 3, nameOrder: 2, traits: [], clubWillSell: true, clubWillLoan: true }),
     ];
     const order = (key: SortKey, direction: SortDirection) =>
       sortPlayers(flagged, key, direction).map((player) => player.id);
     expect(order("leadership", "descending")).toEqual([2, 1, 3]);
-    expect(order("clubWillSell", "descending")).toEqual([3, 2, 1]);
-    expect(order("clubWillSell", "ascending")).toEqual([2, 3, 1]);
+    for (const key of ["clubWillSell", "clubWillLoan"] as const) {
+      expect(order(key, "descending")).toEqual([3, 2, 1]);
+      expect(order(key, "ascending")).toEqual([2, 3, 1]);
+    }
   });
 
   it("leaves the input untouched", () => {

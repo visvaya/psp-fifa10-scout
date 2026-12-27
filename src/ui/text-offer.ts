@@ -20,8 +20,13 @@ export const OFFER_TEXT = {
   never: "nie podpisze: kontrakt sięgnąłby poza wiek zakończenia kariery",
   /** Why the game refuses any offer, whatever the fee (sale-rule.ts), with the game's own wording. */
   refusals: {
-    position: pl`Klub odmówi sprzedaży bez względu na kwotę: ma za mało zawodników w grupie pozycji, do której gra go zalicza (na przykład wszyscy środkowi obrońcy), nie licząc wypożyczonych do klubu. W grze: „ma zbyt mało zawodników w swojej kadrze”.`,
-    squad: pl`Klub odmówi sprzedaży bez względu na kwotę: ma 19 lub mniej zawodników w kadrze. W grze: „ma zbyt mało zawodników w swojej kadrze”.`,
-    rivals: pl`Klub odmówi sprzedaży bez względu na kwotę: to odwieczny rywal twojego klubu. W grze: „z góry odrzuca oferty odwiecznych rywali”.`,
+    position: pl`Klub odmówi sprzedaży i wypożyczenia bez względu na kwotę: ma za mało zawodników w grupie pozycji, do której gra go zalicza (na przykład wszyscy środkowi obrońcy), nie licząc wypożyczonych do klubu. W grze: „ma zbyt mało zawodników w swojej kadrze”.`,
+    squad: pl`Klub odmówi sprzedaży i wypożyczenia bez względu na kwotę: ma 19 lub mniej zawodników w kadrze. W grze: „ma zbyt mało zawodników w swojej kadrze”.`,
+    rivals: pl`Klub odmówi sprzedaży i wypożyczenia bez względu na kwotę: to odwieczny rywal twojego klubu. W grze: „z góry odrzuca oferty odwiecznych rywali”.`,
+  },
+  /** The loan verdicts the card explains, beyond the sale refusals above (loan-rule.ts). */
+  loanRefusals: {
+    "double-offer": pl`Klub wypożyczy go tylko przy podwójnej ofercie.`,
+    "weak-team": pl`Klub odmówi wypożyczenia: twój zespół jest dla niego za słaby.`,
   },
 } as const;

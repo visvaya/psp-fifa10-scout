@@ -230,6 +230,8 @@ export const testPlayer = (overrides: Partial<Player> = {}): Player => {
     shortlisted: false,
     clubWillSell: null,
     saleRefusal: null,
+    clubWillLoan: null,
+    loanVerdict: null,
     ...NO_FINANCE,
     ...NO_ROLES,
     ...overrides,

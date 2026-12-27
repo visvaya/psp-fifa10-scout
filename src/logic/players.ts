@@ -26,8 +26,11 @@ import type { Curves } from "./overall-rating.ts";
 import { careerLinks, placementsOf, teamFields, teamsById } from "./placements.ts";
 import type { Placement, TeamFields } from "./placements.ts";
 import { financeOf, NO_FINANCE } from "./player-finance.ts";
+import { loanFields, loanVerdictOf } from "./loan-rule.ts";
+import type { LoanVerdict } from "./loan-rule.ts";
+import { squadStrengthOf } from "./offer.ts";
 import { saleFields, saleVerdictOf } from "./sale-rule.ts";
-import type { SaleRefusal } from "./sale-rule.ts";
+import type { SaleRefusal, SaleVerdict } from "./sale-rule.ts";
 import type { Finance, FinanceInput } from "./player-finance.ts";
 import { positionOf } from "./positions.ts";
 import type { PositionGroup } from "./positions.ts";
@@ -153,6 +156,13 @@ export interface Player extends Finance, SeasonStats, TeamFields, RoleFields, Le
   readonly clubWillSell: boolean | null;
   /** Why the game refuses any offer for him; null when it does not, or when clubWillSell is null. */
   readonly saleRefusal: SaleRefusal | null;
+  /**
+   * In a career, whether his club may lend him to the user at all (loan-rule.ts); null without a club or
+   * career, in the user's club, or for a player already on loan.
+   */
+  readonly clubWillLoan: boolean | null;
+  /** The loan verdict (loan-rule.ts); null when clubWillLoan is null. */
+  readonly loanVerdict: LoanVerdict | null;
   /** On the user's shortlist in the game (the save's career_shortlist). */
   readonly shortlisted: boolean;
 }
@@ -169,7 +179,7 @@ interface Context {
   readonly shortlist: ReadonlySet<number>;
   readonly academy: ReadonlySet<number>;
   /** Career only. */
-  readonly saleVerdict: ((playerId: number) => SaleRefusal | "sells" | null) | null;
+  readonly saleVerdict: ((playerId: number) => SaleVerdict) | null;
   /** The experience bar of the user's squad (level-up.ts); none without a save or outside the squad. */
   readonly levelUp: (playerId: number) => LevelUpFields;
   readonly freeAgents: ReadonlySet<number>;
@@ -213,7 +223,7 @@ const profileFields = (row: EaDbRow, seasonYear: number, seasonAge: number) => (
   traits: TRAIT_NAMES.filter((trait) => num(row, trait) === 1),
 });
 
-type Summary = Omit<Player, "nameOrder" | "clubStars" | RoleKey>;
+type Summary = Omit<Player, "nameOrder" | "clubStars" | RoleKey | "clubWillLoan" | "loanVerdict">;
 
 const summary = (row: EaDbRow, context: Context): Summary => {
   const id = num(row, "playerid");
@@ -337,6 +347,69 @@ const careerParts = (
     ? { saleVerdict: null, levelUp: () => NO_LEVEL_UP }
     : { saleVerdict: saleVerdictOf(db, save, placements), levelUp: squadLevelUp(db, save) };
 
+interface LoanBuild {
+  readonly db: EaDb;
+  readonly save: CareerSave | undefined;
+  readonly links: readonly EaDbRow[];
+  readonly curves: Curves | undefined;
+  readonly profile: ProfileMode;
+  readonly rows: readonly EaDbRow[];
+  readonly summaries: readonly Summary[];
+  readonly context: Context;
+}
+
+/**
+ * The loan verdicts of this build. The game judges today's player and squad in a profile too, so with
+ * one the players the score reads, the user's squad and the loan list, are rated again as of today.
+ */
+const loanVerdictsIn = (build: LoanBuild): ((player: Summary) => LoanVerdict | null) => {
+  const { db, save, links, curves, profile, rows, summaries, context } = build;
+  if (save === undefined) return () => null;
+  const { market, teams } = context;
+  const manager = careerManager(db, save);
+  const squad = new Set(
+    links
+      .filter((link) => num(link, "teamid") === manager.teamId)
+      .map((link) => num(link, "playerid")),
+  );
+  const isScored = (id: number) => squad.has(id) || market.loanListed.has(id);
+  const ratedToday = (): readonly Summary[] => {
+    const rate = rater(db, save, curves, { ...TODAY, loanedFrom: market.loanedFrom });
+    return rows
+      .filter((row) => isScored(num(row, "playerid")))
+      .map((row) => summary(row, { ...context, rate }));
+  };
+  const todayPlayers = profile.afterSigning || profile.atPeak ? ratedToday() : summaries;
+  const todayById = new Map(todayPlayers.map((player) => [player.id, player]));
+  const strength = squadStrengthOf(db, save, manager.teamId, todayPlayers);
+  const userPrestige = teams.get(manager.teamId)?.clubPrestige ?? 0;
+  return (player) =>
+    loanVerdictOf({
+      // Whether the game takes an offer for a player already on loan is unknown: no verdict for him.
+      saleVerdict: player.loanedFromId === null ? (context.saleVerdict?.(player.id) ?? null) : null,
+      loanListed: market.loanListed.has(player.id),
+      userPrestige,
+      clubPrestige: player.clubPrestige ?? 0,
+      managerPrestige: manager.prestige,
+      negotiator: manager.negotiator,
+      squadAverage: strength.average,
+      squadBest: strength.best,
+      overall: todayById.get(player.id)?.overall ?? player.overall,
+    });
+};
+
+/** The player rows the list shows: the fixed players and the youth the game places. */
+const placedPlayerRows = (
+  db: EaDb,
+  placed: readonly (readonly EaDbRow[])[],
+): readonly EaDbRow[] => {
+  const ids = new Set(placed.flat().map((row) => num(row, "playerid")));
+  return readTable(db, "players").filter(
+    (row) =>
+      num(row, "playerid") < SCOUT_CONFIG.youthPlayerIdStart || ids.has(num(row, "playerid")),
+  );
+};
+
 /**
  * Every player with his club and nationality; youth-pool players only when a team link, or the
  * save's youth academy, transfer list or shortlist, places them. With a save, links and stats come from it and ages are taken on its last game date.
@@ -388,21 +461,19 @@ export const buildPlayers = (
     ...careerParts(db, save, placements),
   };
   // The game keeps generated players out of the leagues until it places them (overall-rating.md, F2).
-  const placed = new Set(
-    [...links, ...academy, ...transferList, ...shortlist].map((row) => num(row, "playerid")),
-  );
-  const summaries = readTable(db, "players")
-    .filter(
-      (row) =>
-        num(row, "playerid") < SCOUT_CONFIG.youthPlayerIdStart || placed.has(num(row, "playerid")),
-    )
-    .map((row) => summary(row, context));
+  const rows = placedPlayerRows(db, [links, academy, transferList, shortlist]);
+  const summaries = rows.map((row) => summary(row, context));
   // A club's stars need its whole squad's OVRs; the summaries are this build's own, so they take the
   // stars and roles in place before withNameOrder freezes its copies.
   const [starsOf, rolesOf] = [clubStarsOf(summaries, links), rolesIn(db, save, links, summaries)];
+  const loanOf = loanVerdictsIn({ db, save, links, curves, profile, rows, summaries, context });
   return withNameOrder(
     summaries.map((player) =>
-      Object.assign(player, { clubStars: starsOf(player.clubId), ...rolesOf(player) }),
+      Object.assign(player, {
+        clubStars: starsOf(player.clubId),
+        ...rolesOf(player),
+        ...loanFields(loanOf(player)),
+      }),
     ),
   );
 };

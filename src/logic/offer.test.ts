@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseCareerSave } from "../data/career-save.ts";
 import { parseEaDb } from "../data/ea-db.ts";
-import { BONUS_PERCENTS, DEFAULT_CHOICE, offerContextOf, offerTerms } from "./offer.ts";
+import {
+  BONUS_PERCENTS,
+  DEFAULT_CHOICE,
+  offerContextOf,
+  offerTerms,
+  squadStrengthOf,
+} from "./offer.ts";
 import { buildPlayers } from "./players.ts";
 import { buildPlainSave, buildScoutDb, SCOUT_USER_TEAM_ID } from "./test-support/scout-db.ts";
 import type { OfferContext } from "./offer.ts";
@@ -231,6 +237,19 @@ describe("offerContextOf", () => {
       ["teamplayerlinks", [{ teamid: SCOUT_USER_TEAM_ID, playerid: 999_999, position: 3 }]],
     ]);
     expect(offerContextOf(db, unknown, buildPlayers(db, save)).squadAverage).toBe(0);
+  });
+
+  it("counts a player who retires after the season in the mean, not as the best", () => {
+    const db = parseEaDb(buildScoutDb());
+    const links = [1, 2, 3].map((playerid) => ({ teamid: 5, playerid, position: 33 }));
+    const bench = { positionCode: 25, overallByCode: [] };
+    const squad = [
+      { id: 1, overall: 80, retiring: true, ...bench },
+      { id: 2, overall: 70, retiring: false, ...bench },
+      { id: 3, overall: 60, retiring: false, ...bench },
+    ];
+    const save = new Map([["teamplayerlinks", links]]);
+    expect(squadStrengthOf(db, save, 5, squad)).toEqual({ average: 70, best: 70 });
   });
 
   // A goalkeeper's hands and a striker's finishing: his OVR in goal and up front differ.

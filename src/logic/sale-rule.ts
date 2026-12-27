@@ -27,6 +27,9 @@ const SALE_RULE = {
 /** Why the game refuses any offer for a player, whatever the fee. */
 export type SaleRefusal = "position" | "squad" | "rivals";
 
+/** A sale verdict: a refusal, "sells", a run-out contract (the club is not asked), or null. */
+export type SaleVerdict = SaleRefusal | "sells" | "expired" | null;
+
 interface ClubSquad {
   /** Every player linked to the club, those on loan at it included. */
   readonly size: number;
@@ -90,21 +93,22 @@ const rivalsOf = (db: EaDb, teamId: number): ReadonlySet<number> =>
   );
 
 /** The sale fields from the game's verdict on an offer for the player. */
-export const saleFields = (verdict: SaleRefusal | "sells" | null) => ({
-  clubWillSell: verdict === null ? null : verdict === "sells",
-  saleRefusal: verdict === null || verdict === "sells" ? null : verdict,
+export const saleFields = (verdict: SaleVerdict) => ({
+  clubWillSell: verdict === null ? null : verdict === "sells" || verdict === "expired",
+  saleRefusal:
+    verdict === "position" || verdict === "squad" || verdict === "rivals" ? verdict : null,
 });
 
 /**
  * For each player of another club in a career: why the game refuses any offer for him, or "sells"; null
- * without a club or in the user's own. A contract that has run out skips the club's refusals, as the game
- * does.
+ * without a club or in the user's own. A contract that has run out ("expired") skips the club's refusals,
+ * as the game does.
  */
 export const saleVerdictOf = (
   db: EaDb,
   save: CareerSave,
   placements: ReadonlyMap<number, Placement>,
-): ((playerId: number) => SaleRefusal | "sells" | null) => {
+): ((playerId: number) => SaleVerdict) => {
   const preferred = new Map(
     readTable(db, "players").map((row) => [num(row, "playerid"), num(row, "preferredposition1")]),
   );
@@ -135,7 +139,7 @@ export const saleVerdictOf = (
     const squad = club === undefined ? undefined : squads.get(club.team.id);
     if (club === undefined || squad === undefined || club.team.id === teamId) return null;
     if (lentOut.has(playerId)) return null;
-    if (num(club.link, "yearcontractvalidtil") <= seasonYear) return "sells";
+    if (num(club.link, "yearcontractvalidtil") <= seasonYear) return "expired";
     const refusal = squadRefusal(squad, preferred.get(playerId) ?? -1, club.team.leaguePrestige);
     return refusal ?? (rivals.has(club.team.id) ? "rivals" : "sells");
   };

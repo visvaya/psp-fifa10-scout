@@ -23,6 +23,15 @@ const daysSince1582 = (year: number, month: number, day: number): number =>
 
 const BORN_1989_07_10 = daysSince1582(1989, 7, 10);
 
+/** A team link of a reserve, who counts at his preferred position. */
+const link = (teamid: number, playerid: number, jerseynumber: number, year: number) => ({
+  teamid,
+  playerid,
+  jerseynumber,
+  position: 33,
+  yearcontractvalidtil: year,
+});
+
 const DB = parseEaDb(
   buildEaDb([
     table("leagues", [
@@ -95,11 +104,11 @@ const DB = parseEaDb(
     ]),
     // jscpd:ignore-end
     table("teamplayerlinks", [
-      { teamid: 9999, playerid: 158_023, jerseynumber: 1, yearcontractvalidtil: 2020 },
-      { teamid: 241, playerid: 158_023, jerseynumber: 10, yearcontractvalidtil: 2014 },
-      { teamid: 1369, playerid: 158_023, jerseynumber: 19, yearcontractvalidtil: 2014 },
-      { teamid: 241, playerid: 7, jerseynumber: 30, yearcontractvalidtil: 2011 },
-      { teamid: 5000, playerid: 8, jerseynumber: 4, yearcontractvalidtil: 2013 },
+      link(9999, 158_023, 1, 2020),
+      link(241, 158_023, 10, 2014),
+      link(1369, 158_023, 19, 2014),
+      link(241, 7, 30, 2011),
+      link(5000, 8, 4, 2013),
     ]),
     table("career_players_grown_attributes", [{ playerid: 0, potential_delta: 0 }]),
     flatCurves(),
@@ -128,10 +137,10 @@ const SAVE: CareerSave = new Map([
   [
     "teamplayerlinks",
     [
-      row({ teamid: 241, playerid: 158_023, jerseynumber: 10, yearcontractvalidtil: 2014 }),
-      row({ teamid: 1873, playerid: 7, jerseynumber: 9, yearcontractvalidtil: 2012 }),
-      row({ teamid: 1873, playerid: 400_002, jerseynumber: 40, yearcontractvalidtil: 2013 }),
-      row({ teamid: 111_259, playerid: 8, jerseynumber: 2, yearcontractvalidtil: 2005 }),
+      row(link(241, 158_023, 10, 2014)),
+      row(link(1873, 7, 9, 2012)),
+      row(link(1873, 400_002, 40, 2013)),
+      row(link(111_259, 8, 2, 2005)),
     ],
   ],
   ["career_youth_accademy", [row({ playerid: 400_001, dummy: 0 })]],
@@ -233,6 +242,8 @@ describe("buildPlayers from fifa.db", () => {
       shortlisted: false,
       clubWillSell: null,
       saleRefusal: null,
+      clubWillLoan: null,
+      loanVerdict: null,
       ...NO_FINANCE,
       ...NO_ROLES,
     });

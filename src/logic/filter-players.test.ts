@@ -51,6 +51,7 @@ const PLAYERS = [
     transferListed: true,
     shortlisted: true,
     clubWillSell: true,
+    clubWillLoan: true,
     loanListed: true,
   }),
 ];
@@ -222,6 +223,8 @@ describe("filterPlayers", () => {
     // Without a career (null) a player does not count as one his club will sell.
     expect(ids({ flags: { clubWillSell: true } })).toEqual([4]);
     expect(ids({ flags: { clubWillSell: false } })).toEqual([1, 2, 3]);
+    expect(ids({ flags: { clubWillLoan: true } })).toEqual([4]);
+    expect(ids({ flags: { clubWillLoan: false } })).toEqual([1, 2, 3]);
   });
 
   it("keeps players by the game's shortlist and the user's own list", () => {

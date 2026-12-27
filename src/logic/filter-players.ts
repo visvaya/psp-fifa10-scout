@@ -77,7 +77,8 @@ export type FlagKey =
   | "transferListed"
   | "loanListed"
   | "loaned"
-  | "clubWillSell";
+  | "clubWillSell"
+  | "clubWillLoan";
 export const FLAG_KEYS: readonly FlagKey[] = [
   ...TRAIT_NAMES,
   "nationalTeam",
@@ -86,6 +87,7 @@ export const FLAG_KEYS: readonly FlagKey[] = [
   "loanListed",
   "loaned",
   "clubWillSell",
+  "clubWillLoan",
 ];
 
 /** Which players by club: one can sign them in a career (with a club, free or a junior), with a club,
@@ -114,6 +116,7 @@ export const CAREER_FLAG_KEYS = [
   "loanListed",
   "loaned",
   "clubWillSell",
+  "clubWillLoan",
 ] as const satisfies readonly FlagKey[];
 
 /** The lists only a career save fills (roles.ts): without one every player has null. */
@@ -242,6 +245,7 @@ export const flagValue = (player: Player, flag: FlagKey): boolean | null => {
   if (flag === "nationalTeam") return player.nationalTeamId !== null;
   if (flag === "retiring") return player.retiring;
   if (flag === "clubWillSell") return player.clubWillSell;
+  if (flag === "clubWillLoan") return player.clubWillLoan;
   if (flag === "loaned") return player.loanedFromId !== null;
   if (flag === "loanListed") return player.loanListed;
   return flag === "transferListed" ? player.transferListed : player.traits.includes(flag);
