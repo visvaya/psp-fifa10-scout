@@ -274,18 +274,13 @@ export interface StuckSeason {
   readonly playerIds: readonly number[];
 }
 
-export interface RepairedSave {
+/** An unencrypted save's DATA.BIN and its PARAM.SFO. */
+export interface PlainSave {
   readonly dataBin: Uint8Array;
   readonly paramSfo: Uint8Array;
 }
 
 const CONTRACT_YEAR = "yearcontractvalidtil";
-
-const loanedPlayerIds = (db: EaDb, save: CareerSave): ReadonlySet<number> =>
-  new Set(careerList(db, save, "career_loaned_list").map((row) => num(row, "playerid")));
-
-const isSquadRow = (row: EaDbRow, teamId: number, loaned: ReadonlySet<number>): boolean =>
-  num(row, "teamid") === teamId && !loaned.has(num(row, "playerid"));
 
 interface RepairContext {
   readonly endYear: number;
@@ -295,26 +290,46 @@ interface RepairContext {
   readonly candidates: ReadonlyMap<number, number>;
 }
 
-const repairContext = (db: EaDb, { replaced, chunks }: ScannedSave): RepairContext => {
+const repairContext = (
+  db: EaDb,
+  { replaced, chunks }: ScannedSave,
+  retiring: ReadonlySet<number>,
+): RepairContext => {
   const { teamId } = careerManager(db, replaced);
-  const loaned = loanedPlayerIds(db, replaced);
-  const squad = effectiveRows(db, replaced, "teamplayerlinks").filter((row) =>
-    isSquadRow(row, teamId, loaned),
-  );
+  const loans = careerList(db, replaced, "career_loaned_list");
+  const loaned = new Set(loans.map((row) => num(row, "playerid")));
+  const inUserTeam = (row: EaDbRow): boolean => num(row, "teamid") === teamId;
+  /** Whether the row is a player the game can ask the user to renew: his own, and staying in football. */
+  const isRenewable = (row: EaDbRow): boolean =>
+    inUserTeam(row) && !loaned.has(num(row, "playerid")) && !retiring.has(num(row, "playerid"));
+  const team = effectiveRows(db, replaced, "teamplayerlinks").filter(inUserTeam);
+  const renewable = team.filter(isRenewable);
   const endYear = seasonStartDate(db, replaced).getUTCFullYear() + 1;
-  const stuck = squad.length > 0 && squad.every((row) => num(row, CONTRACT_YEAR) > endYear);
+  // The game shows its list of contracts, and hangs when it is empty, only when it counts someone: a
+  // player the user lent out, or one of the team who is on loan there or retires (not renewable).
+  const counted =
+    renewable.length < team.length || loans.some((row) => num(row, "oldteamid") === teamId);
+  const stuck =
+    counted && renewable.length > 0 && renewable.every((row) => num(row, CONTRACT_YEAR) > endYear);
   const chunk = chunks.get("teamplayerlinks");
   const candidates = new Map(
     (chunk?.storedRows ?? []).flatMap((row, index) =>
-      isSquadRow(row, teamId, loaned) ? [[num(row, "playerid"), index] as const] : [],
+      isRenewable(row) ? [[num(row, "playerid"), index] as const] : [],
     ),
   );
   return { endYear, stuck, chunk, candidates };
 };
 
-/** The looping season's patchable squad player ids, or null when the season does not loop. */
-export const careerStuckSeason = (db: EaDb, scanned: ScannedSave): StuckSeason | null => {
-  const context = repairContext(db, scanned);
+/**
+ * The looping season's patchable squad player ids (those who do not retire), or null when the
+ * season does not loop. `retiring` holds the player ids who retire after this season.
+ */
+export const careerStuckSeason = (
+  db: EaDb,
+  scanned: ScannedSave,
+  retiring: ReadonlySet<number>,
+): StuckSeason | null => {
+  const context = repairContext(db, scanned, retiring);
   return context.stuck ? { playerIds: [...context.candidates.keys()] } : null;
 };
 
@@ -324,12 +339,12 @@ export const careerStuckSeason = (db: EaDb, scanned: ScannedSave): StuckSeason |
  */
 export const repairCareerSave = (
   db: EaDb,
-  dataBin: Uint8Array,
-  paramSfo: Uint8Array,
+  { dataBin, paramSfo }: PlainSave,
   playerId: number,
-): RepairedSave => {
+  retiring: ReadonlySet<number>,
+): PlainSave => {
   const scanned = scanCareerSave(db, dataBin);
-  const context = repairContext(db, scanned);
+  const context = repairContext(db, scanned, retiring);
   const index = context.stuck ? context.candidates.get(playerId) : undefined;
   const { chunk } = context;
   if (index === undefined || chunk === undefined) {

@@ -65,30 +65,45 @@ interface LinkRow {
   readonly year: number;
 }
 
-const makeDb = (
-  links: readonly LinkRow[],
-  loaned: readonly number[] = [],
-): { bytes: Uint8Array; db: EaDb } => {
-  const bytes = buildEaDb([
-    MANAGER,
-    {
-      name: "teamplayerlinks",
-      u32: ["teamid", "playerid"],
-      bits: [...LINK_BITS],
-      recordSize: 12,
-      rows: links.map((link) => ({
-        u32: [link.teamid, link.playerid],
-        area: linkArea(link.year, (link.playerid % 90) + 1, link.playerid % 34),
-      })),
-    },
-    {
-      name: "career_loaned_list",
-      u32: ["playerid"],
-      rows: loaned.map((playerid) => ({ u32: [playerid], area: [] })),
-    },
-  ]);
-  return { bytes, db: parseEaDb(bytes) };
-};
+interface LoanRow {
+  readonly playerid: number;
+  readonly oldteamid: number;
+}
+
+const LENT_OUT_LINK: LinkRow = { teamid: 9, playerid: 30, year: 2005 };
+const LENT_OUT_LOAN: LoanRow = { playerid: 30, oldteamid: TEAM_ID };
+const NO_RETIRING: ReadonlySet<number> = new Set();
+
+const makeDb = (links: readonly LinkRow[], loans: readonly LoanRow[] = []): EaDb =>
+  parseEaDb(
+    buildEaDb([
+      MANAGER,
+      {
+        name: "teamplayerlinks",
+        u32: ["teamid", "playerid"],
+        bits: [...LINK_BITS],
+        recordSize: 12,
+        rows: links.map((link) => ({
+          u32: [link.teamid, link.playerid],
+          area: linkArea(link.year, (link.playerid % 90) + 1, link.playerid % 34),
+        })),
+      },
+      {
+        name: "career_loaned_list",
+        u32: ["playerid", "oldteamid"],
+        rows: loans.map((loan) => ({ u32: [loan.playerid, loan.oldteamid], area: [] })),
+      },
+    ]),
+  );
+
+const userLink = (playerid: number, year: number): LinkRow => ({
+  teamid: TEAM_ID,
+  playerid,
+  year,
+});
+
+const lentOutDb = (links: readonly LinkRow[]): EaDb =>
+  makeDb([...links, LENT_OUT_LINK], [LENT_OUT_LOAN]);
 
 const linksTable = (db: EaDb) => {
   const table = db.tables.get("teamplayerlinks");
@@ -126,80 +141,124 @@ const SFO = buildParamSfo([
   { key: "SAVEDATA_PARAMS", value: new Uint8Array([0x41, 0, 0, 0]) },
 ]);
 
+const stuckOf = (db: EaDb, bytes: Uint8Array, retiring: ReadonlySet<number> = NO_RETIRING) =>
+  careerStuckSeason(db, scanCareerSave(db, bytes), retiring);
+
+const rejectsRepair = (
+  db: EaDb,
+  dataBin: Uint8Array,
+  playerId: number,
+  retiring: ReadonlySet<number> = NO_RETIRING,
+): void => {
+  expect(() => repairCareerSave(db, { dataBin, paramSfo: SFO }, playerId, retiring)).toThrow(
+    /cannot be repaired/,
+  );
+};
+
 describe("careerStuckSeason", () => {
   it("does not call a squad contract ending in R+1 stuck", () => {
-    const { db } = makeDb([{ teamid: TEAM_ID, playerid: 10, year: 2010 }]);
+    const db = lentOutDb([userLink(10, 2010)]);
     const bytes = buildCareerSave([]);
-    const save = parseCareerSave(db, bytes);
-    expect(careerManager(db, save).teamId).toBe(TEAM_ID);
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
+    expect(careerManager(db, parseCareerSave(db, bytes)).teamId).toBe(TEAM_ID);
+    expect(stuckOf(db, bytes)).toBeNull();
   });
 
   it("reports a stuck squad without a patchable row as an empty list", () => {
-    const { db } = makeDb([{ teamid: TEAM_ID, playerid: 10, year: 2011 }]);
+    const db = lentOutDb([userLink(10, 2011)]);
     const bytes = buildCareerSave([]);
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [] });
-    expect(() => repairCareerSave(db, bytes, SFO, 10)).toThrow(/cannot be repaired/);
+    expect(stuckOf(db, bytes)).toEqual({ playerIds: [] });
+    rejectsRepair(db, bytes, 10);
   });
 
   it("does not call an empty squad stuck", () => {
-    const { db } = makeDb([]);
+    const db = makeDb([LENT_OUT_LINK], [LENT_OUT_LOAN]);
     const bytes = buildCareerSave([]);
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
+    expect(stuckOf(db, bytes)).toBeNull();
   });
 
   it("ignores loaned players in both the stuck check and the candidates", () => {
-    const { db } = makeDb(
-      [
-        { teamid: TEAM_ID, playerid: 10, year: 2011 },
-        { teamid: TEAM_ID, playerid: 20, year: 2005 },
-      ],
-      [20],
-    );
-    const rows = [
-      { teamid: TEAM_ID, playerid: 10, year: 2011 },
-      { teamid: TEAM_ID, playerid: 20, year: 2005 },
-    ];
-    const bytes = saveWithLinks(db, rows, fullBitmap(2));
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [10] });
-    expect(() => repairCareerSave(db, bytes, SFO, 20)).toThrow(/cannot be repaired/);
+    const links = [userLink(10, 2011), userLink(20, 2005)];
+    const db = makeDb(links, [{ playerid: 20, oldteamid: 2 }]);
+    const bytes = saveWithLinks(db, links, fullBitmap(2));
+    expect(stuckOf(db, bytes)).toEqual({ playerIds: [10] });
+    rejectsRepair(db, bytes, 20);
   });
 
   it("offers only squad rows in the save chunk, not fifa.db rows left by a partial bitmap", () => {
-    const { db } = makeDb([
-      { teamid: TEAM_ID, playerid: 10, year: 2011 },
-      { teamid: TEAM_ID, playerid: 20, year: 2011 },
-      { teamid: 9, playerid: 30, year: 2005 },
-    ]);
-    const bytes = saveWithLinks(db, [{ teamid: TEAM_ID, playerid: 10, year: 2012 }], [0x01]);
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toEqual({ playerIds: [10] });
-    expect(() => repairCareerSave(db, bytes, SFO, 20)).toThrow(/cannot be repaired/);
+    const db = lentOutDb([userLink(10, 2011), userLink(20, 2011)]);
+    const bytes = saveWithLinks(db, [userLink(10, 2012)], [0x01]);
+    expect(stuckOf(db, bytes)).toEqual({ playerIds: [10] });
+    rejectsRepair(db, bytes, 20);
   });
 
   it("reports null for a squad that is not stuck even when a row is patchable", () => {
-    const { db } = makeDb([{ teamid: TEAM_ID, playerid: 10, year: 2011 }]);
-    const bytes = saveWithLinks(db, [{ teamid: TEAM_ID, playerid: 10, year: 2010 }], fullBitmap(1));
-    expect(careerStuckSeason(db, scanCareerSave(db, bytes))).toBeNull();
-    expect(() => repairCareerSave(db, bytes, SFO, 10)).toThrow(/cannot be repaired/);
+    const db = lentOutDb([userLink(10, 2011)]);
+    const bytes = saveWithLinks(db, [userLink(10, 2010)], fullBitmap(1));
+    expect(stuckOf(db, bytes)).toBeNull();
+    rejectsRepair(db, bytes, 10);
+  });
+
+  it("does not call a season stuck when nothing is lent out or in, nobody retires and no contract ends", () => {
+    const db = makeDb([userLink(10, 2011)]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes)).toBeNull();
+  });
+
+  it("calls the season stuck when the user has lent a player out", () => {
+    const db = lentOutDb([userLink(10, 2011)]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes)).toEqual({ playerIds: [] });
+  });
+
+  it("calls the season stuck when a user squad link is a player on loan", () => {
+    const db = makeDb([userLink(10, 2011), userLink(20, 2005)], [{ playerid: 20, oldteamid: 2 }]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes)).toEqual({ playerIds: [] });
+  });
+
+  it("calls the season stuck when a squad player retires after it", () => {
+    const db = makeDb([userLink(10, 2011), userLink(20, 2011)]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes, new Set([20]))).toEqual({ playerIds: [] });
+  });
+
+  it("does not call a loan between two other clubs stuck", () => {
+    const db = makeDb([userLink(10, 2011), LENT_OUT_LINK], [{ playerid: 30, oldteamid: 2 }]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes)).toBeNull();
+  });
+
+  it("stays stuck when only a retiring player's contract ends and never offers him", () => {
+    const links = [userLink(10, 2011), userLink(20, 2010)];
+    const db = makeDb(links);
+    const bytes = saveWithLinks(db, links, fullBitmap(2));
+    const retiring = new Set([20]);
+    expect(stuckOf(db, bytes, retiring)).toEqual({ playerIds: [10] });
+    rejectsRepair(db, bytes, 20, retiring);
+  });
+
+  it("does not call a squad of only retiring players stuck", () => {
+    const db = makeDb([userLink(10, 2011)]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes, new Set([10]))).toBeNull();
+  });
+
+  it("does not call a lent-out season stuck when a renewable contract ends with it", () => {
+    const db = lentOutDb([userLink(10, 2010)]);
+    const bytes = buildCareerSave([]);
+    expect(stuckOf(db, bytes)).toBeNull();
   });
 });
 
 describe("repairCareerSave", () => {
   it("patches one row's contract to R+1 and clears only the SFO encryption flag", () => {
-    const { db } = makeDb([
-      { teamid: TEAM_ID, playerid: 10, year: 2011 },
-      { teamid: TEAM_ID, playerid: 20, year: 2011 },
-    ]);
-    const rows = [
-      { teamid: TEAM_ID, playerid: 10, year: 2012 },
-      { teamid: TEAM_ID, playerid: 20, year: 2011 },
-    ];
+    const db = lentOutDb([userLink(10, 2011), userLink(20, 2011)]);
+    const rows = [userLink(10, 2012), userLink(20, 2011)];
     const bytes = saveWithLinks(db, rows, fullBitmap(2));
     const originalBytes = bytes.slice();
     const originalSfo = SFO.slice();
-    const save = parseCareerSave(db, bytes);
-    const before = effectiveRows(db, save, "teamplayerlinks");
-    const repaired = repairCareerSave(db, bytes, SFO, 10);
+    const before = effectiveRows(db, parseCareerSave(db, bytes), "teamplayerlinks");
+    const repaired = repairCareerSave(db, { dataBin: bytes, paramSfo: SFO }, 10, NO_RETIRING);
 
     expect(bytes).toEqual(originalBytes);
     expect(SFO).toEqual(originalSfo);
@@ -233,18 +292,11 @@ describe("repairCareerSave", () => {
   });
 
   it("rejects a player id that is not in the save chunk", () => {
-    const { db } = makeDb([
-      { teamid: TEAM_ID, playerid: 10, year: 2011 },
-      { teamid: TEAM_ID, playerid: 20, year: 2011 },
-    ]);
-    const bytes = saveWithLinks(
-      db,
-      [
-        { teamid: TEAM_ID, playerid: 10, year: 2012 },
-        { teamid: TEAM_ID, playerid: 20, year: 2011 },
-      ],
-      fullBitmap(2),
+    const db = lentOutDb([userLink(10, 2011), userLink(20, 2011)]);
+    const rows = [userLink(10, 2012), userLink(20, 2011)];
+    const bytes = saveWithLinks(db, rows, fullBitmap(2));
+    expect(() => repairCareerSave(db, { dataBin: bytes, paramSfo: SFO }, 99, NO_RETIRING)).toThrow(
+      /cannot be repaired/,
     );
-    expect(() => repairCareerSave(db, bytes, SFO, 99)).toThrow(/cannot be repaired/);
   });
 });

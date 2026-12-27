@@ -5,7 +5,7 @@ import { pl } from "./typeset.ts";
 
 export const REPAIR_TEXT = {
   heading: pl`Koniec sezonu może się zawiesić`,
-  explanation: pl`W twoim klubie żaden kontrakt nie wygasa z końcem tego sezonu. W takiej karierze gra potrafi się zawiesić na końcu sezonu. Pomaga skrócenie kontraktu jednemu zawodnikowi: po sezonie gra zapyta, czy go odnowić.`,
+  explanation: pl`Żaden zawodnik twojego klubu, który zostaje w grze, nie ma kontraktu do końca tego sezonu. Do tego twój klub kogoś wypożyczył albo ktoś z kadry kończy karierę. W takiej karierze gra potrafi się zawiesić na końcu sezonu. Pomaga skrócenie kontraktu jednemu zawodnikowi: po sezonie gra zapyta, czy go odnowić.`,
   selectLabel: pl`Zawodnik, któremu skrócić kontrakt`,
   choosePlayer: pl`Wybierz zawodnika`,
   noCandidate: pl`Narzędzie nie znalazło w zapisie zawodnika, któremu może skrócić kontrakt.`,
