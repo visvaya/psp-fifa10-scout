@@ -60,6 +60,11 @@ What it does today:
   needs to succeed (fee, wage, contract length) or why the game would refuse any offer, for example
   when the club will not sell. Money shows in your career's currency or one you choose (pound, euro,
   dollar), with the game's rates and rounding.
+- In a career, shows whether a player's club may lend him to you, by the rule decoded from the game,
+  and why it would refuse.
+- Warns when the end of the season may hang the game (nobody's contract ends with it while you have
+  a loan or a retiring player), and prepares a repaired copy of the save: you pick one player whose
+  contract then ends this season. It works in PPSSPP; on a console it is not confirmed.
 - With a career save, can show every player outside your squad as he would be once signed: the game
   raises his potential by a fixed amount when he joins your squad, which can lift his OVR and peak
   too. The list, filters, sorting and card then use those values, his price is his value at your club
