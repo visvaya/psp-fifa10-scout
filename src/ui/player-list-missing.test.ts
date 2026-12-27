@@ -42,12 +42,18 @@ describe("a missing value in the list", () => {
 
 describe("a yes / no value in the list", () => {
   it("reads yes or no under the filter's name, a dash where a career does not tell", () => {
-    const player = testPlayer({ traits: ["leadership"], loanedFromId: null, clubWillSell: null });
+    const player = testPlayer({
+      traits: ["leadership"],
+      loanedFromId: null,
+      clubWillSell: null,
+      clubWillLoan: null,
+    });
     expect(columnLabel("leadership")).toBe(FLAG_LABELS.leadership);
     expect(columnText(player, "leadership", null)).toBe("tak");
     expect(columnText(player, "diver", null)).toBe("nie");
     expect(columnText(player, "loaned", null)).toBe("nie");
     expect(columnText(player, "clubWillSell", null)).toBe("–");
+    expect(columnText(player, "clubWillLoan", null)).toBe("–");
   });
 });
 

@@ -20,7 +20,10 @@ const SENTENCE = /^\S+(?:\s+\S+){3,}[.?]$/u;
  * Texts that may stay in sight: a refusal says no offer can succeed, an outcome rather than an
  * explanation, so it is not hidden behind a mark.
  */
-const STATUS_TEXTS: ReadonlySet<string> = new Set(Object.values(OFFER_TEXT.refusals));
+const STATUS_TEXTS: ReadonlySet<string> = new Set([
+  ...Object.values(OFFER_TEXT.refusals),
+  ...Object.values(OFFER_TEXT.loanRefusals),
+]);
 
 const ENTITIES: Readonly<Record<string, string>> = {
   "&amp;": "&",
@@ -60,6 +63,8 @@ const player = testPlayer({
   wage: 3000,
   shortlisted: true,
   saleRefusal: "squad",
+  loanVerdict: "weak-team",
+  clubWillLoan: false,
 });
 
 const html = renderToStaticMarkup(
@@ -88,6 +93,7 @@ describe("explanations on the card", () => {
       WARNING_TEXT.feeOverCap,
       WARNING_TEXT.wageOverCap,
       OFFER_TEXT.refusals.squad,
+      OFFER_TEXT.loanRefusals["weak-team"],
     ]) {
       expect(html).toContain(text);
     }

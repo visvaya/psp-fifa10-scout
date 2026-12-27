@@ -63,7 +63,7 @@ const DB = parseEaDb(
       ),
     ),
     table("teamplayerlinks", [
-      { teamid: 241, playerid: 1, jerseynumber: 1, yearcontractvalidtil: 2012 },
+      { teamid: 241, playerid: 1, jerseynumber: 1, position: 33, yearcontractvalidtil: 2012 },
     ]),
     ...["playerstats", "career_youth_accademy", "career_transfer_list"].map((name) => ({
       name,
@@ -79,7 +79,7 @@ const DB = parseEaDb(
 const row = (values: Readonly<Record<string, number | string>>): EaDbRow => Object.freeze(values);
 
 const link = (playerid: number, teamid: number, year: number): EaDbRow =>
-  row({ playerid, teamid, jerseynumber: playerid, yearcontractvalidtil: year });
+  row({ playerid, teamid, jerseynumber: playerid, position: 33, yearcontractvalidtil: year });
 
 const SAVE: CareerSave = new Map([
   [

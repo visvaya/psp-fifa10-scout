@@ -125,6 +125,9 @@ export const OfferFacts = (props: {
       {player.saleRefusal === null ? null : (
         <p className="help">{OFFER_TEXT.refusals[player.saleRefusal]}</p>
       )}
+      {player.loanVerdict === "double-offer" || player.loanVerdict === "weak-team" ? (
+        <p className="help">{OFFER_TEXT.loanRefusals[player.loanVerdict]}</p>
+      ) : null}
     </section>
   );
 };

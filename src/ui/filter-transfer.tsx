@@ -26,7 +26,9 @@ export const transferSection = (
     />
     {range("contractYearsLeft")}
     {career
-      ? (["transferListed", "loanListed", "loaned", "clubWillSell"] as const).map(flag)
+      ? (["transferListed", "loanListed", "loaned", "clubWillSell", "clubWillLoan"] as const).map(
+          flag,
+        )
       : null}
   </Section>
 );
