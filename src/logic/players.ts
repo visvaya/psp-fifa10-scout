@@ -373,14 +373,13 @@ const loanVerdictsIn = (build: LoanBuild): ((player: Summary) => LoanVerdict | n
       .map((link) => num(link, "playerid")),
   );
   const isScored = (id: number) => squad.has(id) || market.loanListed.has(id);
-  const today = {
-    ...context,
-    rate: rater(db, save, curves, { ...TODAY, loanedFrom: market.loanedFrom }),
+  const ratedToday = (): readonly Summary[] => {
+    const rate = rater(db, save, curves, { ...TODAY, loanedFrom: market.loanedFrom });
+    return rows
+      .filter((row) => isScored(num(row, "playerid")))
+      .map((row) => summary(row, { ...context, rate }));
   };
-  const todayPlayers =
-    profile.afterSigning || profile.atPeak
-      ? rows.filter((row) => isScored(num(row, "playerid"))).map((row) => summary(row, today))
-      : summaries;
+  const todayPlayers = profile.afterSigning || profile.atPeak ? ratedToday() : summaries;
   const todayById = new Map(todayPlayers.map((player) => [player.id, player]));
   const strength = squadStrengthOf(db, save, manager.teamId, todayPlayers);
   const userPrestige = teams.get(manager.teamId)?.clubPrestige ?? 0;
