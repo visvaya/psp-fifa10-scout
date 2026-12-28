@@ -64,6 +64,35 @@ export const gameNamesOf = (table: ReadonlyMap<number, string>, ids: NameIds): G
   }),
 });
 
+/**
+ * The names of one language with `over` laid over `known` field by field: a name of `over` wins over
+ * the one for its key, and a field or key `over` lacks keeps `known`'s.
+ */
+export const mergeGameNames = (known: GameNames, over: Partial<GameNames>): GameNames => ({
+  teams: { ...known.teams, ...over.teams },
+  leagues: { ...known.leagues, ...over.leagues },
+  countries: { ...known.countries, ...over.countries },
+  positions: { ...known.positions, ...over.positions },
+  positionNames: { ...known.positionNames, ...over.positionNames },
+});
+
+/**
+ * The loaded languages in place of the known ones, the other known ones kept. The language of an
+ * attached file is laid over the known one, because the file can lack names the disc has.
+ */
+export const mergeGameLanguages = (
+  known: GameLanguages,
+  loaded: GameLanguages,
+  attached: string | null,
+): GameLanguages => {
+  const languages = { ...known, ...loaded };
+  if (attached === null) return languages;
+  const [before, names] = [known[attached], loaded[attached]];
+  return before === undefined || names === undefined
+    ? languages
+    : { ...languages, [attached]: mergeGameNames(before, names) };
+};
+
 /** A position's abbreviation in the game language, else the game's English name. */
 export const abbreviationIn = (names: GameNames | null, code: number): string =>
   names?.positions[code] ?? positionOf(code).name;

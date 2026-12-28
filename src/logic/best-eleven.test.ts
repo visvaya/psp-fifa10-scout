@@ -135,6 +135,28 @@ describe("bestEleven", () => {
     expect(bestEleven([left, back], [5, 17]).slots.map((slot) => slot.playerId)).toEqual([3, 2]);
   });
 
+  it("puts a left-footed natural right back at right back in both slot orders", () => {
+    const rightBack = {
+      id: 1,
+      valueAt: () => 70,
+      fitAt: fitOf({ positionCode: 3, preferredFoot: "left" }),
+    };
+    const other = {
+      id: 2,
+      valueAt: () => 70,
+      fitAt: fitOf({ positionCode: 5, preferredFoot: "right" }),
+    };
+    for (const codes of [
+      [3, 7],
+      [7, 3],
+    ]) {
+      const placed = bestEleven([rightBack, other], codes).slots.find(
+        (slot) => slot.playerId === rightBack.id,
+      );
+      expect(placed?.code).toBe(3);
+    }
+  });
+
   it("never lets the fit outweigh a point of value", () => {
     const natural = { id: 1, ...fitted(70, { positionCode: 5, preferredFoot: "right" }) };
     const better = { id: 2, valueAt: (code: number) => (code === 5 ? 71 : 60), fitAt: () => 0 };

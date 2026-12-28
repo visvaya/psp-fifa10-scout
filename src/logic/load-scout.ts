@@ -22,7 +22,7 @@ import { MAX_SFO_BYTES } from "../data/param-sfo.ts";
 import { MAX_DATA_BIN_BYTES, readSaveData } from "../data/read-save-data.ts";
 import { SaveFormatError } from "../data/save-format-error.ts";
 import type { SaveFormatErrorKind } from "../data/save-format-error.ts";
-import { gameNamesOf } from "./game-names.ts";
+import { gameNamesOf, mergeGameNames } from "./game-names.ts";
 import type { GameLanguages, NameIds } from "./game-names.ts";
 import { readCurves } from "./overall-rating.ts";
 import type { Curves } from "./overall-rating.ts";
@@ -189,19 +189,10 @@ const idsOf = (db: EaDb): NameIds => {
   };
 };
 
-/** The names of the disc image's languages, or of the attached file. */
+/** The names of the disc image's languages, with the attached file laid over them. */
 const readLanguages = async (db: EaDb, { game, locale }: LoadInput): Promise<GameLanguages> => {
   const ids = await atStage("game", () => idsOf(db));
-  if (locale !== undefined) {
-    return atStage("locale", async () => {
-      const table = readLocale(
-        await bytesOf(locale.loc, MAX_LOC_BYTES),
-        await bytesOf(locale.idx, MAX_IDX_BYTES),
-      );
-      return { [locale.code]: gameNamesOf(table, ids) };
-    });
-  }
-  return atStage("game", async () => {
+  const disc = await atStage("game", async () => {
     const files = await readIsoLocales(game.read, game.size);
     if (files === null) return {};
     const { cgexport } = files;
@@ -217,6 +208,19 @@ const readLanguages = async (db: EaDb, { game, locale }: LoadInput): Promise<Gam
         return [code, gameNamesOf(table, ids)];
       }),
     );
+  });
+  if (locale === undefined) return disc;
+  return atStage("locale", async () => {
+    const table = readLocale(
+      await bytesOf(locale.loc, MAX_LOC_BYTES),
+      await bytesOf(locale.idx, MAX_IDX_BYTES),
+    );
+    const names = gameNamesOf(table, ids);
+    const known = disc[locale.code];
+    return {
+      ...disc,
+      [locale.code]: known === undefined ? names : mergeGameNames(known, names),
+    };
   });
 };
 
@@ -312,8 +316,9 @@ export const pickLocaleFiles = <T extends { readonly name: string }>(
   files: readonly T[],
 ): LocaleFiles<T> | null => {
   const idx = files.find((file) => file.name.toLowerCase() === "string.idx");
-  const loc = files.find((file) => file.name.toLowerCase().endsWith(".loc"));
-  return idx === undefined || loc === undefined
+  const locs = files.filter((file) => file.name.toLowerCase().endsWith(".loc"));
+  const loc = locs[0];
+  return idx === undefined || loc === undefined || locs.length > 1
     ? null
     : { code: loc.name.slice(0, -".loc".length).toLowerCase(), loc, idx };
 };

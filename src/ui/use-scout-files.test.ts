@@ -6,6 +6,7 @@ import {
   done,
   failed,
   gameFile,
+  localeFiles,
   openSession,
   saveFiles,
   storedCareer,
@@ -84,6 +85,48 @@ describe("createSession", () => {
     expect(waiting.unusedSave).toBe(true);
     session.forgetSave();
     expect(actions.reduce(scoutReducer, initialScoutState).unusedSave).toBe(false);
+  });
+
+  it("keeps the missing save message when the load ends without any save picked", async () => {
+    const note = {
+      playerId: 7,
+      text: "notatka",
+      name: "Player 7",
+      changedAt: "2026-11-05T10:00:00.000Z",
+    };
+    const backend = memoryBackend();
+    await backend.set("notes", { schemaVersion: 1, value: [note] });
+    const { session, actions, reply } = await openSession(backend);
+    session.pickGame(gameFile());
+    session.pickSave(saveFiles(1).slice(0, 1));
+    reply(done(1));
+    const before = { ...initialScoutState, filters: { text: "a" }, notes: [note] };
+    const state = actions.reduce(scoutReducer, before);
+    expect(state.error).toEqual({ stage: "save", kind: "missing-file" });
+    expect(state.filters).toEqual(before.filters);
+    expect(state.notes).toEqual(before.notes);
+    expect(state.gameName).toBe("game.iso");
+  });
+
+  it("keeps the missing save message when a load without the forgotten save ends", async () => {
+    const { session, actions, reply } = await openSession(await storedCareer(1));
+    reply(done(1));
+    session.forgetSave();
+    session.pickSave(saveFiles(2).slice(0, 1));
+    reply(done(2));
+    const state = actions.reduce(scoutReducer, initialScoutState);
+    expect(state.loading).toBeNull();
+    expect(state.error).toEqual({ stage: "save", kind: "missing-file" });
+  });
+
+  it("keeps the missing save message when a language is picked while a save waits for a game", async () => {
+    const { session, actions } = await openSession();
+    session.pickSave(saveFiles(1));
+    session.pickSave(saveFiles(2).slice(0, 1));
+    session.pickLocale(localeFiles());
+    const state = actions.reduce(scoutReducer, initialScoutState);
+    expect(state.unusedSave).toBe(true);
+    expect(state.error).toEqual({ stage: "save", kind: "missing-file" });
   });
 });
 

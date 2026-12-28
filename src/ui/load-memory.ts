@@ -146,7 +146,7 @@ const afterFailure = (picked: Picked, error: LoadError): Failed => {
     if (game === undefined) return { picked, again: null };
     const { game: _failed, save: _moved, ...rest } = picked;
     if (save) return { picked: { ...rest, laterSave: save }, again: null };
-    return { picked: rest, again: rest.locale === undefined ? null : error };
+    return { picked: rest, again: rest.locale === undefined && save !== null ? null : error };
   }
   if (save) {
     const { save: _failed, ...rest } = picked;

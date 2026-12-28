@@ -262,6 +262,21 @@ describe("the game", () => {
     expect(posted).toHaveLength(1);
   });
 
+  it("loads the shown game again without its save when the loading game fails after the save is removed", async () => {
+    const { session, posted, actions, reply } = await openCareer();
+    session.pickGame(gameFile("other.iso"));
+    session.forgetSave();
+    reply(failed(3, "game"));
+    expect(posted).toHaveLength(4);
+    expect(new Uint8Array((await posted.at(-1)?.game.arrayBuffer()) ?? new ArrayBuffer(0))).toEqual(
+      Uint8Array.of(9),
+    );
+    expect(posted.at(-1)?.save).toBeUndefined();
+    reply(done(4));
+    const state = actions.reduce(scoutReducer, initialScoutState);
+    expect(state.loading).toBeNull();
+  });
+
   it("of a superseded load is neither stored nor loaded again", async () => {
     const { session, posted, reply, stored } = await openSession();
     session.pickGame(gameFile("a.iso"));
