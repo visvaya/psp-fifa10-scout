@@ -225,6 +225,7 @@ const OpenCard = (props: {
 
 type GameList = NonNullable<ReturnType<typeof useGameNames>["list"]>;
 type ScoutFiles = ReturnType<typeof useScoutFiles>;
+type Club = { readonly myTeamId: number; readonly career: CareerSummary };
 
 /** The start screen: the files and their description. */
 const StartView = (props: {
@@ -259,7 +260,7 @@ const GameView = (props: {
   offline: boolean;
   wide: boolean;
   scroll: ListScroll;
-  club: { readonly myTeamId: number; readonly career: CareerSummary } | null;
+  club: Club | null;
   dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
   const { state, list, positionNames, language, files, offline, wide, scroll, club, dispatch } =
@@ -283,7 +284,7 @@ const GameView = (props: {
       <WatchlistView
         watchlist={state.watchlist}
         players={list.players}
-        career={club !== null}
+        career={state.career !== null}
         dispatch={dispatch}
       />
     );
@@ -321,7 +322,7 @@ const AppFrame = (props: {
   language: string | null;
   wide: boolean;
   scroll: ListScroll;
-  club: { readonly myTeamId: number; readonly career: CareerSummary } | null;
+  club: Club | null;
   navigation: JSX.Element | null;
 }): JSX.Element => (
   <GameImages pack={props.state.graphics} approximate={props.state.approximatePortraits === true}>
@@ -364,6 +365,9 @@ const useViewHeadingFocus = (view: ScoutState["view"]): void => {
   useEffect(() => {
     if (previousView.current === view) return;
     previousView.current = view;
+    const active = document.activeElement;
+    const lost = active === null || active === document.body || !active.isConnected;
+    if (!lost && active.closest("nav") === null) return;
     document.querySelector<HTMLElement>("main .view-heading")?.focus();
   }, [view]);
 };
@@ -379,8 +383,8 @@ export const App = (props: { registering: Promise<UpdatableRegistration> | null 
   useStoredState(state, files);
   useSignedList(state, files.requestSigned);
   useViewHeadingFocus(state.view);
-  const club =
-    state.myTeamId !== null && state.career !== null
+  const club: Club | null =
+    state.myTeamId !== null && state.career !== null && state.career.formations.length > 0
       ? { myTeamId: state.myTeamId, career: state.career }
       : null;
   const navigation =

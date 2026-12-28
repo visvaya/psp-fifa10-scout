@@ -28,8 +28,9 @@ const succeed = (
     attachedLanguage: null,
   });
 
-const withCareer = () =>
-  succeed(scoutReducer(initialScoutState, loadStarted(1)), 1, 5, TEST_CAREER);
+const CAREER = { ...TEST_CAREER, formationCodes: [0], formations: [[0]] };
+
+const withCareer = () => succeed(scoutReducer(initialScoutState, loadStarted(1)), 1, 5, CAREER);
 
 const withPlayers = () => succeed(scoutReducer(initialScoutState, loadStarted(1)), 1, null);
 
@@ -43,13 +44,14 @@ describe("the view a state can show", () => {
       expect(changeView(initialScoutState, view)).toBe("start");
   });
 
-  it("shows every player view once players load, and the club only with a career", () => {
+  it("shows every player view once players load, and the club only with a career that has formations", () => {
     const players = withPlayers();
     for (const view of ["start", "list", "notes", "watchlist"] as const)
       expect(changeView(players, view)).toBe(view);
     expect(changeView(players, "club")).toBe("list");
     expect(changeView(succeed(players, 1, 5), "club")).toBe("list");
-    expect(changeView(succeed(players, 1, null, TEST_CAREER), "club")).toBe("list");
+    expect(changeView(succeed(players, 1, null, CAREER), "club")).toBe("list");
+    expect(changeView(succeed(players, 1, 5, TEST_CAREER), "club")).toBe("list");
     expect(changeView(withCareer(), "club")).toBe("club");
   });
 });
@@ -75,10 +77,12 @@ describe("changing the view", () => {
     expect(club.view).toBe("club");
     const loaded = succeed(scoutReducer(club, loadStarted(2)), 2, null);
     expect(loaded.view).toBe("list");
-    // A career in the loaded game keeps the club view; the stored game still opens the list.
-    const again = succeed(scoutReducer(club, loadStarted(3)), 3, 5, TEST_CAREER);
+    // A career with formations in the loaded game keeps the club view; the stored game opens the list.
+    const again = succeed(scoutReducer(club, loadStarted(3)), 3, 5, CAREER);
     expect(again.view).toBe("club");
-    const restored = succeed(scoutReducer(club, loadStarted(4, true)), 4, 5, TEST_CAREER);
+    const noFormations = succeed(scoutReducer(club, loadStarted(4)), 4, 5, TEST_CAREER);
+    expect(noFormations.view).toBe("list");
+    const restored = succeed(scoutReducer(club, loadStarted(5, true)), 5, 5, CAREER);
     expect(restored.view).toBe("list");
   });
 });

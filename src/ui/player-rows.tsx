@@ -427,9 +427,6 @@ const showFocusedLabel = (
   header.scrollTo({ left: list.scrollLeft, behavior: "instant" });
 };
 
-const usePhoneRows = (props: Pick<ListProps, "players" | "initialOffset">) =>
-  useRows(props.players.length, ROW_HEIGHT_REM.list, props.initialOffset);
-
 const useFittedRows = (frameRef: RefObject<HTMLDivElement | null>): void => {
   // Rows come and go as the list scrolls down: each new one fits its name too.
   useLayoutEffect(() => {
@@ -444,8 +441,8 @@ export const PlayerCards = (
   const { players, ratingCode, sort, watchedIds, alwaysPortraits, dispatch } = props;
   const { columns, labels, layout } = usePhoneColumns(props);
   const headerRef = useRef<HTMLDivElement>(null);
-  const { scrollRef, items, before, after } = usePhoneRows(props);
-  const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
+  const rows = useRows(players.length, ROW_HEIGHT_REM.list, props.initialOffset);
+  const { frameRef, rowsRef } = useFollowedEdges(rows.scrollRef);
   useFittedRows(frameRef);
   return (
     <div ref={frameRef} className="phone-list">
@@ -457,11 +454,11 @@ export const PlayerCards = (
         sort={sort}
         dispatch={dispatch}
         onLabelFocus={(label) => {
-          showFocusedLabel(label, scrollRef.current, headerRef.current);
+          showFocusedLabel(label, rows.scrollRef.current, headerRef.current);
         }}
       />
       <div
-        ref={scrollRef}
+        ref={rows.scrollRef}
         className="scroll phone-scroll"
         onScroll={(event) => {
           const list = event.currentTarget;
@@ -474,9 +471,9 @@ export const PlayerCards = (
         <ol
           ref={rowsRef}
           className="player-rows"
-          style={{ ...layout, paddingTop: before, paddingBottom: after }}
+          style={{ ...layout, paddingTop: rows.before, paddingBottom: rows.after }}
         >
-          {items.map((item) => {
+          {rows.items.map((item) => {
             const player = players[item.index];
             if (player === undefined) return null;
             return (

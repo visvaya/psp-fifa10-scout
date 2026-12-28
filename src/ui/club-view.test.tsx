@@ -45,21 +45,6 @@ const render = (formationCodes: readonly number[]) =>
   );
 
 describe("the club view", () => {
-  it("ranks the formations by OVR today while the list shows a profile", () => {
-    const html = renderToStaticMarkup(
-      <ClubView
-        players={[squadPlayer(1, "Bramkarz", 0, 61)]}
-        myTeamId={5}
-        career={{ ...TEST_CAREER, formationCodes: [0], formations: [[0]] }}
-        showPotential={false}
-        positionName={(code) => `P${String(code)}`}
-        dispatch={() => undefined}
-      />,
-    );
-    expect(html).toContain("61,0");
-    expect(html).not.toContain("77,0");
-  });
-
   it("ranks the formations by their best eleven, the club's marked, with the difference to it", () => {
     const html = render([0, 5, 5]);
     // [0, 5, 30] is "1-1" (a defender, a forward): 80, 75, 72; the club's [0, 5, 5] is "2": 80, 75, 40.

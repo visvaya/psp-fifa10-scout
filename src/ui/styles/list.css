@@ -45,6 +45,8 @@
 }
 
 .scroll {
+  /* Sorting moves rows: the browser must not scroll after the one it showed. */
+  overflow-anchor: none;
   /* Contains the rows' absolutely positioned screen reader labels; without it they extend the page. */
   position: relative;
   flex: 1;

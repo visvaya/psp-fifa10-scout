@@ -18,19 +18,15 @@ const ICON_PATHS = {
 
 export type IconName = keyof typeof ICON_PATHS;
 
-/** One decorative icon; its size comes from a class or from `size`, which sets width and height. */
-export const Icon = (props: {
-  readonly name: IconName;
-  readonly size?: number;
-  readonly className?: string;
-}): JSX.Element => (
+/** One decorative icon; `size` sets its width and height. */
+export const Icon = (props: { readonly name: IconName; readonly size: number }): JSX.Element => (
   <svg
-    className={props.className}
     aria-hidden="true"
     viewBox="0 0 256 256"
     fill="currentColor"
     focusable="false"
-    {...(props.size === undefined ? {} : { width: props.size, height: props.size })}
+    width={props.size}
+    height={props.size}
   >
     <path d={ICON_PATHS[props.name]} />
   </svg>

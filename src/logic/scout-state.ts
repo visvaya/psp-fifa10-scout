@@ -136,15 +136,16 @@ export interface ScoutState extends Preferences, SigningState {
   readonly repair: RepairState;
 }
 
-/**
- * The view that can show with these players and career: without players only the start view, the club
- * only with a career, and the list stands in for the club when a load takes the career away.
- */
 type ViewState = Pick<ScoutState, "players" | "myTeamId" | "career">;
+/**
+ * The view that can show with these players and career: the club only with a career's formations; the
+ * list stands in for it when a load takes the career away.
+ */
 const settledView = (view: ScoutView, state: ViewState): ScoutView => {
   if (state.players === null) return "start";
-  if (view === "club" && (state.myTeamId === null || state.career === null)) return "list";
-  return view;
+  const hasClub =
+    state.myTeamId !== null && state.career !== null && state.career.formations.length > 0;
+  return view === "club" && !hasClub ? "list" : view;
 };
 
 /** Null goes back to the career's currency. */

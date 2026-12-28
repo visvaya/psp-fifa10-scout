@@ -163,6 +163,10 @@
   padding-bottom: 0;
 }
 
+.app:has(> .tabs) .view {
+  padding-bottom: var(--space-4);
+}
+
 @media (forced-colors: active) {
   .topbar {
     border: 1px solid CanvasText;
@@ -174,7 +178,6 @@
 
   .nav > button[aria-current="page"],
   .tabs > button[aria-current="page"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    border: 2px solid Highlight;
   }
 }

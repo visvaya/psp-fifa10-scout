@@ -121,15 +121,19 @@ const ElevenList = (props: {
   dispatch: Dispatch<ScoutAction>;
 }) => {
   const slots = [...props.formation.slots].sort((one, other) => byGameOrder(one.code, other.code));
+  // A formation can hold a code twice (two centre-backs as one code): its place among that code keys it.
+  const places = new Map<number, number>();
+  const keyed = slots.map((slot) => {
+    const place = places.get(slot.code) ?? 0;
+    places.set(slot.code, place + 1);
+    return { slot, key: `${String(slot.code)}-${String(place)}` };
+  });
   return (
     <section aria-labelledby={ELEVEN_TITLE_ID}>
       <h3 id={ELEVEN_TITLE_ID}>{CLUB_TEXT.eleven(props.formation.name)}</h3>
       <ol className="eleven-list">
-        {slots.map((slot) => (
-          // A formation can hold a code twice (two centre-backs as one code): its place keys the slot.
-          <li
-            key={`${String(slot.code)}-${String(slot.playerId ?? "none")}-${String(slots.indexOf(slot))}`}
-          >
+        {keyed.map(({ slot, key }) => (
+          <li key={key}>
             <SlotPlayer {...props} slot={slot} />
           </li>
         ))}

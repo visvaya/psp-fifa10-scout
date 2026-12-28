@@ -64,25 +64,59 @@ const keepsListPlace = async (page: Page) => {
   return { before, after: await firstVisiblePlayer(page), offset };
 };
 
-test.describe("navigation, wide", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test("keeps the sort and scroll place across views", async ({ page }) => {
-    const place = await keepsListPlace(page);
-    expect(place.after).toBe(place.before);
-    expect(place.offset).toBeGreaterThan(0);
+/** Scrolls down, sorts by another column, visits the notes and returns: offset and first row stay. */
+const keepsListPlaceAfterSort = async (page: Page) => {
+  await loadDatabase(page);
+  const sortBy = page.getByLabel("Sortuj według");
+  const scroll = page.locator(".scroll");
+  await scroll.evaluate((element) => {
+    element.scrollTo(0, 700);
   });
-});
+  const offset = await scroll.evaluate((element) => element.scrollTop);
+  expect(offset).toBeGreaterThan(0);
+  await sortBy.selectOption("age");
+  await expect(sortBy).toHaveValue("age");
+  const sortMark = page.locator(
+    'thead th[aria-sort="ascending"], .player-rows-header [data-sort="ascending"]',
+  );
+  await expect(sortMark).toContainText("Wiek");
+  const afterSort = await firstVisiblePlayer(page);
+  expect(afterSort).not.toBeNull();
+  await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBe(offset);
 
-test.describe("navigation, phone", () => {
-  test.use(PHONE);
+  await openView(page, "Notatki");
+  await expect(
+    viewRegion(page, "Notatki").getByRole("heading", { name: "Notatki", level: 2 }),
+  ).toBeFocused();
+  await openView(page, "Zawodnicy");
+  await expect(page.locator("#results-title")).toBeFocused();
+  await expect(sortBy).toHaveValue("age");
+  await expect.poll(async () => firstVisiblePlayer(page)).toBe(afterSort);
+  await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBe(offset);
+  return { afterSort, offset };
+};
 
-  test("keeps the sort and scroll place across views", async ({ page }) => {
-    const place = await keepsListPlace(page);
-    expect(place.after).toBe(place.before);
-    expect(place.offset).toBeGreaterThan(0);
+const NAVIGATION_VIEWPORTS = [
+  ["wide", { viewport: { width: 1280, height: 800 } }],
+  ["phone", PHONE],
+] as const;
+
+for (const [name, options] of NAVIGATION_VIEWPORTS) {
+  test.describe(`navigation, ${name}`, () => {
+    test.use(options);
+
+    test("keeps the sort and scroll place across views", async ({ page }) => {
+      const place = await keepsListPlace(page);
+      expect(place.after).toBe(place.before);
+      expect(place.offset).toBeGreaterThan(0);
+    });
+
+    test("keeps the scroll place when the result changes before another view", async ({ page }) => {
+      const place = await keepsListPlaceAfterSort(page);
+      expect(place.offset).toBeGreaterThan(0);
+    });
   });
-});
+}
 
 /** The page's own width and the main area fit; a view inside main does not scroll sideways either. */
 const sidewaysOf = (page: Page) =>
