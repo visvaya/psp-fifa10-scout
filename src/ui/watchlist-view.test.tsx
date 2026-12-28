@@ -32,25 +32,32 @@ const render = (overrides: Partial<Parameters<typeof WatchlistView>[0]> = {}) =>
   );
 
 describe("the wish list view", () => {
-  it("shows a player's face, position, age, club and OVR with the remove icon named", () => {
+  it("shows a player's face, position, age, club and OVR, and no remove button", () => {
     const html = render();
     expect(html).toContain('class="item"');
     expect(html).toContain('class="face"');
     expect(html).toContain("Jan Piłkarz");
     expect(html).toContain('<span class="position position-attack">RS</span>');
     expect(html).toContain("24");
-    expect(html).toContain("Wisła Kraków");
+    // The club has a line of its own under the position and age.
+    expect(html).toMatch(/24[^<]*<\/span><\/div><div class="item-sub">.*Wisła Kraków/u);
     expect(html).toContain('<span class="rating rating-good">74</span>');
-    expect(html).toContain('aria-label="Usuń z twojej listy: Jan Piłkarz"');
+    expect(html).not.toContain("Usuń z twojej listy");
     expect(html).not.toContain("Pokaż listę");
-    expect(html).not.toContain("Szczyt OVR");
+    expect(html).not.toContain("Szczyt");
   });
 
-  it("shows the peak beside the OVR with the potential, and marks the open player", () => {
+  it("shows the peak after the OVR with the potential, each under its label, and marks the open player", () => {
     const html = render({ showPotential: true, openPlayerId: 1 });
-    expect(html).toContain("Szczyt OVR");
+    expect(html).toContain(">Szczyt</span>");
     expect(html).toContain('<span class="rating rating-high">80</span>');
     expect(html).toContain('class="item item-open"');
+  });
+
+  it("shows a peak equal to the OVR too", () => {
+    const html = render({ showPotential: true, players: [{ ...PLAYER, peak: PLAYER.overall }] });
+    expect(html.match(/<span class="rating rating-good">74<\/span>/gu)).toHaveLength(2);
+    expect(html).toContain(">Szczyt</span>");
   });
 
   it("keeps the stored id of a player the database lacks and still removes him", () => {

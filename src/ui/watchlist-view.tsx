@@ -22,16 +22,21 @@ import { WATCHLIST_TEXT } from "./text-watchlist.ts";
 
 const LISTS = ["tool", "game"] as const;
 
-/** The player's position, age, club crest and club under his name. */
+/** Under the player's name: his position and age, then his club with its crest. */
 const PlayerLine = ({ player }: { readonly player: Player }): JSX.Element => (
-  <div className="item-sub">
-    <PositionName code={player.positionCode} name={player.positionName} />
-    <span>{TEXT.years(player.age)}</span> <GameImage image={crestOf(player.clubId)} />
-    <span className="cut">{clubText(player)}</span>
-  </div>
+  <>
+    <div className="item-sub">
+      <PositionName code={player.positionCode} name={player.positionName} />
+      <span>{TEXT.years(player.age)}</span>
+    </div>
+    <div className="item-sub">
+      <GameImage image={crestOf(player.clubId)} />
+      <span className="cut">{clubText(player)}</span>
+    </div>
+  </>
 );
 
-/** The OVR badge, and with the potential shown the peak's. */
+/** The OVR, and with the potential shown the peak, each under its label. */
 const Ratings = ({
   player,
   showPotential,
@@ -40,18 +45,19 @@ const Ratings = ({
   readonly showPotential: boolean;
 }): JSX.Element => (
   <span className="item-badges">
-    <span className="visually-hidden">{TEXT.columns.overall}</span>
+    <span className="card-line-label">{TEXT.columns.overall}</span>
     <AttributeValue value={player.overall} />
     {showPotential && player.peak !== null ? (
       <>
-        <span className="visually-hidden">{TEXT.card.peak}</span>
+        <span className="card-line-label">{TEXT.columns.peak}</span>
         <AttributeValue value={player.peak} />
       </>
     ) : null}
   </span>
 );
 
-/** One row of a list: face, name, player details and OVR, with the remove button on the own list. */
+/** One row of a list: face, name, player details and OVR. A player the database lacks has no card to
+ * take him off the own list, so his row there has a remove button. */
 const WatchRow = (props: {
   readonly id: number;
   readonly player: Player | undefined;
@@ -89,7 +95,7 @@ const WatchRow = (props: {
       {player === undefined ? null : (
         <Ratings player={player} showPotential={props.showPotential} />
       )}
-      {onRemove === null ? null : (
+      {player !== undefined || onRemove === null ? null : (
         <button
           type="button"
           className="icon"
@@ -98,7 +104,7 @@ const WatchRow = (props: {
             onRemove(id);
           }}
         >
-          <Icon name="star" size={20} className="star" />
+          <Icon name="trash" size={20} />
         </button>
       )}
     </li>

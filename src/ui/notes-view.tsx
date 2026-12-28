@@ -18,7 +18,7 @@ import { MessageBox } from "./message-box.tsx";
 const NoteBody = ({ note }: { readonly note: PlayerNote }): JSX.Element => (
   <>
     <div className="note-line">{NOTES_TEXT.preview(notePreview(note.text))}</div>
-    <time className="note-date" dateTime={note.changedAt}>
+    <time className="card-line-label" dateTime={note.changedAt}>
       {NOTES_TEXT.changed(note.changedAt)}
     </time>
   </>
