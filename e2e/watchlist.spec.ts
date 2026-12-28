@@ -63,7 +63,7 @@ test.describe("own watchlist", () => {
     await expect(page.getByRole("button", { name: /^Paweł Brożek/u })).toHaveAccessibleName(
       "Paweł Brożek na twojej liście w narzędziu",
     );
-    await expect(page.locator(".watch-mark")).toHaveCount(1);
+    await expect(page.locator(".mark.star")).toHaveCount(1);
     // Without a career there is no game shortlist to choose.
     await expect(page.getByRole("radio", { name: "w grze" })).toHaveCount(0);
   });
@@ -122,7 +122,7 @@ test.describe("own watchlist in the table", () => {
     await name.click();
     await page.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
     await page.keyboard.press("Escape");
-    await expect(name.locator(".watch-mark")).toBeVisible();
+    await expect(name.locator(".mark.star")).toBeVisible();
     const overflow = await name.evaluate((element) => element.scrollWidth - element.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

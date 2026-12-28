@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { effectiveColumns, isKeyAvailable, tableColumns } from "./columns.ts";
 import { phoneColumns } from "./phone-columns.ts";
 
+const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
 const TABLE = {
   ratingCode: null,
   showPotential: false,
@@ -9,7 +10,6 @@ const TABLE = {
   priced: false,
   projected: false,
 } as const;
-const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
 const PLAIN = {
   showPotential: false,
   ratingCode: null,
@@ -18,26 +18,18 @@ const PLAIN = {
 } as const;
 
 describe("tableColumns", () => {
-  it("lists the lead columns, OVR, the details and the standard attributes", () => {
+  it("lists the columns of the design order: name, position, age, OVR, club and country", () => {
     expect(tableColumns(TABLE)).toEqual([
       "name",
-      "age",
       "positionCode",
+      "age",
       "overall",
       "clubName",
-      "leagueName",
       "nationalityName",
-      "contractEndYear",
-      "sprintspeed",
-      "dribbling",
-      "shortpassing",
-      "finishing",
-      "tackling",
-      "reactions",
     ]);
   });
 
-  it("adds the position rating, potential and peaks, ranged attributes first, and the price", () => {
+  it("adds the position rating after OVR, the potential and peak, ranged attributes and the price", () => {
     const columns = tableColumns({
       ratingCode: 5,
       showPotential: true,
@@ -45,22 +37,21 @@ describe("tableColumns", () => {
       priced: true,
       projected: true,
     });
-    expect(columns.slice(0, 12)).toEqual([
+    expect(columns).toEqual([
       "name",
-      "age",
       "positionCode",
+      "age",
       "overall",
       "positionRating",
       "ratingGain",
-      "positionPeak",
       "potential",
       "peak",
+      "positionPeak",
       "dribbling",
+      "price",
       "clubName",
-      "leagueName",
+      "nationalityName",
     ]);
-    expect(columns).toContain("price");
-    expect(columns.filter((column) => column === "dribbling")).toHaveLength(1);
   });
 
   it("shows the peak at a position only with a position, the potential shown and a career", () => {
@@ -69,6 +60,8 @@ describe("tableColumns", () => {
     expect(tableColumns({ ...all, ratingCode: null })).not.toContain("positionPeak");
     expect(tableColumns({ ...all, showPotential: false })).not.toContain("positionPeak");
     expect(tableColumns({ ...all, projected: false })).not.toContain("positionPeak");
+    expect(tableColumns({ ...all, showPotential: false })).not.toContain("peak");
+    expect(tableColumns({ ...all, projected: false })).not.toContain("peak");
   });
 });
 
@@ -88,7 +81,7 @@ describe("effectiveColumns", () => {
     expect(columns).not.toContain("dribbling");
     // Shown ones follow the automatic columns, in the order they were turned on.
     expect(columns.slice(-2)).toEqual(["height", "weight"]);
-    expect(columns).toContain("sprintspeed");
+    expect(columns).toContain("clubName");
   });
 
   it("does the same for the phone rows, which never carry the name", () => {

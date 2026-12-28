@@ -1,17 +1,20 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Dispatch, JSX } from "react";
-import { effectiveColumns, isKeyAvailable, tableColumns } from "../logic/columns.ts";
+import { pickerColumns, PHONE_SORTS } from "../logic/column-picker.ts";
+import { effectiveColumns, tableColumns } from "../logic/columns.ts";
+import type { KeyContext } from "../logic/columns.ts";
 import { filterPlayers, peakField, rangedAttributes } from "../logic/filter-players.ts";
 import { phoneColumns } from "../logic/phone-columns.ts";
 import type { Player } from "../logic/players.ts";
 import { effectiveFilters } from "../logic/effective-filters.ts";
 import { shownCurrency } from "../logic/currency.ts";
 import { activeFilters } from "../logic/filter-changes.ts";
-import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
-import { SORTABLE_KEYS, sortPlayers } from "../logic/sort-players.ts";
+import type { ScoutAction, ScoutFilters, ScoutSort, ScoutState } from "../logic/scout-state.ts";
+import { sortPlayers } from "../logic/sort-players.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { watchedIds } from "../logic/watchlist.ts";
 import type { WatchEntry } from "../logic/watchlist.ts";
+import { ColumnPicker } from "./column-picker.tsx";
 import { FilterChips } from "./filter-chips.tsx";
 import { TIE_RULES } from "../logic/best-peak.ts";
 import { FilterForm } from "./filter-form.tsx";
@@ -23,11 +26,14 @@ import { columnLabel, PlayerTable, RESULTS_TITLE_ID } from "./player-list.tsx";
 import { PlayerCards } from "./player-rows.tsx";
 import { ratingAbbreviation } from "./position-name.tsx";
 import { NAV_TEXT } from "./text-navigation.ts";
+import { COLUMN_TEXT } from "./text-columns.ts";
 import { TEXT } from "./text.ts";
 import { useFontLoads } from "./use-font-loads.ts";
 
 /** Wait before announcing a count, so typing in the search does not speak at every key. */
 const ANNOUNCE_DELAY_MS = 600;
+
+const NO_PINS: readonly SortKey[] = [];
 
 const ResultCount = ({ count }: { count: number }) => {
   const [announced, setAnnounced] = useState("");
@@ -49,49 +55,29 @@ const ResultCount = ({ count }: { count: number }) => {
   );
 };
 
-const SortControls = ({
-  state,
-  ratingName,
-  dispatch,
-}: {
-  state: ScoutState;
-  ratingName: string | null;
-  dispatch: Dispatch<ScoutAction>;
-}) => (
-  <div className="sort-controls">
-    <label className="field inline">
-      <span>{TEXT.sortBy}</span>
-      <select
-        value={state.sort.key}
-        onChange={(event) => {
-          const key = SORTABLE_KEYS.find((item) => item === event.currentTarget.value);
-          if (key !== undefined) dispatch({ type: "sort-changed", key });
-        }}
-      >
-        {SORTABLE_KEYS.filter((key) =>
-          isKeyAvailable(key, {
-            showPotential: state.showPotential,
-            ratingCode: state.filters.positionRating?.code ?? null,
-            career: state.myTeamId !== null,
-            afterSigning: state.afterSigning === true,
-          }),
-        ).map((key) => (
-          <option key={key} value={key}>
-            {columnLabel(peakField(key, state.filters.peakAtBest === true), ratingName)}
-          </option>
-        ))}
-      </select>
-    </label>
-    <button
-      type="button"
-      className="button"
-      onClick={() => {
-        dispatch({ type: "sort-changed", key: state.sort.key });
-      }}
-    >
-      {state.sort.direction === "ascending" ? TEXT.sortAscending : TEXT.sortDescending}
-    </button>
-  </div>
+/** Phone: the orders no column head offers; it reads "Sortuj" while a column sorts. */
+const PhoneSort = ({ sort, dispatch }: { sort: ScoutSort; dispatch: Dispatch<ScoutAction> }) => (
+  <select
+    aria-label={COLUMN_TEXT.sort}
+    value={
+      PHONE_SORTS.find(({ key, direction }) => key === sort.key && direction === sort.direction)
+        ?.id ?? ""
+    }
+    onChange={(event) => {
+      const choice = PHONE_SORTS.find(({ id }) => id === event.currentTarget.value);
+      if (choice !== undefined)
+        dispatch({ type: "sort-changed", key: choice.key, direction: choice.direction });
+    }}
+  >
+    <option value="" disabled hidden>
+      {COLUMN_TEXT.sort}
+    </option>
+    {PHONE_SORTS.map(({ id }) => (
+      <option key={id} value={id}>
+        {COLUMN_TEXT.phoneSorts[id]}
+      </option>
+    ))}
+  </select>
 );
 
 const NoMatches = ({ dispatch }: { dispatch: Dispatch<ScoutAction> }) => (
@@ -99,7 +85,7 @@ const NoMatches = ({ dispatch }: { dispatch: Dispatch<ScoutAction> }) => (
     <p>{TEXT.noMatches}</p>
     <button
       type="button"
-      className="button"
+      className="button primary"
       onClick={() => {
         dispatch({ type: "filters-reset" });
       }}
@@ -170,13 +156,14 @@ const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean
           ranges,
           sortKey: sort.key,
         });
-    const effective = effectiveColumns(automatic, columns, {
+    const context: KeyContext = {
       showPotential,
       ratingCode,
       career: myTeamId !== null,
       afterSigning: afterSigning === true,
-    });
-    return { columns: effective, automatic };
+    };
+    const effective = effectiveColumns(automatic, columns, context);
+    return { columns: effective, automatic, picker: pickerColumns(context) };
   }, [
     wide,
     showPotential,
@@ -202,6 +189,8 @@ const PhoneButton = (props: { state: ScoutState; form: JSX.Element }) => (
     {props.form}
   </DialogButton>
 );
+
+const hasFilters = (filters: ScoutFilters): boolean => activeFilters(filters).length > 0;
 
 interface ListViewProps {
   readonly state: ScoutState;
@@ -235,30 +224,59 @@ const useResultsView = (props: {
   return { shownColumns, ratingCode, ratingName, List, fontLoads };
 };
 
-/** The list's toolbar: the phone's filter button, the sort controls and the result count. */
-const ResultsToolbar = (props: {
+/** Above the table: the count, "Wyczyść filtry" while a filter is set, the phone's filters and sort, "Kolumny". */
+const ResultsBar = (props: {
   readonly state: ScoutState;
   readonly wide: boolean;
   readonly form: JSX.Element;
-  readonly ratingName: string | null;
+  readonly sort: ScoutSort;
+  readonly columns: readonly SortKey[];
+  readonly automatic: readonly SortKey[];
+  readonly picker: readonly SortKey[];
+  readonly label: (column: SortKey) => string;
   readonly count: number;
   readonly dispatch: Dispatch<ScoutAction>;
-}): JSX.Element => (
-  <div className="toolbar">
-    {props.wide ? null : <PhoneButton state={props.state} form={props.form} />}
-    <SortControls state={props.state} ratingName={props.ratingName} dispatch={props.dispatch} />
-    <ResultCount count={props.count} />
-  </div>
-);
+}): JSX.Element => {
+  const { state, wide, form, sort, columns, automatic, picker, label, count, dispatch } = props;
+  return (
+    <div className="results-bar">
+      <ResultCount count={count} />
+      {hasFilters(state.filters) ? (
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            dispatch({ type: "filters-reset" });
+          }}
+        >
+          {TEXT.resetFilters}
+        </button>
+      ) : null}
+      {wide ? null : <PhoneButton state={state} form={form} />}
+      {wide ? null : <PhoneSort sort={sort} dispatch={dispatch} />}
+      <ColumnPicker
+        keys={picker}
+        shown={columns}
+        automatic={automatic}
+        pinned={state.pinnedColumns ?? NO_PINS}
+        label={label}
+        wide={wide}
+        dispatch={dispatch}
+      />
+    </div>
+  );
+};
 
 interface ListResultsProps extends ListViewProps {
   readonly form: JSX.Element;
   readonly columns: readonly SortKey[];
+  readonly automatic: readonly SortKey[];
+  readonly picker: readonly SortKey[];
 }
 
-/** The filtered and sorted list with its toolbar; the filter form opens from it on phones. */
-const ListResults = (props: ListResultsProps): JSX.Element => {
-  const { state, players, collator, positionName, wide, form, columns, scroll, dispatch } = props;
+/** The shown players and the list view for them: their columns, api and scroll place. */
+const useShownList = (props: ListResultsProps) => {
+  const { state, players, collator, positionName, wide, columns, scroll } = props;
   const { visible, sort, atBest } = useVisiblePlayers(players, state, collator);
   const watched = useWatchedIds(state.watchlist);
   const { initialOffset, rememberScroll } = useListScrollPlace(scroll, visible);
@@ -269,16 +287,58 @@ const ListResults = (props: ListResultsProps): JSX.Element => {
     positionName,
     wide,
   });
+  const label = useCallback(
+    (column: SortKey) => columnLabel(column, ratingName, shownCurrency(state)),
+    [ratingName, state],
+  );
+  const listProps = {
+    players: visible,
+    allPlayers: players,
+    sort,
+    columns: shownColumns,
+    ratingCode,
+    ratingName,
+    currency: shownCurrency(state),
+    watchedIds: watched,
+    openPlayerId: state.openPlayerId,
+    pinnedColumns: state.pinnedColumns ?? NO_PINS,
+    alwaysPortraits: state.alwaysPortraits === true,
+    initialOffset,
+    onScrollOffset: rememberScroll,
+    dispatch: props.dispatch,
+  };
+  return {
+    visible,
+    sort,
+    watched,
+    shownColumns,
+    ratingCode,
+    ratingName,
+    List,
+    fontLoads,
+    label,
+    listProps,
+  };
+};
+
+/** The filtered and sorted list with its bar above; the filter form opens from it on phones. */
+const ListResults = (props: ListResultsProps): JSX.Element => {
+  const { state, players, positionName, wide, form, columns, automatic, picker, dispatch } = props;
+  const { visible, sort, List, fontLoads, label, listProps } = useShownList(props);
   return (
     <section className="results" aria-labelledby={RESULTS_TITLE_ID}>
       <h2 id={RESULTS_TITLE_ID} className="visually-hidden view-heading" tabIndex={-1}>
         {NAV_TEXT.players}
       </h2>
-      <ResultsToolbar
+      <ResultsBar
         state={state}
         wide={wide}
         form={form}
-        ratingName={ratingName}
+        sort={sort}
+        columns={columns}
+        automatic={automatic}
+        picker={picker}
+        label={label}
         count={visible.length}
         dispatch={dispatch}
       />
@@ -293,21 +353,7 @@ const ListResults = (props: ListResultsProps): JSX.Element => {
       {visible.length === 0 ? (
         <NoMatches dispatch={dispatch} />
       ) : (
-        <List
-          key={fontLoads}
-          players={visible}
-          allPlayers={players}
-          sort={sort}
-          columns={shownColumns}
-          ratingCode={ratingCode}
-          ratingName={ratingName}
-          currency={shownCurrency(state)}
-          watchedIds={watched}
-          alwaysPortraits={state.alwaysPortraits === true}
-          initialOffset={initialOffset}
-          onScrollOffset={rememberScroll}
-          dispatch={dispatch}
-        />
+        <List key={fontLoads} {...listProps} />
       )}
     </section>
   );
@@ -315,7 +361,7 @@ const ListResults = (props: ListResultsProps): JSX.Element => {
 
 export const ListView = (props: ListViewProps): JSX.Element => {
   const { state, players, collator, positionName, wide, dispatch } = props;
-  const { columns, automatic } = useColumns(state, players, wide);
+  const { columns, automatic, picker } = useColumns(state, players, wide);
   const form = (
     <>
       <FilterSets sets={state.filterSets ?? []} dispatch={dispatch} />
@@ -345,7 +391,7 @@ export const ListView = (props: ListViewProps): JSX.Element => {
           {form}
         </aside>
       ) : null}
-      <ListResults {...props} form={form} columns={columns} />
+      <ListResults {...props} form={form} columns={columns} automatic={automatic} picker={picker} />
     </div>
   );
 };

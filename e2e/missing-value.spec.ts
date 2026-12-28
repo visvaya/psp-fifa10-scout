@@ -44,7 +44,7 @@ test.describe("phone", () => {
 
   test("marks a missing value in the rows with the same dash and name", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
+    await page.getByRole("button", { name: /^Filtry/u }).click();
     const dialog = page.getByRole("dialog", { name: "Filtry" });
     await showGoals(page, dialog, "brozek");
     await dialog.getByRole("button", { name: "Zamknij" }).click();
@@ -55,7 +55,7 @@ test.describe("phone", () => {
     await expect(row).toHaveAccessibleName(/Gole\sw\slidze brak danych$/u);
     await expectNoAxeViolations(page);
     // A zero stays a zero.
-    await page.getByRole("button", { name: "Filtry" }).click();
+    await page.getByRole("button", { name: /^Filtry/u }).click();
     await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill("gracz numer 1");
     await dialog.getByRole("button", { name: "Zamknij" }).click();
     await expect(

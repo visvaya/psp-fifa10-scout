@@ -21,32 +21,11 @@
   flex-direction: column;
 }
 
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-}
-
-.sort-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.count {
-  margin: 0 0 0 auto;
-  color: var(--color-muted);
-}
-
 .empty {
   padding: var(--space-5) var(--space-4);
 }
 
 .scroll {
-  /* Sorting moves rows: the browser must not scroll after the one it showed. */
-  overflow-anchor: none;
   /* Contains the rows' absolutely positioned screen reader labels; without it they extend the page. */
   position: relative;
   flex: 1;
@@ -54,12 +33,129 @@
   overflow: auto;
   /* No bounce at the edges (iOS Safari), sideways as well as down. */
   overscroll-behavior: none;
+  /* Sorting moves rows: the browser must not scroll after the one it showed. */
+  overflow-anchor: none;
   scrollbar-gutter: stable;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   border-top: 1px solid var(--color-line);
 }
 
-/* Wide table */
+/* Above the table: the count, the reset link, the phone's filters and sort, "Kolumny". Its panel hangs
+   from the bar, not from its button, which may wrap to the left edge of a phone. */
+.results-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.count {
+  margin: 0 auto 0 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+  font-weight: 700;
+}
+
+.columns-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.columns-panel {
+  position: absolute;
+  margin: 0;
+  min-width: 0;
+  z-index: 5;
+  top: calc(100% - var(--space-1));
+  right: var(--space-4);
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: min(70vh, 24rem);
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 12px 30px rgb(16 40 26 / 0.18);
+}
+
+.column-option,
+.column-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.column-check {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.column-check input {
+  flex: none;
+  margin: 0;
+}
+
+.pin-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  color: var(--color-muted);
+}
+
+.pin-button[aria-pressed="true"] {
+  background: var(--color-selected);
+  color: var(--color-accent);
+}
+
+/* The marks before a face: the own list's star above the game's shortlist. */
+.marks {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 1rem;
+}
+
+.who .marks,
+.player-row-text .marks {
+  order: -1;
+}
+
+.mark {
+  width: 1rem;
+  height: 1rem;
+}
+
+.mark path {
+  fill: currentColor;
+  stroke: none;
+}
+
+.mark.star {
+  color: var(--color-accent);
+}
+
+.mark.wish {
+  color: var(--color-game-list);
+}
+
+/* Wide table: a white sheet with a green head and rows of 48 px. */
+.table-scroll {
+  margin: 0 var(--space-4) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  /* The head's green also over the scrollbar's gutter, which no cell covers. */
+  background: linear-gradient(var(--color-table-head) 2.375rem, var(--color-surface) 0);
+}
+
 .players {
   width: 100%;
   border-collapse: separate;
@@ -71,50 +167,133 @@
   table-layout: fixed;
 }
 
-.players thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
-}
-
 .players th,
 .players td {
-  height: 2.5rem;
+  height: 3rem;
   padding: 0 var(--space-2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   text-align: left;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line-row);
 }
 
-.players tbody th {
-  font-weight: 400;
+.players thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 2.375rem;
+  border: 0;
+  background: var(--color-table-head);
+  color: var(--color-accent-ink);
 }
 
-/* A name longer than its column ends with an ellipsis, like the other cells. */
-.players .link-button {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: middle;
+/* The label starts where the rows' faces do, after the marks. */
+.players thead th:first-child {
+  padding-left: calc(var(--space-2) + 1.625rem);
 }
 
-.players .num {
+.players thead th[aria-sort] {
+  background: var(--color-table-head-sorted);
+}
+
+.players thead .sort-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2.375rem;
+  padding: 0;
+}
+
+.players .sort {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  width: 9px;
+  height: 16px;
+  margin-top: -8px;
+  opacity: 0;
+}
+
+.players th.n .sort {
+  right: auto;
+  left: var(--space-1);
+}
+
+.players th[aria-sort] .sort,
+.players .sort-button:is(:hover, :focus-visible) .sort {
+  opacity: 1;
+}
+
+.players .sort path {
+  opacity: 0.38;
+}
+
+.players th[aria-sort="ascending"] .sort .up,
+.players th[aria-sort="descending"] .sort .down {
+  opacity: 1;
+  fill: var(--color-sort-mark);
+}
+
+.players .m {
+  text-align: center;
+}
+
+.players .n {
   text-align: right;
 }
 
-/* Phone rows */
-/* The labels and the list, with the scroll state that player-rows.tsx sets on it. */
+.players tr.spacer > td {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.players tbody tr:hover > * {
+  background: var(--color-row-hover);
+}
+
+.players tbody tr.row-open > * {
+  background: var(--color-row-open);
+}
+
+.players tbody tr.row-open > th {
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+.players .who {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0;
+}
+
+.players .who-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A face: 44 by 39 in the table, 35 by 31 in the phone's pinned first column. */
+.portrait-slot {
+  display: block;
+  flex: none;
+  width: 2.75rem;
+  height: 2.4375rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-portrait-bg);
+  overflow: hidden;
+}
+
+/* Phone table: the same rows, scrolling sideways under the pinned first column. */
 .phone-list {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  /* The labels and about two rows (4rem each) even when the toolbar and the filters above take the
-     screen (enlarged text on a narrow phone): the page scrolls to them instead of the list showing none. */
+  /* The head and about two rows (3.625rem each) even when the controls above take the screen. */
   min-height: 12rem;
 }
 
@@ -123,38 +302,11 @@
 .phone-list[data-more]::after {
   content: "";
   position: absolute;
-  top: 0;
-  right: var(--phone-scrollbar, 0px);
-  bottom: 0;
+  inset: 0 var(--phone-scrollbar, 0px) 0 auto;
   z-index: 2;
-  /* Always this wide and strong until the list reaches its end (owner, 2026-11-05); at rest the name
-     column leaves this room, so the columns beside the name show clear of it. */
   width: var(--space-5);
-  background: linear-gradient(to right, transparent, var(--color-bg) var(--space-2));
+  background: linear-gradient(90deg, transparent, var(--color-bg) 8px);
   pointer-events: none;
-}
-
-.phone-list[data-more]::before {
-  content: "›";
-  content: "›" / "";
-  position: absolute;
-  top: 0;
-  right: var(--phone-scrollbar, 0px);
-  z-index: 3;
-  /* The mark alone, whatever the fade under it: a small box at the edge, no background of its own. */
-  width: var(--space-4);
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
-  text-align: right;
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-sm);
-  font-weight: 600;
-  pointer-events: none;
-}
-
-/* Scrolled sideways: a line where the columns go under the kept name, as at a frozen column. */
-[data-scrolled] :is(.player-row-text, .player-rows-grid > :first-child) {
-  box-shadow: inset -1px 0 0 var(--color-line);
 }
 
 .player-rows {
@@ -164,45 +316,76 @@
   list-style: none;
 }
 
-/* A row is a grid shared with the header: the name, then one column per number. The list scrolls
-   sideways when the columns do not fit; the name stays at the left. */
+/* A row is a grid shared with the header: the pinned first cell, then one column per value. */
 .player-row {
   display: grid;
   grid-template-columns: var(--phone-columns);
-  align-items: center;
-  column-gap: var(--space-2);
   width: 100%;
-  height: 4rem;
+  height: 3.625rem;
   padding: 0 var(--space-4) 0 0;
   border: 0;
-  border-bottom: 1px solid var(--color-line);
-  background: none;
+  border-bottom: 1px solid var(--color-line-row);
+  background: var(--color-surface);
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
 .player-row-text {
   position: sticky;
   left: 0;
   z-index: 1;
-  display: grid;
-  min-width: 0;
-  /* The room of its column, less how far the list has scrolled, down to the least width: the name narrows
-     as the columns slide out from under it. */
-  width: max(var(--phone-name-least), calc(var(--phone-name) - var(--phone-scroll, 0px)));
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
   height: 100%;
-  align-content: center;
-  /* As much room on the right as on the left, so the text never runs into the column's edge. */
-  padding-inline: var(--space-4);
-  background: var(--color-bg);
+  padding: 0 var(--space-2);
+  /* No shadow at the pinned column, only the line between it and the columns scrolling under it. */
+}
+
+.player-row-text,
+.player-row-cell.pinned {
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-line);
+}
+
+.player-row-text .portrait-slot {
+  width: 2.1875rem;
+  height: 1.9375rem;
+}
+
+.player-row-name-col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .player-row-cell,
-.column-label {
+.player-rows-grid > * {
+  min-width: 0;
+  padding: 0 var(--space-1);
   overflow: hidden;
-  text-align: center;
+  white-space: nowrap;
+  border: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.player-row-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.player-row-cell.n {
+  justify-content: flex-end;
+}
+
+.player-row-cell.pinned {
+  position: sticky;
+  z-index: 1;
 }
 
 .player-row-name,
@@ -216,30 +399,6 @@
   font-weight: 600;
 }
 
-/* Its middle at a capital letter's, as the game's images (.game-image). */
-.portrait-slot {
-  display: inline-block;
-  width: var(--portrait-slot-width);
-  height: var(--portrait-slot-height);
-  margin-right: var(--space-1);
-  border-radius: var(--radius-sm);
-  background: var(--color-portrait-bg);
-  overflow: hidden;
-  vertical-align: middle;
-}
-
-@supports (vertical-align: 1cap) {
-  .portrait-slot {
-    vertical-align: calc(0.5cap - var(--portrait-slot-height) / 2);
-  }
-}
-
-/* The list and its labels measure widths in cqw, as their own width without a scrollbar. */
-.phone-scroll,
-.player-rows-header {
-  container-type: inline-size;
-}
-
 .player-row-name-short {
   display: none;
 }
@@ -251,15 +410,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .has-initial[data-swap="short"] > .player-row-name-short {
-    animation: name-fade 150ms ease-out;
-  }
-
-  .has-initial[data-swap="full"] > .player-row-name-full {
-    animation: name-fade 150ms ease-out;
-  }
-
-  /* player-rows.tsx sets data-swap a or b in turn when the line under a name loses or regains a part. */
+  .has-initial[data-swap="short"] > .player-row-name-short,
+  .has-initial[data-swap="full"] > .player-row-name-full,
   .player-row-meta[data-swap="a"] {
     animation: name-fade 150ms ease-out;
   }
@@ -288,75 +440,74 @@
 }
 
 .player-row-meta {
+  margin-top: 3px;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-sm);
+  line-height: 1.25rem;
 }
 
-/* Labels over the phone rows' numbers, outside the scroller so they stay put vertically; they follow the
-   list sideways (player-rows.tsx), and the gutter keeps them aligned where scrollbars take space. */
+/* The labels and the list measure widths in cqw, as their own width without a scrollbar. */
+.phone-scroll,
+.player-rows-header {
+  container-type: inline-size;
+}
+
+/* The green head of the phone table, outside the scroller so it stays put vertically; the labels follow
+   the list sideways (player-rows.tsx), and the gutter keeps them aligned where scrollbars take space. */
 .player-rows-header {
   overflow: hidden;
   scrollbar-gutter: stable;
-  color: var(--color-muted);
+  background: var(--color-table-head);
+  color: var(--color-accent-ink);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-sm);
+  line-height: 2.75rem;
   font-weight: 600;
-  white-space: nowrap;
-}
-
-/* The padding on the cells, so the name's line runs the labels' full height. */
-.player-rows-grid > * {
-  padding-block: var(--space-1);
 }
 
 .player-rows-grid {
   display: grid;
   grid-template-columns: var(--phone-columns);
   width: var(--phone-width);
-  column-gap: var(--space-2);
   padding-right: var(--space-4);
 }
 
-/* Over the names, so the labels scrolled past them go under it, as the numbers do. */
-/* The players' label starts where the names do (more specific than the labels' shared reset). */
-.player-rows-grid > .name-label {
-  overflow: hidden;
-  padding-left: var(--space-4);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.player-rows-grid > :first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  width: max(var(--phone-name-least), calc(var(--phone-name) - var(--phone-scroll, 0px)));
-  background: var(--color-bg);
-}
-
-/* The labels sort by their column: buttons that look like the labels, with the sorted one's mark. */
-:is(.column-label, .name-label) {
-  min-width: 0;
-  padding-inline: 0;
-  border: 0;
-  background: none;
+.player-rows-grid > * {
+  height: 2.75rem;
+  background: var(--color-table-head);
   color: inherit;
   font: inherit;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  outline-offset: -2px;
 }
 
-/* The marks mirror TEXT.sortMark (text.ts), which the phone labels' widths are measured with. */
-:is(.column-label, .name-label)[data-sort="descending"]::after {
-  content: " ▼";
-  content: " ▼" / "";
+.player-rows-grid > .pinned {
+  position: sticky;
+  z-index: 2;
 }
 
-:is(.column-label, .name-label)[data-sort="ascending"]::after {
-  content: " ▲";
-  content: " ▲" / "";
+.player-rows-grid > .name-label {
+  left: 0;
+  padding-left: calc(var(--space-2) + 1.4375rem);
+  border-right: 1px solid var(--color-line);
+}
+
+.player-rows-grid > .m {
+  text-align: center;
+}
+
+.player-rows-grid > .n {
+  text-align: right;
+}
+
+/* The sorted column: a darker head and a yellow line, at the bottom going down, at the top going up. */
+[data-sort] {
+  background: var(--color-table-head-sorted);
+}
+
+[data-sort="descending"] {
+  box-shadow: inset 0 -4px 0 var(--color-sort-mark);
+}
+
+[data-sort="ascending"] {
+  box-shadow: inset 0 4px 0 var(--color-sort-mark);
 }
 
 /* The best peak in two sub-columns alike in every row, so neither the badges nor the positions step:

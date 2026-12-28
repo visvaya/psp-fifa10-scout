@@ -76,17 +76,27 @@ test.describe("career", () => {
     // loan, has no price.
     await expectCount(page, "49 zawodników");
   });
+});
 
+test.describe("career shortlist", () => {
   // The synthetic career has Messi on the game's shortlist.
   test("marks the players on the game's shortlist, filters by it and says so on the card", async ({
     page,
   }) => {
     await loadCareer(page);
+    await expectCount(page, "62 zawodników");
     const messi = page.getByRole("button", { name: "Lionel Messi" });
     await expect(messi).toHaveAccessibleName("Lionel Messi na liście życzeń w grze");
-    // Only he carries the mark, before his name, where a cut-off name cannot hide it.
-    await expect(page.locator(".shortlist-mark")).toHaveCount(1);
-    await expect(messi.locator(":scope > .shortlist-mark:first-child")).toBeVisible();
+    // Only he carries the mark, left of the face and name, where a cut-off name cannot hide it.
+    await expect(page.locator(".mark.wish")).toHaveCount(1);
+    await expect(messi.locator(".mark.wish")).toBeVisible();
+    const [mark, name] = await Promise.all([
+      messi.locator(".mark.wish").boundingBox(),
+      messi.locator(".who-name").boundingBox(),
+    ]);
+    expect((mark?.x ?? Number.POSITIVE_INFINITY) + (mark?.width ?? 0)).toBeLessThanOrEqual(
+      name?.x ?? Number.NEGATIVE_INFINITY,
+    );
     await page
       .getByRole("group", { name: "Na liście", exact: true })
       .getByRole("radio", { name: "w grze" })
@@ -211,9 +221,9 @@ test.describe("career ratings", () => {
     page,
   }) => {
     await loadCareer(page);
-    await expect(page.getByRole("columnheader", { name: /^Szczyt OVR/u })).toBeHidden();
+    await expect(page.getByRole("columnheader", { name: /^Szczyt/u })).toBeHidden();
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    await expect(page.getByRole("columnheader", { name: /^Szczyt OVR/u })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^Szczyt/u })).toBeVisible();
     await page.getByRole("group", { name: "Szczyt OVR" }).getByLabel("od").fill("1");
     // Flat curves: no one grows past today's OVR.
     const room = page.getByRole("group", { name: "Zapas do szczytu" });
@@ -293,6 +303,10 @@ test.describe("bad career save", () => {
 /** A mark's colour as drawn. */
 const colourOf = (mark: Locator) => mark.evaluate((element) => getComputedStyle(element).color);
 
+/** The fill of the mark's icon as drawn. */
+const fillOf = (mark: Locator) =>
+  mark.locator("path").evaluate((path) => getComputedStyle(path).fill);
+
 test.describe("marks on the card and the list", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -331,9 +345,21 @@ test.describe("marks on the card and the list", () => {
     await expect(messi).toHaveAccessibleName(
       "Lionel Messi na liście życzeń w grze, na twojej liście w narzędziu",
     );
-    await expect(messi.locator(":scope > .shortlist-mark:first-child + .watch-mark")).toBeVisible();
-    const [game, own] = [messi.locator(".shortlist-mark"), messi.locator(".watch-mark")];
+    await expect(messi.locator(".mark.wish")).toBeVisible();
+    await expect(messi.locator(".mark.star")).toBeVisible();
+    // One above the other: the own list's star over the game's shortlist.
+    const [star, wish] = await Promise.all([
+      messi.locator(".mark.star").boundingBox(),
+      messi.locator(".mark.wish").boundingBox(),
+    ]);
+    expect((star?.y ?? Number.POSITIVE_INFINITY) + (star?.height ?? 0)).toBeLessThanOrEqual(
+      wish?.y ?? Number.NEGATIVE_INFINITY,
+    );
+    const [game, own] = [messi.locator(".mark.wish"), messi.locator(".mark.star")];
     expect(await colourOf(own)).not.toBe(await colourOf(game));
+    // The marks' icons carry those colours too: a filled accent star and a game pad in the wish colour.
+    expect(await fillOf(own)).toBe("rgb(20, 99, 58)");
+    expect(await fillOf(game)).toBe("rgb(107, 47, 160)");
     await expectNoAxeViolations(page);
   });
 });

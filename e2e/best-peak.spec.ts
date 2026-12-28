@@ -17,7 +17,7 @@ import {
 
 const peakAtBestBox = (page: Page) =>
   page.getByRole("checkbox", { name: "Szczyt OVR na jego najlepszej pozycji" });
-const peakHeader = (page: Page) => page.getByRole("columnheader", { name: /^Szczyt OVR/u });
+const peakHeader = (page: Page) => page.getByRole("columnheader", { name: /^Szczyt( OVR)?/u });
 const bestPeakHeader = (page: Page) =>
   page.getByRole("columnheader", { name: /^Najlepszy szczyt/u });
 const peakEye = (page: Page) =>
@@ -93,7 +93,7 @@ test.describe("peak at the best position, wide screen", () => {
     await expect(peakHeader(page)).toBeVisible();
     await expect(bestPeakHeader(page)).toHaveCount(0);
     // Without the choice the peak cell is a bare rating, with no position beside it.
-    await expect((await firstCellOf(page, "Szczyt OVR")).locator(".position")).toHaveCount(0);
+    await expect((await firstCellOf(page, "Szczyt")).locator(".position")).toHaveCount(0);
     await peakAtBestBox(page).check();
     await expect(peakHeader(page)).toHaveCount(0);
     await expect(bestPeakHeader(page)).toBeVisible();

@@ -1,8 +1,8 @@
-// The filtered players, virtualized with fixed row heights: a sortable native table on wide
-// screens; the phone rows (player-rows.tsx) share its columns, values and virtual rows.
+// The filtered players, virtualized with fixed row heights: the sortable desktop table. The phone rows
+// (player-rows.tsx) share its columns, values, marks and virtual rows.
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useRef } from "react";
-import type { Dispatch, JSX } from "react";
+import type { Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
 import { flagValue, isFlagKey, isRangeKey, rangeValue } from "../logic/filter-players.ts";
 import { isAttributeName } from "../logic/attributes.ts";
 import type { CurrencyCode } from "../data/career-save.ts";
@@ -12,16 +12,19 @@ import { ratingValueOf } from "../logic/sort-players.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { AttributeValue, GainValue } from "./attribute-value.tsx";
 import { bestElevenText, CHOICE_VALUE_TEXT, type ChoiceKey, isRoleColumn } from "./chip-text.ts";
+import { columnAlign } from "./column-align.ts";
 import { columnImage, GameImage, PortraitSlot } from "./game-image.tsx";
+import { Icon } from "./icon.tsx";
 import { PositionName } from "./position-name.tsx";
 import { rootFontPx } from "./rem.ts";
-import { WatchMark } from "./stars.tsx";
 import { FLAG_LABELS, formatNumber, formatRating, RANGE_LABELS, TEXT } from "./text.ts";
 import { ATTRIBUTE_LABELS } from "./text-attributes.ts";
+import { COLUMN_TEXT } from "./text-columns.ts";
 import { useTableWidths } from "./player-list-widths.ts";
+import { ColumnGroup, Spacer } from "./table-parts.tsx";
 
-/** Row heights as list.css sets them (td 2.5rem, .player-row 4rem). */
-export const ROW_HEIGHT_REM = { table: 2.5, list: 4 } as const;
+/** Row heights as list.css sets them (td 3rem, .player-row 3.625rem). */
+export const ROW_HEIGHT_REM = { table: 3, list: 3.625 } as const;
 
 type TextColumn = keyof typeof TEXT.columns;
 
@@ -68,6 +71,10 @@ export interface ListProps {
   readonly currency: CurrencyCode | null;
   /** The ids on the own list, whose players get its star. */
   readonly watchedIds: ReadonlySet<number>;
+  /** The player whose card is open, marked as the open row. */
+  readonly openPlayerId: number | null;
+  /** On a phone: the columns pinned beside the name, oldest first. */
+  readonly pinnedColumns?: readonly SortKey[];
   /** Where the list's vertical scroll starts, restored from an earlier visit to the view. */
   readonly initialOffset: number;
   /** Remembers the list's vertical scroll as it moves. */
@@ -78,7 +85,7 @@ export interface ListProps {
 const OVERSCAN_ROWS = 12;
 
 export const useRows = (count: number, rowHeightRem: number, initialOffset: number) => {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
   const rowHeight = rowHeightRem * rootFontPx();
   // oxlint-disable-next-line react/incompatible-library -- no React Compiler in this build
   const virtualizer = useVirtualizer({
@@ -107,29 +114,29 @@ export interface ListMarks {
   readonly watched: boolean;
 }
 
-/**
- * The stars before the name, where a cut-off name cannot hide them: the game's shortlist in its own
- * colour, the own list outlined in the accent colour, side by side for a player on both.
- */
-export const ShortlistStar = ({ player, watched }: ListMarks) => (
-  <>
-    {player.shortlisted ? (
-      <span className="shortlist-mark" aria-hidden="true">
-        {TEXT.shortlistedMark}
-      </span>
-    ) : null}
-    {watched ? <WatchMark /> : null}
-  </>
-);
-
-/** The stars in words for screen readers, after the name and a space. */
-export const ShortlistWords = ({ player, watched }: ListMarks) => {
-  const words = [player.shortlisted ? TEXT.shortlisted : "", watched ? TEXT.watched : ""].filter(
+/** The marks in words, in the order they always had: the game's shortlist, then the own list. */
+const marksWords = ({ player, watched }: ListMarks): readonly string[] =>
+  [player.shortlisted ? TEXT.shortlisted : "", watched ? TEXT.watched : ""].filter(
     (word) => word !== "",
   );
-  return words.length === 0 ? null : (
-    <span className="visually-hidden">{` ${words.join(", ")}`}</span>
-  );
+
+/**
+ * The marks before the face, one above the other: the own list's star in the accent colour and the
+ * game's shortlist as a game pad in its colour; each named and with a tooltip.
+ */
+export const RowMarks = ({ player, watched }: ListMarks) => (
+  <span className="marks">
+    {watched ? <Icon name="star" size={16} className="mark star" label={TEXT.watched} /> : null}
+    {player.shortlisted ? (
+      <Icon name="game" size={16} className="mark wish" label={TEXT.shortlisted} />
+    ) : null}
+  </span>
+);
+
+/** A player's name with his marks' words, as the row button is named for screen readers. */
+const rowName = ({ player, watched }: ListMarks): string => {
+  const words = marksWords({ player, watched });
+  return words.length === 0 ? player.name : `${player.name} ${words.join(", ")}`;
 };
 
 /**
@@ -243,43 +250,53 @@ export const ColumnValue = (props: {
   );
 };
 
-/** Numbers align right; names, yes / no and the lists' named values read from the left. */
-const isNumberColumn = (column: SortKey): boolean =>
-  !["name", "bestEleven"].includes(column) &&
-  !column.endsWith("Name") &&
-  ![isChoiceKey, isFlagKey, isRoleColumn].some((isNamed) => isNamed(column));
-
-const SortMark = (props: { column: SortKey; sort: ScoutSort }) => (
-  <span aria-hidden="true" className="sort-mark">
-    {props.sort.key === props.column ? TEXT.sortMark[props.sort.direction] : ""}
-  </span>
+/** The triangles of a sortable head: up for ascending, down for descending, faint until used. */
+const SortTriangles = () => (
+  <svg className="sort" viewBox="36 -36 184 328" aria-hidden="true" focusable="false">
+    <path
+      className="up"
+      transform="translate(0 -82)"
+      d="M215.39,163.06A8,8,0,0,1,208,168H48a8,8,0,0,1-5.66-13.66l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,215.39,163.06Z"
+    />
+    <path
+      className="down"
+      transform="translate(0 82)"
+      d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"
+    />
+  </svg>
 );
+
+/** A heading's alignment class: short numbers in the middle, money at the right. */
+export const alignClass = (column: SortKey): string =>
+  columnAlign(column) === "center" ? "m" : columnAlign(column) === "right" ? "n" : "";
 
 const HeaderCell = ({
   column,
   label,
   sort,
   dispatch,
-}: { column: SortKey; label: string } & Pick<ListProps, "sort" | "dispatch">) => (
-  <th
-    scope="col"
-    aria-sort={sort.key === column ? sort.direction : undefined}
-    className={isNumberColumn(column) ? "num" : ""}
-  >
-    <button
-      type="button"
-      className="sort-button"
-      onClick={() => {
-        dispatch({ type: "sort-changed", key: column });
-      }}
+}: { column: SortKey; label: string } & Pick<ListProps, "sort" | "dispatch">) => {
+  const sorted = sort.key === column;
+  return (
+    <th
+      scope="col"
+      aria-sort={sorted ? sort.direction : undefined}
+      className={alignClass(column) || undefined}
     >
-      {/* In a number column the mark goes first, so the heading ends where the right-aligned values end. */}
-      {isNumberColumn(column) ? <SortMark column={column} sort={sort} /> : null}
-      <span className="sort-label">{label}</span>
-      {isNumberColumn(column) ? null : <SortMark column={column} sort={sort} />}
-    </button>
-  </th>
-);
+      <button
+        type="button"
+        className="sort-button"
+        aria-label={sorted ? TEXT.sortedBy(label, sort.direction) : label}
+        onClick={() => {
+          dispatch({ type: "sort-changed", key: column });
+        }}
+      >
+        <span className="sort-label">{label}</span>
+        <SortTriangles />
+      </button>
+    </th>
+  );
+};
 
 const TableRow = ({
   player,
@@ -287,58 +304,45 @@ const TableRow = ({
   index,
   columns,
   ratingCode,
+  open,
   dispatch,
 }: ListMarks & {
   index: number;
   columns: readonly SortKey[];
   ratingCode: number | null;
+  open: boolean;
   dispatch: Dispatch<ScoutAction>;
 }) => (
-  <tr aria-rowindex={index + 2}>
+  <tr aria-rowindex={index + 2} className={open ? "row-open" : undefined}>
     <th scope="row">
       <button
         type="button"
-        className="link-button"
+        className="sort-button who"
         data-player-id={player.id}
+        aria-label={rowName({ player, watched })}
         onClick={() => {
           dispatch({ type: "player-opened", id: player.id });
         }}
       >
         <PortraitSlot player={player} />
-        <ShortlistStar player={player} watched={watched} />
-        {player.name}
-        <ShortlistWords player={player} watched={watched} />
+        <span className="who-name">{player.name}</span>
+        <RowMarks player={player} watched={watched} />
       </button>
     </th>
     {columns.slice(1).map((column) => (
-      <td key={column} className={isNumberColumn(column) ? "num" : ""}>
+      <td
+        key={column}
+        className={["num", alignClass(column)].filter((name) => name !== "").join(" ") || undefined}
+      >
         <ColumnValue player={player} column={column} ratingCode={ratingCode} />
       </td>
     ))}
   </tr>
 );
 
-const Spacer = ({ height, columns }: { height: number; columns: number }) =>
-  height > 0 ? (
-    <tr aria-hidden="true" style={{ height }}>
-      {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty spacer, hidden */}
-      <td colSpan={columns} />
-    </tr>
-  ) : null;
-
 /** A cell's text for its width, null for a rating cell. */
 const widthText = (player: Player, column: SortKey): string | null =>
   columnText(player, column, null);
-
-const ColumnGroup = ({ widths }: { widths: readonly number[] | null }) =>
-  widths === null ? null : (
-    <colgroup>
-      {widths.map((width, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- one col per column, in column order
-        <col key={index} style={{ width }} />
-      ))}
-    </colgroup>
-  );
 
 const TableHeader = (props: {
   readonly columns: readonly SortKey[];
@@ -361,13 +365,62 @@ const TableHeader = (props: {
   </thead>
 );
 
+/** The drawn rows between the spacers that hold the virtual list's scroll height. */
+const TableBody = (props: {
+  readonly rows: ReturnType<typeof useRows>;
+  readonly players: readonly Player[];
+  readonly columns: readonly SortKey[];
+  readonly ratingCode: number | null;
+  readonly watchedIds: ReadonlySet<number>;
+  readonly openPlayerId: number | null;
+  readonly dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => {
+  const { rows, players, columns, ratingCode, watchedIds, openPlayerId, dispatch } = props;
+  return (
+    <tbody>
+      <Spacer height={rows.before} columns={columns.length} />
+      {rows.items.map((item) => {
+        const player = players[item.index];
+        return player === undefined ? null : (
+          <TableRow
+            key={player.id}
+            player={player}
+            watched={watchedIds.has(player.id)}
+            index={item.index}
+            columns={columns}
+            ratingCode={ratingCode}
+            open={openPlayerId === player.id}
+            dispatch={dispatch}
+          />
+        );
+      })}
+      <Spacer height={rows.after} columns={columns.length} />
+    </tbody>
+  );
+};
+
+/** The table's scrolling area: a named region, focusable so its sideways columns are in a keyboard's reach. */
+export const ListScroller = (props: {
+  readonly scrollRef: RefObject<HTMLElement | null>;
+  readonly className: string;
+  readonly onScroll: (event: UIEvent<HTMLElement>) => void;
+  readonly children: ReactNode;
+}): JSX.Element => (
+  <section
+    ref={props.scrollRef}
+    className={props.className}
+    aria-label={COLUMN_TEXT.playerTableRegion}
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the table scrolls sideways; focusable, its far columns are in a keyboard's reach (axe scrollable-region-focusable)
+    tabIndex={0}
+    onScroll={props.onScroll}
+  >
+    {props.children}
+  </section>
+);
+
 export const PlayerTable = (props: ListProps): JSX.Element => {
   const { players, allPlayers, sort, columns, ratingCode, ratingName, currency, dispatch } = props;
-  const { scrollRef, items, before, after } = useRows(
-    players.length,
-    ROW_HEIGHT_REM.table,
-    props.initialOffset,
-  );
+  const rows = useRows(players.length, ROW_HEIGHT_REM.table, props.initialOffset);
   const label = useCallback(
     (column: SortKey) => columnLabel(column, ratingName, currency),
     [ratingName, currency],
@@ -375,16 +428,15 @@ export const PlayerTable = (props: ListProps): JSX.Element => {
   const tableRef = useRef<HTMLTableElement>(null);
   const { widths, style } = useTableWidths({
     table: tableRef,
-    drawn: items.length > 0,
+    drawn: rows.items.length > 0,
     rows: allPlayers,
     columns,
     label,
     text: widthText,
-    watchedIds: props.watchedIds,
   });
   return (
-    <div
-      ref={scrollRef}
+    <ListScroller
+      scrollRef={rows.scrollRef}
       className="scroll table-scroll"
       onScroll={(event) => {
         props.onScrollOffset(event.currentTarget.scrollTop);
@@ -396,27 +448,18 @@ export const PlayerTable = (props: ListProps): JSX.Element => {
         style={style}
         aria-rowcount={players.length + 1}
       >
-        <ColumnGroup widths={widths} />
+        <ColumnGroup widths={widths} columns={columns} />
         <TableHeader columns={columns} label={label} sort={sort} dispatch={dispatch} />
-        <tbody>
-          <Spacer height={before} columns={columns.length} />
-          {items.map((item) => {
-            const player = players[item.index];
-            return player === undefined ? null : (
-              <TableRow
-                key={player.id}
-                player={player}
-                watched={props.watchedIds.has(player.id)}
-                index={item.index}
-                columns={columns}
-                ratingCode={ratingCode}
-                dispatch={dispatch}
-              />
-            );
-          })}
-          <Spacer height={after} columns={columns.length} />
-        </tbody>
+        <TableBody
+          rows={rows}
+          players={players}
+          columns={columns}
+          ratingCode={ratingCode}
+          watchedIds={props.watchedIds}
+          openPlayerId={props.openPlayerId}
+          dispatch={dispatch}
+        />
       </table>
-    </div>
+    </ListScroller>
   );
 };

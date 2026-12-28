@@ -21,19 +21,19 @@ import {
   openSection,
 } from "./support.ts";
 
-/** The right edge of a box. */
-const rightOfBox = (box: { x: number; width: number } | null) =>
-  (box?.x ?? Number.NaN) + (box?.width ?? 0);
+/** The middle of a box. */
+const centreOf = (box: { x: number; width: number } | null) =>
+  (box?.x ?? Number.NaN) + (box?.width ?? Number.NaN) / 2;
 
 test.describe("wide table", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("ends a number column's heading where its values end", async ({ page }) => {
+  test("centres a short number's heading and its values on one axis", async ({ page }) => {
     await loadDatabase(page);
     const label = page.getByRole("columnheader", { name: /^OVR/u }).locator(".sort-label");
     const value = page.getByRole("row").nth(1).locator("td.num .rating").first();
     const [labelBox, valueBox] = [await label.boundingBox(), await value.boundingBox()];
-    expect(Math.abs(rightOfBox(labelBox) - rightOfBox(valueBox))).toBeLessThan(1);
+    expect(Math.abs(centreOf(labelBox) - centreOf(valueBox))).toBeLessThan(1);
   });
 
   test("shows the ratings without scrolling sideways and marks the filter sections", async ({
@@ -56,7 +56,7 @@ test.describe("wide table", () => {
       .getByRole("group", { name: "Ocena na pozycji" })
       .getByRole("combobox", { name: "Ocena na pozycji" })
       .selectOption({ label: "Środkowy obrońca (CB)" });
-    expect(await rightOf(/^OVR$/u)).toBeLessThanOrEqual(await edge());
+    expect(await rightOf(/^OVR(,|$)/u)).toBeLessThanOrEqual(await edge());
     expect(await rightOf(/^Różnica CB/u)).toBeLessThanOrEqual(await edge());
     const marker = (open: boolean) =>
       page

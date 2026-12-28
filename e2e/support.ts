@@ -50,6 +50,13 @@ export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true } a
 /** The desktop the wide-screen specs use. */
 export const WIDE = { viewport: { width: 1280, height: 800 } } as const;
 
+/** Runs in the page before its scripts: the root font at 32 px, as a browser's larger text sets it. */
+export const enlargeText = () => {
+  document.addEventListener("DOMContentLoaded", () => {
+    document.documentElement.style.fontSize = "32px";
+  });
+};
+
 /** Picks a game file once the input is enabled: setInputFiles also fills a disabled input, and a pick
  * made before the app opens its worker is lost (a user cannot pick there). */
 export const pickGame = async (page: Page, files: Parameters<Locator["setInputFiles"]>[0]) => {
@@ -229,6 +236,28 @@ export const firstCellOf = async (page: Page, heading: string) => {
   expect(index).toBeGreaterThan(0);
   return page.locator("tbody tr[aria-rowindex]").first().locator("th, td").nth(index);
 };
+
+/** Opens the "Kolumny" panel above the table and returns it; the panel is not modal. */
+export const openColumns = async (page: Page) => {
+  const button = page.getByRole("button", { name: "Kolumny", exact: true });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  return page.getByRole("group", { name: "Kolumny" });
+};
+
+/** Shows or hides a column (or adds one) through the "Kolumny" panel's checkbox. */
+export const chooseColumn = async (page: Page, label: string) => {
+  const panel = await openColumns(page);
+  await panel.getByRole("checkbox", { name: label, exact: true }).click();
+};
+
+/** The measured width of the phone table's pinned first column, narrowed to 60 % of a narrow list. */
+export const pinnedWidth = async (page: Page): Promise<number> => {
+  const list = await page.locator(".phone-scroll").evaluate((element) => element.clientWidth);
+  return Math.min(236, list * 0.6);
+};
+
+/** The phone's "Sortuj" list of the orders no column head offers. */
+export const phoneSort = (page: Page) => page.getByLabel("Sortuj", { exact: true });
 
 /** A view's button in the navigation: the green bar on wide, the tab bar on a phone. */
 export const viewButton = (page: Page, name: string) =>

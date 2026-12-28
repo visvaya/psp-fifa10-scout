@@ -1,4 +1,4 @@
-import { expect, loadCareer, test } from "./support.ts";
+import { chooseColumn, expect, loadCareer, test } from "./support.ts";
 
 /** The texts of the cells whose text does not fit. */
 const cutTexts = (cells: readonly Element[]) =>
@@ -10,7 +10,15 @@ test.describe("table column widths", () => {
   // The columns share no spare width here, so an amount measured too narrow would end in an ellipsis.
   test("show whole prices when the columns fill the table", async ({ page }) => {
     await loadCareer(page);
-    await page.getByLabel("Sortuj według").selectOption({ label: "Cena" });
+    // More columns than fit the wide screen, so the table scrolls sideways and shares no spare width.
+    await chooseColumn(page, "Liga");
+    await chooseColumn(page, "Kontrakt do");
+    await chooseColumn(page, "Zarobki rynkowe (szacunkowe) (€)");
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    await page
+      .getByRole("columnheader", { name: /^Cena \(€\)/u })
+      .getByRole("button")
+      .click();
     const prices = page.locator("tbody td.num").filter({ hasText: /\d\u00a0\d{3}\u00a0\d{3}$/u });
     await expect(prices.first()).toBeVisible();
     const cut = await prices.evaluateAll(cutTexts);

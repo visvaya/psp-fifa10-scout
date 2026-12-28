@@ -16,6 +16,11 @@
   --color-portrait-bg: #1c2a4c;
   --color-bar: #125c36;
   --color-bar-hover: #0c4a2a;
+  /* The table's green head, darker where its column sorts, and the sort triangles' and lines' yellow. */
+  --color-table-head: #115a34;
+  --color-table-head-sorted: #0a3f24;
+  --color-row-hover: #f4f8f4;
+  --color-sort-mark: #f2c51d;
   /* The navigation's current item in the bar: white over the green. */
   --color-bar-active-bg: #ffffff;
   --color-bar-active-ink: #14211a;
@@ -71,9 +76,8 @@
   --rating-width: 2.25rem;
   /* The game's crests and logos before a name; its flags are as wide, at 3:2 (game-image.tsx). */
   --game-image-size: 1.25em;
-  /* A portrait's slot before a name in the list: 85 by 75 like the game's, as high as the row allows. */
-  --portrait-slot-width: 2em;
-  --portrait-slot-height: 1.75em;
+  /* A face before a name in the table: 44 by 39, as the design's table asks. */
+  --portrait-slot-width: 2.75rem;
   /* The portrait at the top of the card (85 by 75 in the game) and the kits beside the club. */
   --portrait-card-height: 5.5rem;
   --kit-size: 2.25rem;
@@ -99,6 +103,7 @@
     --color-muted: #a9b3ac;
     --color-line: #3a463f;
     --color-line-row: #28322c;
+    --color-row-hover: #1f2923;
     --color-row-open: #223029;
     --color-selected: #21402f;
     --color-portrait-bg: #1c2a4c;
@@ -289,7 +294,6 @@ input[inputmode="numeric"] {
   text-underline-offset: 0.2em;
 }
 
-.shortlist-mark,
 .shortlisted {
   color: var(--color-game-list);
 }
@@ -299,7 +303,6 @@ input[inputmode="numeric"] {
   color: var(--color-accent);
 }
 
-.shortlist-mark,
 .watch-mark {
   margin-right: var(--space-1);
 }
@@ -412,15 +415,18 @@ input[inputmode="numeric"] {
   padding: 0 var(--space-1);
   border-radius: var(--radius-sm);
   color: var(--color-band-ink);
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.625rem;
   text-align: center;
 }
 
 .position {
   display: inline-block;
+  min-width: 2.625rem;
   padding-inline: var(--space-1);
   border-radius: var(--radius-sm);
   font-weight: 700;
+  line-height: 1.5rem;
   text-align: center;
 }
 

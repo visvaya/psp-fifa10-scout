@@ -29,7 +29,7 @@ const readMetrics = (table: HTMLTableElement): Metrics | null => {
   const [header, label, mark, cell, rating] = [
     "thead th",
     ".sort-button",
-    ".sort-mark",
+    ".sort",
     "tbody tr[aria-rowindex] td",
     ".rating",
   ].map((selector) => table.querySelector(selector));

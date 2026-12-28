@@ -1,10 +1,9 @@
 // The app state as a reducer with pure transitions, and the pure view helpers the screens share.
 import type { CurrencyCode } from "../data/career-save.ts";
 import type { GraphicsPack } from "../data/game-graphics.ts";
-import { currencyChosen, withChangedMoneyFilters, withShownCurrency } from "./currency.ts";
+import { currencyChosen, withShownCurrency } from "./currency.ts";
 import { isRangeKey, peakField } from "./filter-players.ts";
 import type { FlagKey, ListKey, PlayerFilters, RangeKey } from "./filter-players.ts";
-import { mergeGameLanguages } from "./game-names.ts";
 import type { GameLanguages } from "./game-names.ts";
 import type { CareerSummary, LoadError, LoadPhase } from "./load-scout.ts";
 import type { Curves } from "./overall-rating.ts";
@@ -21,7 +20,7 @@ import {
   withoutRatingPeak,
 } from "./filter-changes.ts";
 import { columnReducer, isColumnAction } from "./column-preference.ts";
-import type { ColumnAction, ColumnPreference } from "./column-preference.ts";
+import type { ColumnChange, ColumnPreference } from "./column-preference.ts";
 import { isNoteAction, notesReducer } from "./player-notes.ts";
 import type { NoteAction, PlayerNote } from "./player-notes.ts";
 import { isWatchlistAction, watchlistReducer } from "./watchlist.ts";
@@ -29,7 +28,7 @@ import type { WatchEntry, WatchlistAction } from "./watchlist.ts";
 import type { UndoAction, UndoStep } from "./undo.ts";
 import type { FilterSet, FilterSetAction } from "./saved-filters.ts";
 import type { TieRule } from "./best-peak.ts";
-import { tieOrderAfter, tieOrderChosen, tiesBroken } from "./tie-order.ts";
+import { tieOrderAfter, tieOrderChosen } from "./tie-order.ts";
 import type { TieOrderAction } from "./tie-order.ts";
 import {
   isSigningAction,
@@ -40,7 +39,9 @@ import {
   withSignedList,
 } from "./signed-list.ts";
 import type { SigningAction, SigningPreference, SigningState } from "./signed-list.ts";
-import { isRepairAction, repairAfterFailure, repairReducer } from "./repair-state.ts";
+import { isLoadAction, loadReducer, settledView } from "./scout-load.ts";
+import type { LoadAction } from "./scout-load.ts";
+import { isRepairAction, repairReducer } from "./repair-state.ts";
 import type { RepairAction, RepairState } from "./repair-state.ts";
 
 /** The user's club in the list: unset shows it with everyone, "hide" leaves it out, "only" keeps it alone. */
@@ -85,6 +86,8 @@ export interface Preferences extends SigningPreference {
   readonly filterSets?: readonly FilterSet[];
   /** A view setting, kept out of the filters, the sets and undo; unset as none. */
   readonly columns?: ColumnPreference;
+  /** The phone columns pinned beside the name, oldest first; unset as none. */
+  readonly pinnedColumns?: readonly SortKey[];
   /** The order of the best peak tie rules (tie-order.ts); unset as the default. */
   readonly tieOrder?: readonly TieRule[];
   /** A lookalike's portrait for a player the game has none of (roadmap 110); unset as off. */
@@ -136,18 +139,6 @@ export interface ScoutState extends Preferences, SigningState {
   readonly repair: RepairState;
 }
 
-type ViewState = Pick<ScoutState, "players" | "myTeamId" | "career">;
-/**
- * The view that can show with these players and career: the club only with a career's formations; the
- * list stands in for it when a load takes the career away.
- */
-const settledView = (view: ScoutView, state: ViewState): ScoutView => {
-  if (state.players === null) return "start";
-  const hasClub =
-    state.myTeamId !== null && state.career !== null && state.career.formations.length > 0;
-  return view === "club" && !hasClub ? "list" : view;
-};
-
 /** Null goes back to the career's currency. */
 type CurrencyAction = { readonly type: "currency-chosen"; readonly currency: CurrencyCode | null };
 /** The two portrait switches, "Przybliżone portrety" and "Zawsze pokazuj portrety". */
@@ -159,29 +150,6 @@ type PortraitAction = {
 };
 /** The actions of the view settings with a reducer of their own. */
 type ViewAction = CurrencyAction | TieOrderAction | PortraitAction;
-
-type LoadAction =
-  | {
-      readonly type: "load-started";
-      readonly requestId: number;
-      readonly restored?: true;
-      readonly gameName?: string | null;
-      /** Why the load before it failed, on a file this one goes without. */
-      readonly error?: LoadError;
-    }
-  | { readonly type: "load-phase"; readonly requestId: number; readonly phase: LoadPhase }
-  | {
-      readonly type: "load-succeeded";
-      readonly requestId: number;
-      readonly players: readonly Player[];
-      readonly myTeamId: number | null;
-      readonly career: CareerSummary | null;
-      readonly curves: Curves;
-      readonly languages: GameLanguages;
-      /** An attached language file's code; it becomes the chosen language. */
-      readonly attachedLanguage: string | null;
-    }
-  | { readonly type: "load-failed"; readonly requestId: number; readonly error: LoadError };
 
 /** Picked files before any load: one is missing, or the save waits for a game. */
 type PickAction =
@@ -209,12 +177,13 @@ export type ScoutAction =
   | { readonly type: "filters-reset" }
   /** Filters, sort, columns and the potential switch back to their defaults; files, language and sets kept. */
   | { readonly type: "settings-reset" }
-  | { readonly type: "sort-changed"; readonly key: SortKey }
+  /** With a direction, as the phone's "Sortuj" list sets both at once. */
+  | { readonly type: "sort-changed"; readonly key: SortKey; readonly direction?: SortDirection }
   | { readonly type: "preferences-restored"; readonly preferences: Preferences }
   | FilterSetAction
   | WatchlistAction
   | NoteAction
-  | ColumnAction
+  | ColumnChange
   | { readonly type: "player-opened"; readonly id: number }
   | { readonly type: "player-closed" }
   | RepairAction
@@ -273,8 +242,6 @@ const consistent = (preferences: Preferences): Preferences => {
     : shown;
 };
 
-const isLoadAction = (action: ScoutAction): action is LoadAction => action.type.startsWith("load-");
-
 /** The stored preferences over the state, made consistent; after a game without a career, without what needs one. */
 const withPreferences = (state: ScoutState, preferences: Preferences): ScoutState => {
   const { filters, sort, showPotential, gameLanguage, filterSets, columns, currency, tieOrder } =
@@ -289,6 +256,9 @@ const withPreferences = (state: ScoutState, preferences: Preferences): ScoutStat
     ...(gameLanguage === undefined ? {} : { gameLanguage }),
     ...(filterSets === undefined ? {} : { filterSets }),
     ...(columns === undefined ? {} : { columns }),
+    ...(preferences.pinnedColumns === undefined
+      ? {}
+      : { pinnedColumns: preferences.pinnedColumns }),
     ...(currency === undefined ? {} : { currency }),
     ...(preferences.approximatePortraits === true ? { approximatePortraits: true } : {}),
     ...(preferences.alwaysPortraits === true ? { alwaysPortraits: true } : {}),
@@ -324,61 +294,6 @@ const pickReducer = (state: ScoutState, action: PickAction): ScoutState => {
   return { ...state, unusedSave: action.held, error: answered ? null : error };
 };
 
-type LoadStartedAction = Extract<LoadAction, { readonly type: "load-started" }>;
-
-const loadStarted = (state: ScoutState, action: LoadStartedAction): ScoutState => {
-  const { requestId, restored, gameName, error } = action;
-  const loading = { requestId, phase: "game" as const, restored: restored === true };
-  const named = gameName === undefined ? loading : { ...loading, gameName };
-  return { ...state, loading: named, error: error ?? null, repair: null };
-};
-
-/** A failure reported with no load running is a gone worker: a repair being built has failed. */
-const failedWithoutLoad = (state: ScoutState, action: LoadAction): ScoutState =>
-  action.type === "load-failed" && state.loading === null ? repairAfterFailure(state) : state;
-
-const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
-  if (action.type === "load-started") return loadStarted(state, action);
-  const failed = failedWithoutLoad(state, action);
-  if (failed !== state) return failed;
-  const { loading } = state;
-  if (loading?.requestId !== action.requestId) return state;
-  switch (action.type) {
-    case "load-phase":
-      return { ...state, loading: { ...loading, phase: action.phase } };
-    case "load-succeeded": {
-      const loaded: ScoutState = {
-        ...state,
-        // The load breaks the ties in the default order.
-        players: state.tieOrder === undefined ? action.players : tiesBroken(action, state.tieOrder),
-        myTeamId: action.myTeamId,
-        career: action.career,
-        curves: action.curves,
-        ...(action.myTeamId === null
-          ? withoutCareer(state)
-          : {
-              filters: withFormationLists(state.filters, action.career?.formationCodes ?? []),
-            }),
-        gameName: loading.gameName === undefined ? state.gameName : loading.gameName,
-        languages: mergeGameLanguages(state.languages, action.languages, action.attachedLanguage),
-        ...(action.attachedLanguage === null ? {} : { gameLanguage: action.attachedLanguage }),
-        loading: null,
-        view: loading.restored ? "list" : state.view,
-        openPlayerId: null,
-        repair: null,
-      };
-      return withChangedMoneyFilters(state, {
-        ...loaded,
-        view: settledView(loaded.view, loaded),
-      });
-    }
-    // Stryker disable next-line StringLiteral: the case falls through to default, so its label changes nothing.
-    case "load-failed":
-    default:
-      return { ...state, loading: null, error: action.error };
-  }
-};
-
 /** What each reset sets: the filters and sort, or with the potential switch too ("Resetuj", which also drops the columns). */
 const RESETS = {
   "filters-reset": { filters: {}, sort: DEFAULT_SORT },
@@ -395,7 +310,10 @@ const isResetAction = (action: ScoutAction): action is ResetAction => action.typ
  * The settings alone are enough for it, so canResetSettings (settings-reset.ts) asks the reset itself.
  */
 export const resetState = <
-  S extends Pick<ScoutState, "columns" | "tieOrder" | "approximatePortraits" | "alwaysPortraits"> &
+  S extends Pick<
+    ScoutState,
+    "columns" | "pinnedColumns" | "tieOrder" | "approximatePortraits" | "alwaysPortraits"
+  > &
     SigningPreference,
 >(
   state: S,
@@ -403,12 +321,25 @@ export const resetState = <
 ) => {
   const {
     columns: _columns,
+    pinnedColumns: _pins,
     tieOrder: _tieOrder,
     approximatePortraits: _portraits,
     alwaysPortraits: _always,
     ...kept
   } = withoutProfiles(state);
   return { ...(type === "settings-reset" ? kept : state), ...RESETS[type] };
+};
+
+const resetChanged = (state: ScoutState, action: ResetAction): ScoutState =>
+  tieOrderAfter(state, resetState(state, action.type));
+
+const sortChanged = (
+  state: ScoutState,
+  action: { readonly key: SortKey; readonly direction?: SortDirection },
+): ScoutState => {
+  // A best-peak column sorts the stored peak: the list maps it back by the filters' mode.
+  const key = peakField(action.key, false);
+  return { ...state, sort: { key, direction: action.direction ?? nextDirection(state.sort, key) } };
 };
 
 const changes = (
@@ -418,7 +349,7 @@ const changes = (
     | UndoAction
     | WatchlistAction
     | NoteAction
-    | ColumnAction
+    | ColumnChange
     | ViewAction
     | SigningAction
     | RepairAction
@@ -428,7 +359,7 @@ const changes = (
   if (isLoadAction(action)) return loadReducer(state, action);
   if (isPickAction(action)) return pickReducer(state, action);
   if (isFilterSetAction(action)) return withFilterSets(state, action);
-  if (isResetAction(action)) return tieOrderAfter(state, resetState(state, action.type));
+  if (isResetAction(action)) return resetChanged(state, action);
   switch (action.type) {
     case "languages-restored":
       return { ...state, languages: { ...state.languages, ...action.languages } };
@@ -451,11 +382,8 @@ const changes = (
       };
     case "potential-shown":
       return { ...state, ...consistent({ ...state, showPotential: action.shown }) };
-    case "sort-changed": {
-      // A best-peak column sorts the stored peak: the list maps it back by the filters' mode.
-      const key = peakField(action.key, false);
-      return { ...state, sort: { key, direction: nextDirection(state.sort, key) } };
-    }
+    case "sort-changed":
+      return sortChanged(state, action);
     case "preferences-restored":
       return withPreferences(state, action.preferences);
 

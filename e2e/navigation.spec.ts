@@ -7,6 +7,7 @@ import {
   loadCareer,
   loadDatabase,
   openView,
+  phoneSort,
   PHONE,
   test,
   viewButton,
@@ -26,16 +27,26 @@ const firstVisiblePlayer = (page: Page) =>
     return row?.querySelector("[data-player-id]")?.getAttribute("data-player-id") ?? null;
   });
 
-/** Sorts by age, scrolls down, visits the notes and returns: sort, offset and first row stay. */
+const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 960;
+
+const ageHead = (page: Page) => page.getByRole("columnheader", { name: /^Wiek/u });
+
+const expectYoungestFirst = async (page: Page) => {
+  if (isWide(page)) await expect(ageHead(page)).toHaveAttribute("aria-sort", "ascending");
+  else await expect(phoneSort(page)).toHaveValue("age:ascending");
+};
+
+/** The column's head on a wide screen, the "Sortuj" list on a phone. */
+const sortYoungestFirst = async (page: Page) => {
+  if (isWide(page)) await ageHead(page).getByRole("button").click();
+  else await phoneSort(page).selectOption({ label: "Najmłodsi" });
+  await expectYoungestFirst(page);
+};
+
+/** Sorts by the youngest, scrolls down, visits the notes and returns: sort, offset and first row stay. */
 const keepsListPlace = async (page: Page) => {
   await loadDatabase(page);
-  const sortBy = page.getByLabel("Sortuj według");
-  await sortBy.selectOption("age");
-  await expect(sortBy).toHaveValue("age");
-  const sortMark = page.locator(
-    'thead th[aria-sort="ascending"], .player-rows-header [data-sort="ascending"]',
-  );
-  await expect(sortMark).toContainText("Wiek");
+  await sortYoungestFirst(page);
   const scroll = page.locator(".scroll");
   const first = await firstVisiblePlayer(page);
   await scroll.evaluate((element) => {
@@ -56,9 +67,7 @@ const keepsListPlace = async (page: Page) => {
   await expect(notesHeading).toBeFocused();
   await openView(page, "Zawodnicy");
   await expect(page.locator("#results-title")).toBeFocused();
-  await expect(sortBy).toHaveValue("age");
-  await expect(page.getByRole("button", { name: "rosnąco", exact: true })).toBeVisible();
-  await expect(sortMark).toContainText("Wiek");
+  await expectYoungestFirst(page);
   await expect.poll(async () => firstVisiblePlayer(page)).toBe(before);
   await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBe(offset);
   return { before, after: await firstVisiblePlayer(page), offset };
@@ -67,19 +76,13 @@ const keepsListPlace = async (page: Page) => {
 /** Scrolls down, sorts by another column, visits the notes and returns: offset and first row stay. */
 const keepsListPlaceAfterSort = async (page: Page) => {
   await loadDatabase(page);
-  const sortBy = page.getByLabel("Sortuj według");
   const scroll = page.locator(".scroll");
   await scroll.evaluate((element) => {
     element.scrollTo(0, 700);
   });
   const offset = await scroll.evaluate((element) => element.scrollTop);
   expect(offset).toBeGreaterThan(0);
-  await sortBy.selectOption("age");
-  await expect(sortBy).toHaveValue("age");
-  const sortMark = page.locator(
-    'thead th[aria-sort="ascending"], .player-rows-header [data-sort="ascending"]',
-  );
-  await expect(sortMark).toContainText("Wiek");
+  await sortYoungestFirst(page);
   const afterSort = await firstVisiblePlayer(page);
   expect(afterSort).not.toBeNull();
   await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBe(offset);
@@ -90,7 +93,7 @@ const keepsListPlaceAfterSort = async (page: Page) => {
   ).toBeFocused();
   await openView(page, "Zawodnicy");
   await expect(page.locator("#results-title")).toBeFocused();
-  await expect(sortBy).toHaveValue("age");
+  await expectYoungestFirst(page);
   await expect.poll(async () => firstVisiblePlayer(page)).toBe(afterSort);
   await expect.poll(async () => scroll.evaluate((element) => element.scrollTop)).toBe(offset);
   return { afterSort, offset };

@@ -324,7 +324,6 @@ export const TEXT = {
   activeFilters: "Aktywne filtry",
   activeFiltersCount: (value: number): string => `Aktywne filtry (${String(value)})`,
   removeMark: "×",
-  sortMark: { ascending: "▲", descending: "▼" },
   rowMetaSeparator: " · ",
   /** The same at the start of a part of the phone row's line, where an ordinary space would collapse. */
   rowMetaPartSeparator: `${NBSP}·${NBSP}`,
@@ -339,10 +338,6 @@ export const TEXT = {
   min: "od",
   max: "do",
   contractEndsBy: "Kontrakt kończy się najpóźniej w",
-  sortBy: "Sortuj według",
-
-  sortAscending: "rosnąco",
-  sortDescending: "malejąco",
   /** A column's label with the direction it is sorted in, as its sort button's name. */
   sortedBy: (label: string, direction: "ascending" | "descending"): string =>
     `${label}, ${direction === "ascending" ? "rosnąco" : "malejąco"}`,
@@ -354,11 +349,12 @@ export const TEXT = {
     positionCode: "Poz.",
     clubName: "Klub",
     leagueName: "Liga",
-    nationalityName: "Narodowość",
+    nationalityName: "Kraj",
     contractEndYear: "Kontrakt do",
     price: "Cena",
     overall: "OVR",
     potential: "Potencjał",
+    peak: "Szczyt",
     positionGroup: "Grupa pozycji",
     preferredFoot: "Noga",
     bodyType: "Budowa",

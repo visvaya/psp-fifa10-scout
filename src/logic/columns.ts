@@ -8,24 +8,6 @@ import { inRecordOrder } from "./filter-changes.ts";
 import { POTENTIAL_KEYS, RATING_SORT_KEYS, SORTABLE_KEYS } from "./sort-players.ts";
 import type { SortKey } from "./sort-players.ts";
 
-// The ratings follow the position, before the wide text columns, so they show without scrolling sideways.
-const LEAD_COLUMNS: readonly SortKey[] = ["name", "age", "positionCode"];
-const DETAIL_COLUMNS: readonly SortKey[] = [
-  "clubName",
-  "leagueName",
-  "nationalityName",
-  "contractEndYear",
-  "price",
-];
-const TABLE_ATTRIBUTES: readonly AttributeName[] = [
-  "sprintspeed",
-  "dribbling",
-  "shortpassing",
-  "finishing",
-  "tackling",
-  "reactions",
-];
-
 /** The list column of each list filter whose value it shows. */
 export const LIST_COLUMNS: Readonly<Record<ListKey, SortKey>> = {
   positionCode: "positionCode",
@@ -67,8 +49,8 @@ export const isKeyAvailable = (key: SortKey, context: KeyContext): boolean =>
   (context.career || !CAREER_KEYS.has(key)) &&
   (context.afterSigning || key !== "transferWage");
 
-/** The wide table's columns before the user's choice, the name first. */
-export const tableColumns = (options: {
+/** What decides which automatic columns appear: the filters and the loaded data. */
+export interface AutomaticColumns {
   /** The position of the position rating filter; null without that filter. */
   readonly ratingCode: number | null;
   readonly showPotential: boolean;
@@ -78,17 +60,30 @@ export const tableColumns = (options: {
   readonly priced: boolean;
   /** Some player has a peak OVR (a career save). */
   readonly projected: boolean;
-}): readonly SortKey[] => {
+}
+
+/**
+ * The wide table's columns before the user's choice, in the order of the design: name, position, age,
+ * OVR, the position rating with its gain, the potential and the peak, the ranged attributes, the price,
+ * the club and the country. The name stays first.
+ */
+export const tableColumns = (options: AutomaticColumns): readonly SortKey[] => {
   const { ratingCode, showPotential, ranged, priced, projected } = options;
+  const rated = ratingCode !== null;
+  const career = showPotential && projected;
   return [
-    ...LEAD_COLUMNS,
+    "name",
+    "positionCode",
+    "age",
     "overall",
-    ...(ratingCode === null ? [] : (["positionRating", "ratingGain"] as const)),
-    ...(ratingCode !== null && showPotential && projected ? (["positionPeak"] as const) : []),
-    ...(showPotential ? (["potential", ...(projected ? (["peak"] as const) : [])] as const) : []),
+    ...(rated ? (["positionRating", "ratingGain"] as const) : []),
+    ...(showPotential ? (["potential"] as const) : []),
+    ...(career ? (["peak"] as const) : []),
+    ...(rated && career ? (["positionPeak"] as const) : []),
     ...ranged,
-    ...DETAIL_COLUMNS.filter((column) => priced || column !== "price"),
-    ...TABLE_ATTRIBUTES.filter((name) => !ranged.includes(name)),
+    ...(priced ? (["price"] as const) : []),
+    "clubName",
+    "nationalityName",
   ];
 };
 

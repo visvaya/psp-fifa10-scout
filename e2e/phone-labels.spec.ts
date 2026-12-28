@@ -1,10 +1,12 @@
 // The labels over the phone rows' numbers: sorting by them, and showing a focused one.
 import type { Page } from "@playwright/test";
 import {
+  chooseColumn,
   expect,
   fadeStart,
   filterByAttributes,
   loadDatabase,
+  phoneSort,
   PHONE,
   scrollLeftOf,
   showPotential,
@@ -14,6 +16,12 @@ import {
 /** Filters by acceleration and sprint speed, which adds their two columns. */
 const filterBySpeed = async (page: Page) => filterByAttributes(page, "Przyspieszenie", "Szybkość");
 
+/** Closes the "Kolumny" panel once the columns are chosen. */
+const closeColumns = async (page: Page) => {
+  await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Kolumny" })).toBeHidden();
+};
+
 test.describe("phone column labels", () => {
   test.use(PHONE);
 
@@ -21,18 +29,20 @@ test.describe("phone column labels", () => {
   test("sorts by a column when its label is tapped", async ({ page }) => {
     await loadDatabase(page);
     await showPotential(page);
-    const sortBy = page.getByLabel("Sortuj według");
     const potential = page.getByRole("button", { name: /^POT/u });
     await potential.tap();
-    await expect(sortBy).toHaveValue("potential");
     await expect(potential).toHaveAccessibleName("POT, malejąco");
+    // A column sorts, so the "Sortuj" list shows no order of its own.
+    await expect(phoneSort(page)).toHaveValue("");
     await potential.tap();
     await expect(potential).toHaveAccessibleName("POT, rosnąco");
-    await expect(page.getByRole("button", { name: "rosnąco", exact: true })).toBeVisible();
+    await expect(phoneSort(page)).toHaveValue("");
     await expect(page.getByRole("button", { name: /^OVR/u })).toHaveAccessibleName("OVR");
     // The players' column has its label too, and it sorts by name.
     await page.getByRole("button", { name: "Zawodnik" }).tap();
-    await expect(sortBy).toHaveValue("name");
+    await expect(page.getByRole("button", { name: "Zawodnik" })).toHaveAccessibleName(
+      "Zawodnik, rosnąco",
+    );
   });
 });
 
@@ -43,7 +53,8 @@ test.describe("phone label focus", () => {
   test("keeps a focused label clear of the fade at the right edge", async ({ page }) => {
     await loadDatabase(page);
     await filterBySpeed(page);
-    await page.getByLabel("Sortuj według").selectOption("height");
+    await chooseColumn(page, "Wzrost (cm)");
+    await closeColumns(page);
     const labels = page.locator(".player-rows-header .column-label");
     await expect(labels).toHaveCount(4);
     await labels.nth(2).focus();
@@ -60,11 +71,10 @@ test.describe("phone label focus", () => {
 test.describe("phone label focus on narrow screens", () => {
   test.use({ ...PHONE, viewport: { width: 320, height: 844 } });
 
-  // On a narrow screen a long label may not fit beside the name: it shows from its start.
+  // On a narrow screen a long label may not fit beside the pinned first column: it shows from its start.
   test("shows a focused label too wide for the room from its start", async ({ page }) => {
     await loadDatabase(page);
     await filterByAttributes(page, "Świadomość taktyczna");
-    await page.getByLabel("Sortuj według").selectOption("height");
     const label = page.getByRole("button", { name: /^Świadomość taktyczna/u });
     await label.focus();
     const nameEnd = async () => {
@@ -76,18 +86,16 @@ test.describe("phone label focus on narrow screens", () => {
       .toBeGreaterThanOrEqual(await nameEnd());
   });
 
-  // The kept name narrows as the list scrolls: a label that fits beside the narrowed name shows whole,
-  // clear of both the name and the fade.
-  test("shows a focused label whole once the name has narrowed", async ({ page }) => {
+  // The pinned first column keeps its width; a focused label that fits beside it shows whole, clear of the fade.
+  test("shows a focused label whole beside the pinned first column", async ({ page }) => {
     await page.setViewportSize({ width: 365, height: 844 });
     await loadDatabase(page);
-    // OVR and POT first, so the name keeps a wide column until the list scrolls.
     await showPotential(page);
-    await filterByAttributes(page, "Świadomość taktyczna");
-    await page.getByLabel("Sortuj według").selectOption("height");
-    // The sorted column arrives a moment later (a deferred value); focus once it is there.
+    await chooseColumn(page, "Wzrost (cm)");
+    await chooseColumn(page, "Waga (kg)");
+    await closeColumns(page);
     await expect(page.locator(".player-rows-header .column-label")).toHaveCount(4);
-    const label = page.getByRole("button", { name: /^Świadomość taktyczna/u });
+    const label = page.getByRole("button", { name: /^Wzrost \(cm\)/u });
     await label.focus();
     const edges = async () => {
       const [box, name, fade] = await Promise.all([

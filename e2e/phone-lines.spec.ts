@@ -1,6 +1,6 @@
 // The line under each name on the phone rows: position, age and club, shortened whole part by part.
 import type { Page } from "@playwright/test";
-import { expect, filterByAttributes, loadDatabase, PHONE, test } from "./support.ts";
+import { chooseColumn, expect, filterByAttributes, loadDatabase, PHONE, test } from "./support.ts";
 
 interface LineState {
   readonly parts: number;
@@ -26,15 +26,19 @@ const someLineFaded = (before: readonly LineState[], after: readonly LineState[]
 test.describe("phone name lines", () => {
   test.use(PHONE);
 
-  // A row already shown fades its new line in when it loses a part, as a name does (owner, 2026-11-05).
+  // A row already shown fades its line in when it loses a part, as a name does (owner, 2026-11-05):
+  // here the age leaves the line for its own column.
   test("fades the line under a name in when it loses a part", async ({ page }) => {
     await loadDatabase(page);
     await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling", "Wytrzymałość");
     await expect(page.locator(".player-row-meta").first()).toHaveAttribute("data-parts");
+    await expect(page.locator(".player-row-meta").first()).toContainText("lat");
     const before = await lineStates(page);
-    await page.locator(".scroll").evaluate((list) => {
-      list.scrollTo(list.scrollWidth, list.scrollTop);
-    });
+    await chooseColumn(page, "Wiek");
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
     await expect.poll(async () => someLineFaded(before, await lineStates(page))).toBe(true);
+    expect((await lineStates(page))[0]?.parts ?? Number.POSITIVE_INFINITY).toBeLessThan(
+      before[0]?.parts ?? 0,
+    );
   });
 });

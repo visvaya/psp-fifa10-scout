@@ -1,24 +1,32 @@
 // Taking back the last changes of the filters and the sort, one at a time, and resetting them all.
-import { expect, expectCount, loadDatabase, resetSettings, test } from "./support.ts";
+import { expect, expectCount, loadDatabase, resetSettings, test, WIDE } from "./support.ts";
+
+test.use(WIDE);
 
 test.describe("undo", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
   test("takes back the last changes one at a time", async ({ page }) => {
     await loadDatabase(page);
     const undo = page.locator(".reset-filters").getByRole("button", { name: "Cofnij" });
     await expect(undo).toBeDisabled();
     const goalkeeper = page.getByRole("checkbox", { name: "Bramkarz" });
+    const age = page.getByRole("columnheader", { name: /^Wiek/u });
     await goalkeeper.check();
-    await page.getByLabel("Sortuj według").selectOption("age");
+    // A click on a column's heading sorts by it; age starts ascending.
+    await age.getByRole("button").click();
+    await expect(age).toHaveAttribute("aria-sort", "ascending");
     await resetSettings(page);
     await expect(goalkeeper).not.toBeChecked();
+    expect(await age.getAttribute("aria-sort")).toBeNull();
     // The reset, then the sort, then the position.
     await undo.click();
     await expect(goalkeeper).toBeChecked();
-    await expect(page.getByLabel("Sortuj według")).toHaveValue("age");
+    await expect(age).toHaveAttribute("aria-sort", "ascending");
     await undo.click();
-    await expect(page.getByLabel("Sortuj według")).toHaveValue("overall");
+    await expect(page.getByRole("columnheader", { name: /^OVR/u })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    expect(await age.getAttribute("aria-sort")).toBeNull();
     await expect(goalkeeper).toBeChecked();
     await undo.click();
     await expect(goalkeeper).not.toBeChecked();
@@ -41,7 +49,9 @@ test.describe("undo", () => {
     const undo = page.locator(".chips-bar").getByRole("button", { name: "Cofnij" });
     await expect(undo).toBeFocused();
   });
+});
 
+test.describe("reset settings", () => {
   // "Resetuj" asks first; it brings the potential switch back too, and the chips' bar has the same pair.
   test("resets every setting after a question", async ({ page }) => {
     await loadDatabase(page);

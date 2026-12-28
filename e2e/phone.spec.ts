@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import {
   centre,
+  chooseColumn,
+  enlargeText,
   expect,
   filterByAttributes,
   loadCareer,
@@ -177,24 +179,22 @@ test.describe("phone columns", () => {
     ]);
     // More than fits: the list scrolls sideways, the labels with it, and the name stays at the left.
     const list = page.locator(".scroll");
+    const nameLeft = async () =>
+      page
+        .locator(".player-row-name")
+        .first()
+        .evaluate((name) => name.getBoundingClientRect().x);
+    const before = await nameLeft();
     await list.evaluate(scrollToEnd);
     const scrolled = await list.evaluate(scrollLeftOf);
     expect(scrolled).toBeGreaterThan(0);
     const header = page.locator(".player-rows-header");
     await expect.poll(async () => header.evaluate(scrollLeftOf)).toBe(scrolled);
-    const name = await page.locator(".player-row-name").first().boundingBox();
-    expect(name?.x ?? Number.NaN).toBeLessThan(20);
+    expect(await nameLeft()).toBe(before);
     const lastCell = page.locator(".player-row").first().locator(".player-row-cell").last();
     await expect(lastCell).toBeInViewport();
   });
 });
-
-/** Runs in the page before its scripts: the root font at 32 px, as a browser's larger text sets it. */
-const enlargeText = () => {
-  document.addEventListener("DOMContentLoaded", () => {
-    document.documentElement.style.fontSize = "32px";
-  });
-};
 
 test.describe("enlarged text", () => {
   test.use(PHONE);
@@ -210,19 +210,20 @@ test.describe("enlarged text", () => {
     });
     const row = page.locator(".player-row").first();
     const name = await row.locator(".player-row-text").boundingBox();
-    expect(name?.width ?? Number.NaN).toBeLessThanOrEqual(320 * 0.45 + 1);
+    // The pinned first column narrows to 60 % of the narrow screen.
+    expect(name?.width ?? Number.NaN).toBeLessThanOrEqual(320 * 0.6 + 1);
     await page.locator(".scroll").evaluate(scrollToEnd);
     await expect(row.locator(".player-row-cell").last()).toBeInViewport();
   });
 
-  // A row is 4rem: with a 32 px root font the list must place rows by 128 px, not the 64 px of the default.
+  // A row is 3.625rem: with a 32 px root font the list must place rows by 116 px, not the 58 px of the default.
   test("places the rows by their height when the text is enlarged", async ({ page }) => {
     await page.addInitScript(enlargeText);
     await page.setViewportSize({ width: 390, height: 1600 });
     await loadDatabase(page);
     const list = page.locator(".scroll");
     await list.evaluate((element) => {
-      element.scrollTo(0, 128 * 20);
+      element.scrollTo(0, 116 * 20);
     });
     const row = page.locator('.player-rows li[aria-posinset="21"]');
     await expect(row).toBeInViewport();
@@ -275,17 +276,21 @@ test.describe("career prices on a phone", () => {
   // A price runs to millions, wider than its label: the column fits the longest amount in full.
   test("shows whole prices and wages in their columns", async ({ page }) => {
     await loadCareer(page);
-    // The most expensive player first: his amount is the longest.
-    const showsWhole = async (sortBy: string, amount: RegExp) => {
-      await page.getByLabel("Sortuj według").selectOption({ label: sortBy });
-      const cell = page.locator(".player-row").first().locator(".player-row-cell").last();
+    // The displayed columns come from the "Kolumny" panel; each heading sorts, high first.
+    await chooseColumn(page, "Cena (€)");
+    await chooseColumn(page, "Zarobki rynkowe (szacunkowe) (€)");
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    const row = page.locator(".player-row").first();
+    const showsWhole = async (heading: string, index: number, amount: RegExp) => {
+      await page.getByRole("button", { name: new RegExp(`^${heading}`, "u") }).click();
+      const cell = row.locator(".player-row-cell").nth(index);
       await expect(cell).toHaveText(amount);
       expect(await cell.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
         true,
       );
     };
-    await showsWhole("Cena", /\d\u00a0\d{3}\u00a0\d{3}$/u);
-    await showsWhole("Zarobki rynkowe (szacunkowe)", /\d\u00a0\d{3}$/u);
+    await showsWhole("Cena\\s\\(€\\)", 1, /\d\u00a0\d{3}\u00a0\d{3}$/u);
+    await showsWhole("Zarobki rynkowe", 2, /\d\u00a0\d{3}$/u);
   });
 
   // Prices run to nine digits: the fields group them as they are typed and give them the row.
@@ -367,8 +372,8 @@ test.describe("phone edge fade", () => {
       page.locator(".player-row-text").first().boundingBox(),
       page.locator(".player-row-cell").first().boundingBox(),
     ]);
-    // The name reaches the gap before the first number column.
+    // The pinned first column ends where the first number column begins.
     const gap = (first?.x ?? 0) - (name?.x ?? 0) - (name?.width ?? 0);
-    expect(gap).toBeCloseTo(8, 0);
+    expect(gap).toBeCloseTo(0, 0);
   });
 });
