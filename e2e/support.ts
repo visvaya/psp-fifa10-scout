@@ -47,6 +47,26 @@ export const test = base.extend<{ securityPolicy: undefined }>({
 /** The phone the phone specs use. */
 export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true } as const;
 
+/** The desktop the wide-screen specs use. */
+export const WIDE = { viewport: { width: 1280, height: 800 } } as const;
+
+/** Runs `action` for each item one after another, without an awaited loop in a spec. */
+export const sequentially = <T>(
+  items: readonly T[],
+  action: (item: T) => Promise<void>,
+): Promise<void> =>
+  items.reduce<Promise<void>>(
+    (previous, item) => previous.then(() => action(item)),
+    Promise.resolve(),
+  );
+
+/** Runs in the page before its scripts: the root font at 32 px, as a browser's larger text sets it. */
+export const enlargeText = () => {
+  document.addEventListener("DOMContentLoaded", () => {
+    document.documentElement.style.fontSize = "32px";
+  });
+};
+
 /** Picks a game file once the input is enabled: setInputFiles also fills a disabled input, and a pick
  * made before the app opens its worker is lost (a user cannot pick there). */
 export const pickGame = async (page: Page, files: Parameters<Locator["setInputFiles"]>[0]) => {
@@ -171,18 +191,35 @@ export const expectCount = async (page: Page, text: string) => {
   await expect(page.locator("p.count")).toHaveText(text);
 };
 
+/** The full filter panel, open in the card's place (wide) or as the screen above the tab bar (phone). */
+export const filterPanel = (page: Page) => page.locator(".filter-panel");
+
+/** Opens whichever filter panel button the current layout shows, and returns the panel. */
+export const openFilterPanel = async (page: Page) => {
+  if ((await filterPanel(page).count()) === 0) {
+    const phone = page.getByRole("button", { name: /^Filtry/u });
+    const opener =
+      (await phone.count()) > 0 ? phone : page.getByRole("button", { name: /^Więcej filtrów/u });
+    await opener.click();
+  }
+  const panel = filterPanel(page);
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
 /** Opens the filter section of this exact title (a column or a field may share its words). */
 export const openSection = async (scope: Page | Locator, title: string) => {
-  await scope.locator("details.filter-section > summary").getByText(title, { exact: true }).click();
+  const panel = "goto" in scope ? await openFilterPanel(scope) : scope;
+  await panel.locator(".fold > details > summary").getByText(title, { exact: true }).click();
 };
 
 /** Opens every collapsed filter section. */
 export const expandSections = async (page: Page) => {
-  await page.locator("details.filter-section").evaluateAll((sections) => {
+  const panel = await openFilterPanel(page);
+  await panel.locator(".fold > details").evaluateAll((sections) => {
     for (const section of sections) section.setAttribute("open", "");
   });
-  const sections = await page.locator("details.filter-section").count();
-  await expect(page.locator(".filter-section-body")).toHaveCount(sections);
+  await expect(panel.locator(".fold-body:empty")).toHaveCount(0);
 };
 
 /** The synthetic game with its career save, on the list. */
@@ -193,17 +230,61 @@ export const loadCareer = async (page: Page) => {
   await page.getByRole("button", { name: /^Pokaż zawodników/u }).click();
 };
 
-/** Neither the page nor the open dialog scrolls sideways. */
+/** Neither the page, the open dialog nor the player card scrolls sideways. */
 export const expectNoHorizontalOverflow = async (page: Page) => {
-  const overflow = await page.evaluate(() => {
-    const body = document.querySelector(".dialog-body");
-    return [
-      (document.scrollingElement?.scrollWidth ?? 0) - window.innerWidth,
-      (body?.scrollWidth ?? 0) - (body?.clientWidth ?? 0),
-    ];
-  });
-  expect(overflow).toEqual([0, 0]);
+  const overflow = await page.evaluate(() =>
+    [".dialog-body", ".card-scroll", ".card-sheet"].map((selector) => {
+      const element = document.querySelector(selector);
+      return element === null ? 0 : element.scrollWidth - element.clientWidth;
+    }),
+  );
+  const pageOverflow =
+    (await page.evaluate(() => document.scrollingElement?.scrollWidth ?? 0)) -
+    (page.viewportSize()?.width ?? 0);
+  expect([pageOverflow, ...overflow]).toEqual([0, 0, 0, 0]);
 };
+
+/** The open player's card: an aside labelled by his name (the list on a phone is inert behind it). */
+export const playerCard = (page: Page, name?: string | RegExp): Locator =>
+  page.getByRole(
+    "complementary",
+    name === undefined ? {} : { name, exact: typeof name === "string" },
+  );
+
+/** Opens one of the card's folded sections, unless it is already open. */
+export const openCardSection = async (card: Locator, title: string) => {
+  const summary = card.locator("summary").filter({ hasText: title });
+  const open = await summary.evaluate((element) => element.parentElement?.hasAttribute("open"));
+  if (open !== true) await summary.click();
+};
+
+/** Opens every folded section of the card, one after another as each click changes the card. */
+export const openAllCardSections = async (card: Locator) => {
+  const titles = await card.locator("summary").allInnerTexts();
+  await titles.reduce<Promise<void>>(
+    (previous, title) => previous.then(() => openCardSection(card, title)),
+    Promise.resolve(),
+  );
+};
+
+/** The player id of the first phone row fully inside the list's viewport. */
+export const firstPhoneRow = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const box = document.querySelector(".phone-scroll")?.getBoundingClientRect();
+    if (box === undefined) return null;
+    const row = [...document.querySelectorAll(".player-row")].find((element) => {
+      const rowBox = element.getBoundingClientRect();
+      return rowBox.top >= box.top && rowBox.bottom <= box.bottom;
+    });
+    return row?.getAttribute("data-player-id") ?? null;
+  });
+
+/** The big rating badge of the card's score strip under `label`. */
+export const cardRating = (card: Locator, label: string): Locator =>
+  card
+    .locator(".score")
+    .filter({ has: card.page().getByText(label, { exact: true }) })
+    .locator(".rating");
 
 export const expectNoAxeViolations = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -227,10 +308,74 @@ export const firstCellOf = async (page: Page, heading: string) => {
   return page.locator("tbody tr[aria-rowindex]").first().locator("th, td").nth(index);
 };
 
+/** Opens the "Kolumny" panel above the table and returns it; the panel is not modal. */
+export const openColumns = async (page: Page) => {
+  const button = page.getByRole("button", { name: "Kolumny", exact: true });
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  return page.getByRole("group", { name: "Kolumny" });
+};
+
+/** Shows or hides a column (or adds one) through the "Kolumny" panel's checkbox. */
+export const chooseColumn = async (page: Page, label: string) => {
+  const panel = await openColumns(page);
+  await panel.getByRole("checkbox", { name: label, exact: true }).click();
+};
+
+/** The measured width of the phone table's pinned first column, narrowed to 60 % of a narrow list. */
+export const pinnedWidth = async (page: Page): Promise<number> => {
+  const list = await page.locator(".phone-scroll").evaluate((element) => element.clientWidth);
+  return Math.min(236, list * 0.6);
+};
+
+/** The phone's "Sortuj" list of the orders no column head offers. */
+export const phoneSort = (page: Page) => page.getByLabel("Sortuj", { exact: true });
+
+/** A view's button in the navigation: the green bar on wide, the tab bar on a phone. */
+export const viewButton = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Główna" }).getByRole("button", { name, exact: true });
+
+/** Presses a view in the navigation and waits for it to be the current one. */
+export const openView = async (page: Page, name: string) => {
+  const button = viewButton(page, name);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-current", "page");
+};
+
+/** Phone: loads the database, stores a record and opens one view, returning that view's region. */
+export const openStoredView = async (page: Page, view: string, key: string, value: unknown) => {
+  await loadDatabase(page);
+  await page.evaluate(writeStored, [key, value] as const);
+  await page.reload();
+  await viewButton(page, view).tap();
+  return viewRegion(page, view);
+};
+
+/** A view's region, named by its heading. */
+export const viewRegion = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+
 /** Phone: opens the filter dialog and returns it. */
 export const openFilters = async (page: Page) => {
   await page.getByRole("button", { name: /^Filtry/u }).click();
   return page.getByRole("dialog", { name: "Filtry" });
+};
+
+/** Searches the list by the text in the search box above it. */
+export const filterBySearch = async (page: Page, text: string) => {
+  await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill(text);
+};
+
+/** Phone: searches the list by the surname and opens the one player's card. */
+const openSearchedPlayer = async (page: Page, search: string, name: string) => {
+  await filterBySearch(page, search);
+  await page.locator(".player-row", { hasText: name }).tap();
+  return playerCard(page, name);
+};
+
+/** Phone with a career: loads it, searches by the surname and opens the one player's card. */
+export const openCareerSearchCard = async (page: Page, search: string, name: string) => {
+  await loadCareer(page);
+  return openSearchedPlayer(page, search, name);
 };
 
 /** Phone: filters by these attributes from 10 up through the filter dialog, a column for each. */
@@ -260,13 +405,15 @@ export const openCardEnlarged = async (page: Page) => {
     document.documentElement.style.fontSize = "32px";
   });
   await page.getByRole("button", { name: /^Lionel Messi/u }).click();
+  return playerCard(page, "Lionel Messi");
 };
 
-/** Phone: shows the potential through the filter dialog. */
+/** Shows the potential through the filter panel (closing it on a phone, as before). */
 export const showPotential = async (page: Page) => {
-  const dialog = await openFilters(page);
-  await dialog.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-  await dialog.getByRole("button", { name: "Zamknij" }).click();
+  const open = await openFilterPanel(page);
+  await open.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+  if ((await page.getByRole("button", { name: /^Filtry/u }).count()) > 0)
+    await open.getByRole("button", { name: "Zamknij" }).click();
 };
 
 /**
@@ -291,7 +438,8 @@ export const cardValue = (card: Locator, label: string) => {
 
 /** "Resetuj" in the filter panel's bottom bar, then the same button again to confirm the question. */
 export const resetSettings = async (page: Page) => {
-  const bar = page.locator(".reset-filters");
+  await openFilterPanel(page);
+  const bar = page.locator(".dock");
   await bar.getByRole("button", { name: "Resetuj" }).click();
   await bar.getByRole("button", { name: "Resetuj" }).click();
 };
@@ -306,4 +454,13 @@ export const fadeStart = async (page: Page): Promise<number> =>
     if (!(header instanceof HTMLElement) || list === null) return Number.NEGATIVE_INFINITY;
     const fade = Number.parseFloat(getComputedStyle(list, "::after").width);
     return header.getBoundingClientRect().left + header.clientWidth - fade;
+  });
+
+/** Whether the page stands at a full-screen layer's own history entry. */
+export const layerInHistory = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const state: unknown = history.state;
+    return typeof state === "object" && state !== null && "layerOpen" in state
+      ? Reflect.get(state, "layerOpen") === true
+      : false;
   });

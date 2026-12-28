@@ -13,7 +13,6 @@ export const UPDATE_TEXT = {
   current: "Masz najnowszą wersję.",
   unreachable: pl`Brak połączenia z internetem, nie można sprawdzić aktualizacji.`,
   check: "Sprawdź aktualizacje",
-  checkMark: "↻",
   dismiss: "Zamknij komunikat",
   dismissMark: "×",
   reload: "Odśwież",

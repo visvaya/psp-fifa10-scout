@@ -2,10 +2,17 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
 import { columnWidths } from "./column-widths.ts";
 import type { WidthInput } from "./column-widths.ts";
+import { textMeasure } from "./text-width.ts";
 
 type Metrics = Pick<
   WidthInput<unknown, unknown>,
-  "measureText" | "measureLabel" | "labelExtraPx" | "cellExtraPx" | "ratingPx"
+  | "measureText"
+  | "measureFirst"
+  | "measureLabel"
+  | "labelExtraPx"
+  | "firstLabelExtraPx"
+  | "cellExtraPx"
+  | "ratingPx"
 >;
 
 const px = (value: string): number => Number.parseFloat(value) || 0;
@@ -25,23 +32,28 @@ const paddingOf = (element: Element): number => {
  * drawn without a rating column has no rating to measure, and gives it no width.
  */
 const readMetrics = (table: HTMLTableElement): Metrics | null => {
-  const context = document.createElement("canvas").getContext("2d");
-  const [header, label, mark, cell, rating] = [
-    "thead th",
+  const [other, first, label, mark, cell, name, rating] = [
+    "thead th:not(:first-child)",
+    "thead th:first-child",
     ".sort-button",
-    ".sort-mark",
+    ".sort",
     "tbody tr[aria-rowindex] td",
+    "tbody .who-name",
     ".rating",
   ].map((selector) => table.querySelector(selector));
-  if (!context || !header || !label || !mark || !cell) return null;
-  const measure = (font: string) => (text: string) => {
-    context.font = font;
-    return context.measureText(text).width;
-  };
+  const header = other ?? first;
+  if (!header || !first || !label || !mark || !cell || !name) return null;
+  const measureText = textMeasure(fontOf(cell));
+  const measureFirst = textMeasure(fontOf(name));
+  const measureLabel = textMeasure(fontOf(label));
+  if (measureText === null || measureFirst === null || measureLabel === null) return null;
   return {
-    measureText: measure(fontOf(cell)),
-    measureLabel: measure(fontOf(label)),
+    measureText,
+    measureFirst,
+    measureLabel,
     labelExtraPx: paddingOf(header) + mark.getBoundingClientRect().width,
+    // The first head starts its label past the marks of the rows' name column.
+    firstLabelExtraPx: paddingOf(first) - paddingOf(header),
     cellExtraPx: paddingOf(cell),
     ratingPx: rating?.getBoundingClientRect().width ?? 0,
   };

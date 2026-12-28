@@ -6,6 +6,8 @@ import { nameCollator } from "../logic/player-names.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutState } from "../logic/scout-state.ts";
 import { blobs, downloadSaveFile, SAVE_FILE_NAMES } from "./download-save.ts";
+import { Icon } from "./icon.tsx";
+import { MessageBox } from "./message-box.tsx";
 import { StepSelect } from "./step-select.tsx";
 import { REPAIR_TEXT } from "./text-repair.ts";
 
@@ -28,18 +30,7 @@ const candidatesOf = (
     .sort((one, other) => one.overall - other.overall || collator.compare(one.name, other.name));
 };
 
-const statusText = (
-  repair: ScoutState["repair"],
-  players: readonly Player[] | null,
-  seasonEndYear: number,
-): string => {
-  if (repair === null || repair.status === "failed") return "";
-  if (repair.status === "building") return REPAIR_TEXT.building;
-  const player = players?.find((candidate) => candidate.id === repair.playerId);
-  return REPAIR_TEXT.ready(player?.name ?? "", seasonEndYear);
-};
-
-/** The repair's state as a status, announced; a failure is an alert instead. */
+/** The repair's state as an always-present status, announced; a failure is an alert instead. */
 const RepairStatus = ({
   repair,
   players,
@@ -48,14 +39,28 @@ const RepairStatus = ({
   readonly repair: ScoutState["repair"];
   readonly players: readonly Player[] | null;
   readonly seasonEndYear: number;
-}): JSX.Element =>
-  repair?.status === "failed" ? (
-    <p className="error" role="alert">
-      {REPAIR_TEXT.failed}
-    </p>
-  ) : (
-    <output className="status">{statusText(repair, players, seasonEndYear)}</output>
+}): JSX.Element => {
+  const ready = repair?.status === "ready" ? repair : null;
+  const player = ready === null ? undefined : players?.find((each) => each.id === ready.playerId);
+  return (
+    <>
+      {repair?.status === "failed" ? (
+        <MessageBox kind="bad" role="alert">
+          <p>{REPAIR_TEXT.failed}</p>
+        </MessageBox>
+      ) : null}
+      <output className={ready === null ? "status" : "status state"}>
+        {repair?.status === "building" ? REPAIR_TEXT.building : null}
+        {ready === null ? null : (
+          <>
+            <Icon name="done" size={20} />
+            {REPAIR_TEXT.ready(player?.name ?? "", seasonEndYear)}
+          </>
+        )}
+      </output>
+    </>
   );
+};
 
 /** The ready save's downloads, instructions and questions. */
 const RepairReady = ({ save }: { readonly save: SaveFiles<Uint8Array> }): JSX.Element => (
@@ -64,7 +69,7 @@ const RepairReady = ({ save }: { readonly save: SaveFiles<Uint8Array> }): JSX.El
       <button
         key={name}
         type="button"
-        className="button"
+        className="button primary"
         onClick={() => {
           downloadSaveFile(blobs(save), name);
         }}
@@ -98,29 +103,35 @@ export const SaveRepair = ({ state, onRepair }: SaveRepairProps): JSX.Element | 
   const { playerIds } = career.stuckSeason;
   const ready = repair?.status === "ready" ? repair.save : null;
   return (
-    <section className="step save-repair" aria-labelledby="repair-title">
-      <h4 id="repair-title">{REPAIR_TEXT.heading}</h4>
-      <p>{REPAIR_TEXT.explanation}</p>
-      {playerIds.length === 0 ? (
-        <p>{REPAIR_TEXT.noCandidate}</p>
-      ) : (
-        <StepSelect
-          id="repair-player"
-          label={REPAIR_TEXT.selectLabel}
-          value={repair === null ? "" : String(repair.playerId)}
-          options={[
-            ["", REPAIR_TEXT.choosePlayer],
-            ...candidatesOf(players, playerIds).map(
-              (player) => [String(player.id), REPAIR_TEXT.option(player)] as const,
-            ),
-          ]}
-          onChoice={(chosen) => {
-            onRepair(chosen === "" ? null : Number(chosen));
-          }}
+    <section className="save-repair" aria-labelledby="repair-title">
+      <MessageBox kind="warn">
+        <h4 id="repair-title">{REPAIR_TEXT.heading}</h4>
+        <p>{REPAIR_TEXT.explanation}</p>
+        {playerIds.length === 0 ? (
+          <p>{REPAIR_TEXT.noCandidate}</p>
+        ) : (
+          <StepSelect
+            id="repair-player"
+            label={REPAIR_TEXT.selectLabel}
+            value={repair === null ? "" : String(repair.playerId)}
+            options={[
+              ["", REPAIR_TEXT.choosePlayer],
+              ...candidatesOf(players, playerIds).map(
+                (player) => [String(player.id), REPAIR_TEXT.option(player)] as const,
+              ),
+            ]}
+            onChoice={(chosen) => {
+              onRepair(chosen === "" ? null : Number(chosen));
+            }}
+          />
+        )}
+        <RepairStatus
+          repair={repair}
+          players={players}
+          seasonEndYear={career.offer.seasonEndYear}
         />
-      )}
-      <RepairStatus repair={repair} players={players} seasonEndYear={career.offer.seasonEndYear} />
-      {ready === null ? null : <RepairReady save={ready} />}
+        {ready === null ? null : <RepairReady save={ready} />}
+      </MessageBox>
     </section>
   );
 };

@@ -42,8 +42,8 @@
     "mutation": "stryker run"
   },
   "dependencies": {
+    "@fontsource-variable/sofia-sans": "5.3.1",
     "@noble/ciphers": "2.5.0",
-    "@tanstack/react-virtual": "3.14.34",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

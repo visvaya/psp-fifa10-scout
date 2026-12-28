@@ -95,6 +95,9 @@ export const CHOICE_VALUE_TEXT: Readonly<Record<ChoiceKey, (value: unknown) => s
   },
 };
 
+/** Whether a key names a list whose values name themselves (CHOICE_VALUE_TEXT). */
+export const isChoiceKey = (key: string): key is ChoiceKey => key in CHOICE_VALUE_TEXT;
+
 /** A slot of the best eleven by its position, named by `names`, or "poza jedenastką". */
 export const elevenText = (value: unknown, names: Pick<ChipNames, "positionName">): string =>
   elevenNameOf(Number(value), names.positionName) ?? OUTSIDE_ELEVEN_LABEL;

@@ -1,0 +1,473 @@
+/* The filter panel: beside the table on a wide screen, and the whole screen above the tab bar on a phone. */
+.filter-panel {
+  flex: 0 0 var(--filter-panel-width);
+  width: var(--filter-panel-width);
+  min-height: 0;
+  margin: var(--space-3) var(--space-4) var(--space-4) 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.filter-side {
+  display: contents;
+}
+
+.filter-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
+.filter-layer > .filter-panel {
+  width: auto;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+}
+
+.filter-layer .filter-panel-head {
+  padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+}
+
+.filter-panel-head h2 {
+  font-size: 1.375rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+}
+
+.panel-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.filter-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* A field reached by keyboard stops clear of the head and the bottom bar. */
+  scroll-padding-block: var(--space-4);
+  padding: 0 var(--space-4);
+}
+
+/* Between the scrolling fields and the bottom bar: Undo, Reset and the way out stay in sight. */
+.dock {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.dock-actions {
+  display: contents;
+}
+
+.dock .button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.dock .button:not(.primary) {
+  border-color: transparent;
+  background: var(--color-selected);
+}
+
+.dock .button.primary {
+  flex: 1;
+}
+
+.dock .settings-question {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.filter-form {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+/* Set apart from the saved filter sets below it. */
+.potential-switch {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* The switch's advice while it is off, marked by the accent beside it. */
+.potential-advice {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--color-accent);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.signing-switch {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.column-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-inline-end: 0;
+}
+
+.column-eye + .field-clear,
+.field-help-panel + :is(.column-eye, .field-clear) {
+  margin-inline-start: 0;
+}
+
+.field-legend :is(.field-help, .column-eye) {
+  min-width: var(--touch-target-narrow);
+  margin-inline-start: calc((var(--space-5) - var(--touch-target-narrow)) / 2);
+}
+
+/* The eye starts at the "?"'s edge, without the line's gap. */
+.field-legend .field-help-panel + .column-eye {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+/*
+ * A checkbox with its "?" after the label, both on the label's first line also when it wraps (owner,
+ * 2026-11-14): that line's middle sits half a touch target down, where the "?"'s target centres it.
+ */
+.check-help {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.check-help > .check {
+  align-items: flex-start;
+  padding-block: calc((var(--touch-target) - 1lh) / 2);
+}
+
+.check-help > .check input {
+  margin-block: calc((1lh - 1.25rem) / 2);
+}
+
+.check-help > .field-help {
+  margin-block-start: 0;
+}
+
+/* The best peak tie rules, numbered (a flex item has no list marker): each rule's number and name,
+   then its buttons at the end of the line. */
+.tie-order {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: tie-rule;
+}
+
+.tie-order > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  counter-increment: tie-rule;
+}
+
+.tie-order > li::before {
+  content: counter(tie-rule) ".";
+  min-width: var(--space-5);
+}
+
+.tie-order > li > span {
+  flex: 1;
+}
+
+.tie-order-move {
+  min-width: var(--touch-target);
+  padding-inline: 0;
+}
+
+/* The first rule has no "up" and the last no "down": the other keeps its place at the end. */
+.tie-order > li:first-child > .tie-order-move {
+  margin-inline-start: calc(var(--touch-target) + var(--space-1));
+}
+
+.tie-order > li:last-child > .tie-order-move {
+  margin-inline-end: calc(var(--touch-target) + var(--space-1));
+}
+
+/* The eye stands out while its column shows; the crossed-out eye tells the two apart without colour. */
+.column-eye[aria-pressed="true"] {
+  color: var(--color-ink);
+}
+
+.column-eye-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A range on one line: its name, then its two bounds. Grouped amounts share the room left. */
+.range-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.range-field > .field-legend {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.range-bounds {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.range-bounds input {
+  width: 4.125rem;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-field-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.range-bounds input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.range-bounds input.on {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+  font-weight: 600;
+}
+
+.range-field.grouped .range-bounds {
+  flex: 1 1 10rem;
+  max-width: 100%;
+}
+
+.range-field.grouped input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-accent);
+}
+
+/* The chips of a choice field. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips.long {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+  font-weight: 600;
+}
+
+/* Three states as a segmented switch on the name's line. */
+.tri {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3.25rem;
+}
+
+.tri > .field-legend {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tri .seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.tri .seg button {
+  padding: 0 var(--space-2);
+}
+
+/* Fields stand further apart than a field's name from its own choices. */
+.filter-panel .fold-body {
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+/* A section's set filters, in its head. */
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--color-accent-fill);
+  color: var(--color-accent-ink);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+/* Named filter sets: one row per set, its name then its buttons, wrapping on narrow screens. */
+.filter-sets {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filter-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filter-set-name {
+  flex: 1 1 100%;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.attribute-range {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+/* The active filters above the table. */
+.chips-bar {
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.chips-fold > summary {
+  padding: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  cursor: pointer;
+}
+
+/* The most used filters: their pills and the small panels they open. */
+.quick {
+  position: relative;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 2.5rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill.on {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+  font-weight: 600;
+}
+
+.pill svg {
+  flex: none;
+}
+
+.pop {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-3);
+  width: min(15rem, calc(100vw - 2rem));
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 30px rgb(16 40 26 / 0.18);
+  overflow-y: auto;
+}

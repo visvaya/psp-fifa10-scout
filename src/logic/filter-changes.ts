@@ -42,23 +42,26 @@ const isNonEmpty = (values: readonly unknown[] | undefined): boolean =>
 const isDefined = (value: unknown): boolean => value !== undefined;
 
 /** Each filter that narrows the list, in a fixed order (for chips and the count on the button). */
-export const activeFilters = (filters: FilterChange): readonly FilterId[] => [
-  ...(filters.text === undefined || filters.text.trim() === "" ? [] : ["text" as const]),
-  ...RANGE_KEYS.filter((key) => bounded(filters.ranges?.[key])).map(
-    (key) => `ranges.${key}` as const,
-  ),
-  ...(filters.positionRating === undefined ? [] : ["positionRating" as const]),
-  ...LIST_FIELDS.filter((key) => isNonEmpty(filters.lists?.[key])).map(
-    (key) => `lists.${key}` as const,
-  ),
-  ...FLAG_KEYS.filter((key) => isDefined(filters.flags?.[key])).map(
-    (key) => `flags.${key}` as const,
-  ),
-  // The choices as compactFilters keeps them: a club status only when it is not the default.
-  ...(["onList", "clubStatus", "myClub"] as const).filter((key) =>
-    isDefined(compactFilters(filters)[key]),
-  ),
-];
+export const activeFilters = (filters: FilterChange, career = true): readonly FilterId[] => {
+  const usable = career ? filters : withoutCareerFilters(filters);
+  return [
+    ...(usable.text === undefined || usable.text.trim() === "" ? [] : ["text" as const]),
+    ...RANGE_KEYS.filter((key) => bounded(usable.ranges?.[key])).map(
+      (key) => `ranges.${key}` as const,
+    ),
+    ...(usable.positionRating === undefined ? [] : ["positionRating" as const]),
+    ...LIST_FIELDS.filter((key) => isNonEmpty(usable.lists?.[key])).map(
+      (key) => `lists.${key}` as const,
+    ),
+    ...FLAG_KEYS.filter((key) => isDefined(usable.flags?.[key])).map(
+      (key) => `flags.${key}` as const,
+    ),
+    // The choices as compactFilters keeps them: a club status only when it is not the default.
+    ...(["onList", "clubStatus", "myClub"] as const).filter((key) =>
+      isDefined(compactFilters(usable)[key]),
+    ),
+  ];
+};
 
 /** Only the active filters, so empty values never linger in state or storage. */
 export const compactFilters = (filters: FilterChange): ScoutFilters => {
@@ -114,19 +117,16 @@ export const withoutFilter = (filters: ScoutFilters, id: FilterId): ScoutFilters
 };
 
 /** The position rating filter without its peak range, which needs a career and potential shown. */
-export const withoutRatingPeak = (filters: ScoutFilters): FilterChange => {
+export const withoutRatingPeak = (filters: FilterChange): FilterChange => {
   const { positionRating } = filters;
   if (positionRating?.peak === undefined) return filters;
   const { peak: _peak, ...rest } = positionRating;
   return { ...filters, positionRating: rest };
 };
 
-/**
- * The filters and sort without what needs a career: without one they do nothing, so they would leave a
- * chip that does not apply or a sort the list cannot show.
- */
-export const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "sort">) => ({
-  filters: compactFilters({
+/** The filters without what needs a career: without one they do nothing. */
+export const withoutCareerFilters = (filters: FilterChange): ScoutFilters =>
+  compactFilters({
     ...withoutRatingPeak(filters),
     peakAtBest: undefined,
     clubStatus: undefined,
@@ -144,6 +144,13 @@ export const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "
       ...filters.lists,
       ...Object.fromEntries(CAREER_LIST_KEYS.map((key) => [key, undefined])),
     },
-  }),
+  });
+
+/**
+ * The filters and sort without what needs a career: without one they do nothing, so they would leave a
+ * chip that does not apply or a sort the list cannot show.
+ */
+export const withoutCareer = ({ filters, sort }: Pick<Preferences, "filters" | "sort">) => ({
+  filters: withoutCareerFilters(filters),
   sort: CAREER_SORT_KEYS.some((key) => key === sort.key) ? DEFAULT_SORT : sort,
 });

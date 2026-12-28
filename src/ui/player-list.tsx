@@ -1,8 +1,7 @@
-// The filtered players, virtualized with fixed row heights: a sortable native table on wide
-// screens; the phone rows (player-rows.tsx) share its columns, values and virtual rows.
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { CSSProperties, Dispatch, JSX } from "react";
+// The filtered players, virtualized with fixed row heights: the sortable desktop table. The phone rows
+// (player-rows.tsx) share its columns, values, marks and virtual rows.
+import { memo, useCallback, useRef } from "react";
+import type { Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
 import { flagValue, isFlagKey, isRangeKey, rangeValue } from "../logic/filter-players.ts";
 import { isAttributeName } from "../logic/attributes.ts";
 import type { CurrencyCode } from "../data/career-save.ts";
@@ -11,32 +10,26 @@ import type { ScoutAction, ScoutSort } from "../logic/scout-state.ts";
 import { ratingValueOf } from "../logic/sort-players.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { AttributeValue, GainValue } from "./attribute-value.tsx";
-import { bestElevenText, CHOICE_VALUE_TEXT, type ChoiceKey, isRoleColumn } from "./chip-text.ts";
-import {
-  columnImage,
-  columnImageWidth,
-  GameImage,
-  PortraitSlot,
-  useHasGameImages,
-} from "./game-image.tsx";
+import { bestElevenText, CHOICE_VALUE_TEXT, isChoiceKey, isRoleColumn } from "./chip-text.ts";
+import { columnAlign } from "./column-align.ts";
+import { columnImage, GameImage, PortraitSlot } from "./game-image.tsx";
+import { Icon } from "./icon.tsx";
 import { PositionName } from "./position-name.tsx";
-import { WatchMark } from "./stars.tsx";
+import { useRows } from "./use-rows.ts";
 import { FLAG_LABELS, formatNumber, formatRating, RANGE_LABELS, TEXT } from "./text.ts";
 import { ATTRIBUTE_LABELS } from "./text-attributes.ts";
-import { useColumnWidths } from "./use-column-widths.ts";
-import type { WidthSource } from "./use-column-widths.ts";
+import { COLUMN_TEXT } from "./text-columns.ts";
+import { useTableWidths } from "./player-list-widths.ts";
+import { ColumnGroup, Spacer } from "./table-parts.tsx";
 
-/** Row heights as styles.css sets them (td 2.5rem, .player-row 4rem). */
-export const ROW_HEIGHT_REM = { table: 2.5, list: 4 } as const;
-const OVERSCAN_ROWS = 12;
+/** Row heights as list.css sets them (td 3rem, .player-row 3.625rem). */
+export const ROW_HEIGHT_REM = { table: 3, list: 3.625 } as const;
 
 type TextColumn = keyof typeof TEXT.columns;
 
 const isTextColumn = (key: string): key is TextColumn => key in TEXT.columns;
 
 const isRangeField = (key: string): key is keyof typeof RANGE_LABELS => key in RANGE_LABELS;
-
-const isChoiceKey = (key: string): key is ChoiceKey => key in CHOICE_VALUE_TEXT;
 
 /**
  * ratingName: the name of the position rating filter's position, in the game language; currency: the
@@ -75,90 +68,16 @@ export interface ListProps {
   readonly currency: CurrencyCode | null;
   /** The ids on the own list, whose players get its star. */
   readonly watchedIds: ReadonlySet<number>;
+  /** The player whose card is open, marked as the open row. */
+  readonly openPlayerId: number | null;
+  /** On a phone: the columns pinned beside the name, oldest first. */
+  readonly pinnedColumns?: readonly SortKey[];
+  /** Where the list's vertical scroll starts, restored from an earlier visit to the view. */
+  readonly initialOffset: number;
+  /** Remembers the list's vertical scroll as it moves. */
+  readonly onScrollOffset: (offset: number) => void;
   readonly dispatch: Dispatch<ScoutAction>;
 }
-
-/** The root font size in px, which enlarged text raises. */
-export const rootFontPx = (): number =>
-  Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-
-/**
- * The widest of these texts in rem, in the body's font or the given one; every digit as wide as a 0, as
- * the page's tabular digits are (a canvas does not apply them).
- */
-export const widestTextRem = (texts: readonly string[], font?: string): number => {
-  const context = document.createElement("canvas").getContext("2d");
-  if (context === null || texts.length === 0) return 0;
-  const style = getComputedStyle(document.body);
-  context.font = font ?? `${style.fontSize} ${style.fontFamily}`;
-  const shapes = new Set(texts.map((text) => text.replaceAll(/\d/gu, "0")));
-  const widest = Math.max(...[...shapes].map((text) => context.measureText(text).width));
-  return widest / rootFontPx();
-};
-
-/** A size token of styles.css in rem; one in em counts as rem, as the cells use the body's font. */
-const tokenRem = (token: string): number =>
-  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) || 0;
-
-/** The small gap between a mark and what it stands beside (--space-1), in rem. */
-const gapRem = (): number => tokenRem("--space-1");
-
-/**
- * The room the game's image takes before a column's values, or the portrait's slot before the name, in
- * rem with its gap; 0 without images.
- */
-export const useImageRoom = (): ((column: SortKey) => number) => {
-  const shown = useHasGameImages();
-  return useMemo(() => {
-    // Read once: the widths ask for every row and column, and each read restyles the page.
-    const [size, portrait] = [tokenRem("--game-image-size"), tokenRem("--portrait-slot-width")];
-    const gap = gapRem();
-    return (column: SortKey) => {
-      const width = column === "name" ? portrait : columnImageWidth(column) * size;
-      return shown && width > 0 ? width + gap : 0;
-    };
-  }, [shown]);
-};
-
-/**
- * The best peak cell's two sub-columns (owner, 2026-11-06: in line in every row, not stepped): its badge,
- * then after a --space-1 gap the position, as wide as the widest of these players' in its bold font. The
- * room beside the badge in rem (0 without positions), and that width for styles.css (--best-peak-name).
- */
-export const useBestPeakRoom = (
-  players: readonly Player[],
-): { readonly besideRem: number; readonly style: CSSProperties } =>
-  useMemo(() => {
-    const body = getComputedStyle(document.body);
-    const nameRem = widestTextRem(
-      players.flatMap((player) => player.bestPeakName ?? []),
-      `600 ${body.fontSize} ${body.fontFamily}`,
-    );
-    return {
-      besideRem: nameRem > 0 ? gapRem() + nameRem : 0,
-      style: { "--best-peak-name": `${String(nameRem)}rem` },
-    };
-  }, [players]);
-
-export const useRows = (count: number, rowHeightRem: number) => {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const rowHeight = rowHeightRem * rootFontPx();
-  // oxlint-disable-next-line react/incompatible-library -- no React Compiler in this build
-  const virtualizer = useVirtualizer({
-    count,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
-    overscan: OVERSCAN_ROWS,
-  });
-  // The virtualizer keeps its sizes; a new root font size (larger text) must lay the rows out again.
-  useEffect(() => {
-    virtualizer.measure();
-  }, [virtualizer, rowHeight]);
-  const items = virtualizer.getVirtualItems();
-  const before = items[0]?.start ?? 0;
-  const after = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0);
-  return { scrollRef, items, before, after };
-};
 
 /** The results' heading: it takes the focus a closed card cannot give back to a player no longer listed. */
 export const RESULTS_TITLE_ID = "results-title";
@@ -169,29 +88,29 @@ export interface ListMarks {
   readonly watched: boolean;
 }
 
-/**
- * The stars before the name, where a cut-off name cannot hide them: the game's shortlist filled in green,
- * the own list outlined in its own colour, side by side for a player on both.
- */
-export const ShortlistStar = ({ player, watched }: ListMarks) => (
-  <>
-    {player.shortlisted ? (
-      <span className="shortlist-mark" aria-hidden="true">
-        {TEXT.shortlistedMark}
-      </span>
-    ) : null}
-    {watched ? <WatchMark /> : null}
-  </>
-);
-
-/** The stars in words for screen readers, after the name and a space. */
-export const ShortlistWords = ({ player, watched }: ListMarks) => {
-  const words = [player.shortlisted ? TEXT.shortlisted : "", watched ? TEXT.watched : ""].filter(
+/** The marks in words, in the order they always had: the game's shortlist, then the own list. */
+const marksWords = ({ player, watched }: ListMarks): readonly string[] =>
+  [player.shortlisted ? TEXT.shortlisted : "", watched ? TEXT.watched : ""].filter(
     (word) => word !== "",
   );
-  return words.length === 0 ? null : (
-    <span className="visually-hidden">{` ${words.join(", ")}`}</span>
-  );
+
+/**
+ * The marks before the face, one above the other: the own list's star in the accent colour and the
+ * game's shortlist as a game pad in its colour; each named and with a tooltip.
+ */
+export const RowMarks = ({ player, watched }: ListMarks) => (
+  <span className="marks">
+    {watched ? <Icon name="star" size={16} className="mark star" label={TEXT.watched} /> : null}
+    {player.shortlisted ? (
+      <Icon name="game" size={16} className="mark wish" label={TEXT.shortlisted} />
+    ) : null}
+  </span>
+);
+
+/** A player's name with his marks' words, as the row button is named for screen readers. */
+const rowName = ({ player, watched }: ListMarks): string => {
+  const words = marksWords({ player, watched });
+  return words.length === 0 ? player.name : `${player.name} ${words.join(", ")}`;
 };
 
 /**
@@ -305,144 +224,185 @@ export const ColumnValue = (props: {
   );
 };
 
-/** Numbers align right; names, yes / no and the lists' named values read from the left. */
-const isNumberColumn = (column: SortKey): boolean =>
-  !["name", "bestEleven"].includes(column) &&
-  !column.endsWith("Name") &&
-  ![isChoiceKey, isFlagKey, isRoleColumn].some((isNamed) => isNamed(column));
-
-const SortMark = (props: { column: SortKey; sort: ScoutSort }) => (
-  <span aria-hidden="true" className="sort-mark">
-    {props.sort.key === props.column ? TEXT.sortMark[props.sort.direction] : ""}
-  </span>
+/** The triangles of a sortable head: up for ascending, down for descending, faint until used. */
+const SortTriangles = () => (
+  <svg className="sort" viewBox="36 -36 184 328" aria-hidden="true" focusable="false">
+    <path
+      className="up"
+      transform="translate(0 -82)"
+      d="M215.39,163.06A8,8,0,0,1,208,168H48a8,8,0,0,1-5.66-13.66l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,215.39,163.06Z"
+    />
+    <path
+      className="down"
+      transform="translate(0 82)"
+      d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"
+    />
+  </svg>
 );
+
+/** A heading's alignment class: short numbers in the middle, money at the right. */
+export const alignClass = (column: SortKey): string =>
+  columnAlign(column) === "center" ? "m" : columnAlign(column) === "right" ? "n" : "";
 
 const HeaderCell = ({
   column,
   label,
   sort,
   dispatch,
-}: { column: SortKey; label: string } & Pick<ListProps, "sort" | "dispatch">) => (
-  <th
-    scope="col"
-    aria-sort={sort.key === column ? sort.direction : undefined}
-    className={isNumberColumn(column) ? "num" : ""}
-  >
-    <button
-      type="button"
-      className="sort-button"
-      onClick={() => {
-        dispatch({ type: "sort-changed", key: column });
-      }}
+}: { column: SortKey; label: string } & Pick<ListProps, "sort" | "dispatch">) => {
+  const sorted = sort.key === column;
+  return (
+    <th
+      scope="col"
+      aria-sort={sorted ? sort.direction : undefined}
+      className={alignClass(column) || undefined}
     >
-      {/* In a number column the mark goes first, so the heading ends where the right-aligned values end. */}
-      {isNumberColumn(column) ? <SortMark column={column} sort={sort} /> : null}
-      <span className="sort-label">{label}</span>
-      {isNumberColumn(column) ? null : <SortMark column={column} sort={sort} />}
-    </button>
-  </th>
-);
+      <button
+        type="button"
+        className="sort-button"
+        aria-label={sorted ? TEXT.sortedBy(label, sort.direction) : label}
+        onClick={() => {
+          dispatch({ type: "sort-changed", key: column });
+        }}
+      >
+        <span className="sort-label">{label}</span>
+        <SortTriangles />
+      </button>
+    </th>
+  );
+};
 
-const TableRow = ({
+/** Memoed so opening or closing the card re-renders only the rows whose open mark changed. */
+const TableRow = memo(function TableRow({
   player,
   watched,
   index,
   columns,
   ratingCode,
+  open,
   dispatch,
 }: ListMarks & {
   index: number;
   columns: readonly SortKey[];
   ratingCode: number | null;
+  open: boolean;
   dispatch: Dispatch<ScoutAction>;
-}) => (
-  <tr aria-rowindex={index + 2}>
-    <th scope="row">
-      <button
-        type="button"
-        className="link-button"
-        data-player-id={player.id}
-        onClick={() => {
-          dispatch({ type: "player-opened", id: player.id });
-        }}
-      >
-        <PortraitSlot player={player} />
-        <ShortlistStar player={player} watched={watched} />
-        {player.name}
-        <ShortlistWords player={player} watched={watched} />
-      </button>
-    </th>
-    {columns.slice(1).map((column) => (
-      <td key={column} className={isNumberColumn(column) ? "num" : ""}>
-        <ColumnValue player={player} column={column} ratingCode={ratingCode} />
-      </td>
-    ))}
-  </tr>
-);
-
-const Spacer = ({ height, columns }: { height: number; columns: number }) =>
-  height > 0 ? (
-    <tr aria-hidden="true" style={{ height }}>
-      {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty spacer, hidden */}
-      <td colSpan={columns} />
+}) {
+  return (
+    <tr aria-rowindex={index + 2} className={open ? "row-open" : undefined}>
+      <th scope="row">
+        <button
+          type="button"
+          className="sort-button who"
+          data-player-id={player.id}
+          aria-label={rowName({ player, watched })}
+          onClick={() => {
+            dispatch({ type: "player-opened", id: player.id });
+          }}
+        >
+          <PortraitSlot player={player} />
+          <span className="who-name">{player.name}</span>
+          <RowMarks player={player} watched={watched} />
+        </button>
+      </th>
+      {columns.slice(1).map((column) => (
+        <td
+          key={column}
+          className={
+            ["num", alignClass(column)].filter((name) => name !== "").join(" ") || undefined
+          }
+        >
+          <ColumnValue player={player} column={column} ratingCode={ratingCode} />
+        </td>
+      ))}
     </tr>
-  ) : null;
+  );
+});
 
 /** A cell's text for its width, null for a rating cell. */
 const widthText = (player: Player, column: SortKey): string | null =>
   columnText(player, column, null);
 
-/**
- * The room the stars before a name take, in rem: the game shortlist's text star and the own list's
- * outlined star (1em, styles.css .star), each with its gap.
- */
-const useStarsRoom = () =>
-  useMemo(
-    () => ({ gameRem: widestTextRem([TEXT.shortlistedMark]) + gapRem(), ownRem: 1 + gapRem() }),
-    [],
+const TableHeader = memo(function TableHeader(props: {
+  readonly columns: readonly SortKey[];
+  readonly label: (column: SortKey) => string;
+  readonly sort: ScoutSort;
+  readonly dispatch: Dispatch<ScoutAction>;
+}): JSX.Element {
+  return (
+    <thead>
+      <tr aria-rowindex={1}>
+        {props.columns.map((column) => (
+          <HeaderCell
+            key={column}
+            column={column}
+            label={props.label(column)}
+            sort={props.sort}
+            dispatch={props.dispatch}
+          />
+        ))}
+      </tr>
+    </thead>
   );
+});
 
-/**
- * The table's column widths (useColumnWidths): the best peak's with room for its widest position beside
- * the badges, the name's with room for the stars before it; and that position's width for styles.css.
- */
-const useTableWidths = ({
-  watchedIds,
-  ...source
-}: Omit<WidthSource<Player, SortKey>, "text" | "besidePx"> & Pick<ListProps, "watchedIds">) => {
-  const { besideRem, style } = useBestPeakRoom(source.rows);
-  const { gameRem, ownRem } = useStarsRoom();
-  const imageRoom = useImageRoom();
-  // The root font size read once, not for every row and column the widths ask about.
-  const besidePx = useMemo(() => {
-    const rem = rootFontPx();
-    return (column: SortKey, player: Player) =>
-      rem *
-      (column === "bestPeak"
-        ? besideRem
-        : column === "name"
-          ? (player.shortlisted ? gameRem : 0) +
-            (watchedIds.has(player.id) ? ownRem : 0) +
-            imageRoom(column)
-          : imageRoom(column));
-  }, [besideRem, gameRem, ownRem, watchedIds, imageRoom]);
-  const widths = useColumnWidths({ ...source, text: widthText, besidePx });
-  return { widths, style };
+/** The drawn rows between the spacers that hold the virtual list's scroll height. */
+const TableBody = (props: {
+  readonly rows: ReturnType<typeof useRows>;
+  readonly players: readonly Player[];
+  readonly columns: readonly SortKey[];
+  readonly ratingCode: number | null;
+  readonly watchedIds: ReadonlySet<number>;
+  readonly openPlayerId: number | null;
+  readonly dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => {
+  const { rows, players, columns, ratingCode, watchedIds, openPlayerId, dispatch } = props;
+  return (
+    <tbody>
+      <Spacer height={rows.before} columns={columns.length} />
+      {rows.items.map((index) => {
+        const player = players[index];
+        return player === undefined ? null : (
+          <TableRow
+            key={player.id}
+            player={player}
+            watched={watchedIds.has(player.id)}
+            index={index}
+            columns={columns}
+            ratingCode={ratingCode}
+            open={openPlayerId === player.id}
+            dispatch={dispatch}
+          />
+        );
+      })}
+      <Spacer height={rows.after} columns={columns.length} />
+    </tbody>
+  );
 };
 
-const ColumnGroup = ({ widths }: { widths: readonly number[] | null }) =>
-  widths === null ? null : (
-    <colgroup>
-      {widths.map((width, index) => (
-        // oxlint-disable-next-line react/no-array-index-key -- one col per column, in column order
-        <col key={index} style={{ width }} />
-      ))}
-    </colgroup>
-  );
+/** The table's scrolling area: a named region, focusable so its sideways columns are in a keyboard's reach. */
+export const ListScroller = (props: {
+  readonly scrollRef: RefObject<HTMLElement | null>;
+  readonly className: string;
+  readonly onScroll: (event: UIEvent<HTMLElement>) => void;
+  readonly children: ReactNode;
+}): JSX.Element => (
+  <section
+    ref={props.scrollRef}
+    id="players-list"
+    className={props.className}
+    aria-label={COLUMN_TEXT.playerTableRegion}
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the table scrolls sideways; focusable, its far columns are in a keyboard's reach (axe scrollable-region-focusable)
+    tabIndex={0}
+    onScroll={props.onScroll}
+  >
+    {props.children}
+  </section>
+);
 
 export const PlayerTable = (props: ListProps): JSX.Element => {
   const { players, allPlayers, sort, columns, ratingCode, ratingName, currency, dispatch } = props;
-  const { scrollRef, items, before, after } = useRows(players.length, ROW_HEIGHT_REM.table);
+  const rows = useRows(players.length, ROW_HEIGHT_REM.table, props.initialOffset);
   const label = useCallback(
     (column: SortKey) => columnLabel(column, ratingName, currency),
     [ratingName, currency],
@@ -450,53 +410,38 @@ export const PlayerTable = (props: ListProps): JSX.Element => {
   const tableRef = useRef<HTMLTableElement>(null);
   const { widths, style } = useTableWidths({
     table: tableRef,
-    drawn: items.length > 0,
+    drawn: rows.items.length > 0,
     rows: allPlayers,
     columns,
     label,
-    watchedIds: props.watchedIds,
+    text: widthText,
   });
   return (
-    <div ref={scrollRef} className="scroll table-scroll">
+    <ListScroller
+      scrollRef={rows.scrollRef}
+      className="scroll table-scroll"
+      onScroll={(event) => {
+        props.onScrollOffset(event.currentTarget.scrollTop);
+      }}
+    >
       <table
         ref={tableRef}
         className={widths === null ? "players" : "players measured"}
         style={style}
         aria-rowcount={players.length + 1}
       >
-        <ColumnGroup widths={widths} />
-        <thead>
-          <tr aria-rowindex={1}>
-            {columns.map((column) => (
-              <HeaderCell
-                key={column}
-                column={column}
-                label={label(column)}
-                sort={sort}
-                dispatch={dispatch}
-              />
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <Spacer height={before} columns={columns.length} />
-          {items.map((item) => {
-            const player = players[item.index];
-            return player === undefined ? null : (
-              <TableRow
-                key={player.id}
-                player={player}
-                watched={props.watchedIds.has(player.id)}
-                index={item.index}
-                columns={columns}
-                ratingCode={ratingCode}
-                dispatch={dispatch}
-              />
-            );
-          })}
-          <Spacer height={after} columns={columns.length} />
-        </tbody>
+        <ColumnGroup widths={widths} columns={columns} />
+        <TableHeader columns={columns} label={label} sort={sort} dispatch={dispatch} />
+        <TableBody
+          rows={rows}
+          players={players}
+          columns={columns}
+          ratingCode={ratingCode}
+          watchedIds={props.watchedIds}
+          openPlayerId={props.openPlayerId}
+          dispatch={dispatch}
+        />
       </table>
-    </div>
+    </ListScroller>
   );
 };

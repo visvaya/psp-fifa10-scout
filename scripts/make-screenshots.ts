@@ -27,11 +27,25 @@ interface Shot {
 /** The filter the pictures show: two midfield position groups. */
 const MIDFIELD_GROUPS = ["Środkowy pomocnik", "Ofensywny pomocnik"] as const;
 
-const checkGroups = async (scope: Page | Locator): Promise<void> => {
+/** Opens the filter panel and sets what every picture shows: the potential (what the game hides is what the
+ * tool is for; owner, 2026-11-11) and the position filter. */
+const setFilters = async (page: Page): Promise<Locator> => {
+  await page.getByRole("button", { name: /^(Więcej filtrów|Filtry)/u }).click();
+  const panel = page.locator(".filter-panel");
+  await panel.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
   for (const name of MIDFIELD_GROUPS) {
-    // oxlint-disable-next-line no-await-in-loop -- one box after another, as a person would
-    await scope.getByRole("checkbox", { name }).check();
+    // oxlint-disable-next-line no-await-in-loop -- one button after another, as a person would
+    await panel.getByRole("button", { name, exact: true }).click();
   }
+  return panel;
+};
+
+/** Closes the panel. Its button gets the focus back, whose ring is not part of the picture. */
+const closeFilters = async (page: Page, panel: Locator): Promise<void> => {
+  await panel.getByRole("button", { name: "Zamknij" }).click();
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
 };
 
 const SHOTS: readonly Shot[] = [
@@ -40,11 +54,9 @@ const SHOTS: readonly Shot[] = [
     viewport: { width: 1280, height: 800 },
     phone: false,
     arrange: async (page) => {
-      await checkGroups(page);
-      await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-      await page.getByRole("checkbox", { name: "Szczyt OVR na jego najlepszej pozycji" }).check();
-      // Checking the box scrolled the panel down to it; the picture shows the position filter.
-      await page.locator("#filters-title").scrollIntoViewIfNeeded();
+      const panel = await setFilters(page);
+      await panel.getByRole("checkbox", { name: "Szczyt OVR na jego najlepszej pozycji" }).check();
+      await closeFilters(page, panel);
     },
   },
   {
@@ -52,8 +64,7 @@ const SHOTS: readonly Shot[] = [
     viewport: { width: 1280, height: 800 },
     phone: false,
     arrange: async (page) => {
-      await checkGroups(page);
-      await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+      await closeFilters(page, await setFilters(page));
       // A young player who still grows and peaks higher at another position than at his own.
       await page.getByRole("button", { name: "Marek Marren" }).click();
     },
@@ -63,16 +74,7 @@ const SHOTS: readonly Shot[] = [
     viewport: { width: 390, height: 844 },
     phone: true,
     arrange: async (page) => {
-      await page.getByRole("button", { name: "Filtry" }).click();
-      const dialog = page.getByRole("dialog", { name: "Filtry" });
-      // Every picture shows the potential: what the game hides is what the tool is for (owner, 2026-11-11).
-      await dialog.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-      await checkGroups(dialog);
-      await dialog.getByRole("button", { name: "Zamknij" }).click();
-      // The button that opened the dialog gets the focus back; its ring is not part of the picture.
-      await page.evaluate(() => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-      });
+      await closeFilters(page, await setFilters(page));
     },
   },
 ];
@@ -110,6 +112,8 @@ const shoot = async (
     viewport: shot.viewport,
     deviceScaleFactor: shot.phone ? PHONE_SCALE : 1,
     hasTouch: shot.phone,
+    // A phone's scrollbars take no room.
+    isMobile: shot.phone,
     // A blocked worker would put the notice that the app cannot work offline into the picture.
     serviceWorkers: "allow",
   });

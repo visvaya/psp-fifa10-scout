@@ -5,11 +5,10 @@ import { openSection, expect, expectNoAxeViolations, loadCareer, PHONE, test } f
 
 const GOALS = "Gole w lidze";
 
-/** Shows the league goals' column with its eye and keeps the players with this name, in the panel or the dialog. */
-const showGoals = async (page: Page, panel: Page | Locator, name: string) => {
+/** Shows the league goals' column with its eye, in the panel or the dialog. */
+const showGoals = async (page: Page, panel: Page | Locator) => {
   await openSection(panel, "Sezon");
   await page.getByRole("button", { name: `Pokaż kolumnę: ${GOALS}`, exact: true }).click();
-  await panel.getByRole("searchbox", { name: "Nazwisko" }).fill(name);
 };
 
 test.describe("wide screen", () => {
@@ -19,7 +18,8 @@ test.describe("wide screen", () => {
     page,
   }) => {
     await loadCareer(page);
-    await showGoals(page, page, "gracz numer 1");
+    await showGoals(page, page);
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("gracz numer 1");
     const header = page.getByRole("columnheader", { name: new RegExp(`^${GOALS}`, "u") });
     const column = await header.evaluate((cell) =>
       cell instanceof HTMLTableCellElement ? cell.cellIndex : -1,
@@ -31,7 +31,7 @@ test.describe("wide screen", () => {
         .locator("th, td")
         .nth(column);
     await expect(goalsOf("Gracz Numer 1")).toHaveText("0");
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     const missing = goalsOf("Paweł Brożek");
     await expect(missing).toHaveAccessibleName("brak danych");
     await expect(missing.locator('[aria-hidden="true"]')).toHaveText("–");
@@ -44,10 +44,11 @@ test.describe("phone", () => {
 
   test("marks a missing value in the rows with the same dash and name", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
+    await page.getByRole("button", { name: /^Filtry/u }).click();
     const dialog = page.getByRole("dialog", { name: "Filtry" });
-    await showGoals(page, dialog, "brozek");
+    await showGoals(page, dialog);
     await dialog.getByRole("button", { name: "Zamknij" }).click();
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     const row = page.getByRole("button", { name: /^Paweł Brożek/u });
     const cell = row.locator(".player-row-cell").filter({ hasText: GOALS });
     await expect(cell.locator('[aria-hidden="true"]')).toHaveText("–");
@@ -55,9 +56,7 @@ test.describe("phone", () => {
     await expect(row).toHaveAccessibleName(/Gole\sw\slidze brak danych$/u);
     await expectNoAxeViolations(page);
     // A zero stays a zero.
-    await page.getByRole("button", { name: "Filtry" }).click();
-    await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill("gracz numer 1");
-    await dialog.getByRole("button", { name: "Zamknij" }).click();
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("gracz numer 1");
     await expect(
       page
         .getByRole("button", { name: /^Gracz Numer 1\b/u })

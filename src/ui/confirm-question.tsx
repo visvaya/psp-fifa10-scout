@@ -11,6 +11,7 @@ export const ConfirmQuestion = (props: {
   question: string;
   confirmLabel: string;
   questionClassName?: string;
+  confirmClassName?: string;
   subject?: string;
   onAnswer: (confirmed: boolean) => void;
 }): JSX.Element => {
@@ -39,7 +40,7 @@ export const ConfirmQuestion = (props: {
       <button
         ref={confirm}
         type="button"
-        className="button primary"
+        className={props.confirmClassName ?? "button primary"}
         aria-describedby={questionId}
         onClick={() => {
           props.onAnswer(true);

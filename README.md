@@ -4,19 +4,16 @@ A browser tool for the manager mode of FIFA 10 on the PlayStation Portable (also
 PPSSPP emulator): it reads the game's player database and your career save, and lets you filter and
 compare players to find the ones worth signing.
 
-![The player list with the filters on a wide screen](public/screenshots/list-wide.webp)
+![The player list under its filters on a wide screen](public/screenshots/list-wide.webp)
 
-![A player's card with his peak OVR, price and contract](public/screenshots/card-wide.webp)
+![A player's card beside the list, with his peak OVR, price and contract](public/screenshots/card-wide.webp)
 
 The screenshots show a sample database of invented players and clubs, not the game's data.
 
 ## Status
 
-Early development (November 2026). Use it at **<https://psp-fifa10-scout.visvaya.workers.dev/>**;
+Early development (December 2026). Use it at **<https://psp-fifa10-scout.visvaya.workers.dev/>**;
 every change merged into `main` is published there after the checks pass. The interface is in Polish.
-
-The current interface is a working draft: features come first, and its look and layout will change
-in a planned redesign.
 
 What it does today:
 
@@ -131,7 +128,7 @@ Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). The save decryption in `src/data/psp-save-crypto.ts` is
 ported from [PPSSPP](https://github.com/hrydgard/ppsspp) (GPL-2.0-or-later); the file states its
-origin.
+origin. Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Disclaimer
 

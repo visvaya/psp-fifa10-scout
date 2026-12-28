@@ -11,7 +11,7 @@ test.describe("excluding filters", () => {
     const exclude = nationality.getByRole("checkbox", { name: "Wszystkie oprócz zaznaczonych" });
     // The switch shows once a value is chosen.
     await expect(exclude).toBeHidden();
-    await nationality.getByRole("checkbox", { name: "Argentina" }).check();
+    await nationality.getByRole("button", { name: "Argentina", exact: true }).click();
     await expectCount(page, "31 zawodników");
     await exclude.check();
     await expectCount(page, "31 zawodników");

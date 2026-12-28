@@ -18,7 +18,7 @@ export interface PositionNames {
   readonly full: (code: number) => string | undefined;
 }
 
-/** A position abbreviation in the colour of its line (--color-position-*), as in the game. */
+/** A position abbreviation in its line's plate (--color-position-*-bg / -ink), as in the game. */
 export const PositionName = (props: { code: number; name: string }): JSX.Element => (
   <span className={`position position-${lineOf(props.code)}`}>{props.name}</span>
 );

@@ -1,6 +1,14 @@
 // "Profil po transferze": with a career, the list counts players outside the squad as once signed,
 // priced at the user's club.
-import { expect, expectNoAxeViolations, firstCellOf, loadCareer, test } from "./support.ts";
+import {
+  expect,
+  expectNoAxeViolations,
+  firstCellOf,
+  loadCareer,
+  playerCard,
+  openFilterPanel,
+  test,
+} from "./support.ts";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -9,6 +17,7 @@ test.describe("values after signing", () => {
     page,
   }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     await page.getByLabel("Pokaż potencjał").check();
     const potential = page.getByRole("columnheader", { name: /^Potencjał/u });
     await potential.getByRole("button").click();
@@ -31,12 +40,13 @@ test.describe("values after signing", () => {
 
     // His card pairs what the transfer changes, before and after.
     await page.locator("tbody tr[aria-rowindex]").first().locator("th button").click();
-    const card = page.getByRole("dialog");
+    const card = playerCard(page);
     const signed = card.getByRole("region", { name: "Po transferze" });
     await expect(signed.getByText("Potencjał", { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await card.getByRole("button", { name: "Zamknij" }).click();
 
+    await openFilterPanel(page);
     await signing.uncheck();
     await expect(years).toBeHidden();
     await expect.poll(highest).toBe(before);
@@ -47,6 +57,7 @@ test.describe("values after signing", () => {
 test.describe("profile at the peak", () => {
   test("shows with the potential, builds its list and turns back off", async ({ page }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     const peak = page.getByRole("checkbox", { name: "Profil w szczycie" });
     await expect(peak).toHaveCount(0);
     await page.getByLabel("Pokaż potencjał").check();

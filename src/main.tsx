@@ -2,7 +2,16 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { activeRegistration } from "./ui/app-update.ts";
 import { App } from "./ui/app.tsx";
-import "./ui/styles.css";
+import { dropStaleLayer } from "./ui/use-back-close.ts";
+import "./ui/fonts.css";
+import "./ui/styles/base.css";
+import "./ui/styles/shell.css";
+import "./ui/styles/list.css";
+import "./ui/styles/filters.css";
+import "./ui/styles/card.css";
+import "./ui/styles/files.css";
+import "./ui/styles/notes.css";
+import "./ui/styles/club.css";
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("Missing #root element in index.html");
@@ -20,6 +29,8 @@ const registering =
           activeRegistration(registration, navigator.serviceWorker.ready),
         )
     : null;
+
+dropStaleLayer();
 
 createRoot(container).render(
   <StrictMode>

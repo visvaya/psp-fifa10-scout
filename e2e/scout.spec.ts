@@ -7,6 +7,7 @@ import {
 } from "../scripts/write-synthetic-db.ts";
 import {
   cardValue,
+  centre,
   expandSections,
   expect,
   expectCount,
@@ -15,34 +16,52 @@ import {
   headerWidths,
   loadCareer,
   loadDatabase,
+  openCardSection,
+  openFilterPanel,
+  openView,
   pickGame,
+  playerCard,
   test,
   openSection,
 } from "./support.ts";
 
-/** The right edge of a box. */
-const rightOfBox = (box: { x: number; width: number } | null) =>
-  (box?.x ?? Number.NaN) + (box?.width ?? 0);
-
 test.describe("wide table", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("ends a number column's heading where its values end", async ({ page }) => {
+  test("centres a short number's heading and its values on one axis", async ({ page }) => {
     await loadDatabase(page);
     const label = page.getByRole("columnheader", { name: /^OVR/u }).locator(".sort-label");
     const value = page.getByRole("row").nth(1).locator("td.num .rating").first();
-    const [labelBox, valueBox] = [await label.boundingBox(), await value.boundingBox()];
-    expect(Math.abs(rightOfBox(labelBox) - rightOfBox(valueBox))).toBeLessThan(1);
+    const [labelX, valueX] = await Promise.all([centre(label), centre(value)]);
+    expect(Math.abs(labelX - valueX)).toBeLessThan(1);
   });
 
   test("shows the ratings without scrolling sideways and marks the filter sections", async ({
     page,
   }) => {
     await loadDatabase(page);
+    const panel = await openFilterPanel(page);
     // The feet are basics: shown in the open first section, not under the closed "Sylwetka".
-    await expect(page.getByRole("group", { name: "Lepsza noga" })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Słabsza noga (1–5)" })).toBeVisible();
-    const scroll = page.locator(".table-scroll");
+    await expect(panel.getByRole("group", { name: "Lepsza noga" })).toBeVisible();
+    await expect(panel.getByRole("group", { name: "Słabsza noga (1–5)" })).toBeVisible();
+    const marker = (open: boolean) =>
+      panel
+        .locator(`.fold > details${open ? "[open]" : ":not([open])"} > summary > .fold-arrow`)
+        .first()
+        .evaluate((arrow) => getComputedStyle(arrow).transform);
+    expect(await marker(false)).toBe("none");
+    expect(await marker(true)).not.toBe("none");
+    // The marker stays out of what a screen reader reads.
+    await expect(
+      panel.locator(".fold > details > summary").filter({ hasText: "Podstawowe" }),
+    ).toHaveAccessibleName("Podstawowe");
+    await panel
+      .getByRole("group", { name: "Ocena na pozycji" })
+      .getByRole("combobox", { name: "Ocena na pozycji" })
+      .selectOption({ label: "Środkowy obrońca (CB)" });
+    // The table gets the panel's width back once the panel closes; its columns fit without scrolling.
+    await panel.getByRole("button", { name: "Zamknij" }).click();
+    const scroll = page.locator(".scroll");
     const rightOf = async (name: RegExp) => {
       const box = await page.getByRole("columnheader", { name }).boundingBox();
       return (box?.x ?? Infinity) + (box?.width ?? 0);
@@ -51,23 +70,8 @@ test.describe("wide table", () => {
       const box = await scroll.boundingBox();
       return (box?.x ?? 0) + (box?.width ?? 0);
     };
-    await page
-      .getByRole("group", { name: "Ocena na pozycji" })
-      .getByRole("combobox", { name: "Ocena na pozycji" })
-      .selectOption({ label: "Środkowy obrońca (CB)" });
-    expect(await rightOf(/^OVR$/u)).toBeLessThanOrEqual(await edge());
+    expect(await rightOf(/^OVR(,|$)/u)).toBeLessThanOrEqual(await edge());
     expect(await rightOf(/^Różnica CB/u)).toBeLessThanOrEqual(await edge());
-    const marker = (open: boolean) =>
-      page
-        .locator(`details.filter-section${open ? "[open]" : ":not([open])"} > summary`)
-        .first()
-        .evaluate((summary) => getComputedStyle(summary, "::before").content);
-    expect(await marker(false)).not.toBe("none");
-    expect(await marker(true)).not.toBe(await marker(false));
-    // The marker stays out of what a screen reader reads.
-    await expect(
-      page.locator("details.filter-section > summary").filter({ hasText: "Podstawowe" }),
-    ).toHaveAccessibleName("Podstawowe");
   });
 });
 
@@ -76,14 +80,19 @@ test.describe("stored state", () => {
 
   test("keeps the game database and filters after a reload", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("checkbox", { name: "Bramkarz" }).check();
+    await openFilterPanel(page);
+    await page.getByRole("button", { name: "Bramkarz", exact: true }).click();
     await expectStored(page, "preferences", {
       value: { filters: { lists: { positionGroup: ["goalkeeper"] } } },
     });
     await page.reload();
     // The restore is too fast to catch its skeleton reliably; the stored game opens the list directly.
-    await expect(page.getByRole("checkbox", { name: "Bramkarz" })).toBeChecked();
     await expect(page.getByRole("table")).toBeVisible();
+    await openFilterPanel(page);
+    await expect(page.getByRole("button", { name: "Bramkarz", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     // The start screen's button counts what the list shows, filters included.
     const listed = (await page.locator(".count").textContent())?.match(/^\d+/u)?.[0];
     await page.getByRole("button", { name: "Pliki" }).click();
@@ -100,6 +109,7 @@ test.describe("wide screen", () => {
   // Owner, 2026-11-11: the potential is the tool's main use, so the switch recommends itself while off.
   test("recommends itself while off and drops the advice once on", async ({ page }) => {
     await loadDatabase(page);
+    await openFilterPanel(page);
     const potential = page.getByRole("checkbox", { name: "Pokaż potencjał" });
     await expect(potential).toHaveAccessibleDescription(/^Zalecane\. Gra nie pokazuje potencjału/u);
     await expectNoAxeViolations(page);
@@ -111,31 +121,32 @@ test.describe("wide screen", () => {
   test("filters, sorts and opens a player card", async ({ page }) => {
     await loadDatabase(page);
     const table = page.getByRole("table");
-    await page.getByRole("button", { name: /^Wiek/u }).click();
+    await page.getByRole("columnheader", { name: /^Wiek/u }).getByRole("button").click();
     await expect(page.getByRole("columnheader", { name: /^Wiek/u })).toHaveAttribute(
       "aria-sort",
       "ascending",
     );
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await expectCount(page, "1\u00a0zawodnik");
     const name = table.getByRole("button", { name: "Paweł Brożek" });
     await name.click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const card = playerCard(page, "Paweł Brożek");
     await expect(card.getByText("Wisła Kraków")).toBeVisible();
     // A forward, in the game's colour for attackers.
     await expect(card.locator(".position")).toHaveCSS("color", "rgb(153, 0, 0)");
     // Both feet with the basics: the better one and the weaker one's stars.
     await expect(cardValue(card, "Słabsza noga")).toHaveText("3 z 5 gwiazdek");
     // One row per way the game rates a position, with the gain over his OVR (49 as a striker).
+    await openCardSection(card, "OVR na pozycjach");
     const row = (label: RegExp) => card.locator(".facts > div").filter({ hasText: label });
     await expect(row(/^Boczny obrońca/u).getByRole("definition")).toHaveText("(+9) 58");
     await expect(row(/^Libero/u).getByRole("definition")).toHaveText("(+8) 57");
     // Gains in colour: green above his OVR, red below, grey at his own position.
-    await expect(row(/^Libero/u).locator(".gain")).toHaveCSS("color", "rgb(29, 107, 60)");
-    await expect(row(/^Ofensywny/u).locator(".gain")).toHaveCSS("color", "rgb(163, 38, 27)");
+    await expect(row(/^Libero/u).locator(".gain")).toHaveCSS("color", "rgb(20, 99, 58)");
+    await expect(row(/^Ofensywny/u).locator(".gain")).toHaveCSS("color", "rgb(153, 0, 0)");
     await expect(row(/^Napastnik/u).getByRole("definition")).toHaveText("(0) 49");
     await expect(card.getByText("RB · LB", { exact: true })).toBeHidden();
-    const positions = card.getByRole("button", { name: "OVR na pozycjach" });
+    const positions = card.getByRole("button", { name: "Pokaż pozycje" });
     await positions.click();
     await expect(positions).toHaveAttribute("aria-expanded", "true");
     await expect(card.getByText("RB · LB", { exact: true })).toBeVisible();
@@ -143,7 +154,7 @@ test.describe("wide screen", () => {
     await page.keyboard.press("Escape");
     await expect(card).toBeHidden();
     await expect(name).toBeFocused();
-    await page.getByRole("button", { name: "Usuń filtr: Nazwisko" }).click();
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("");
     await expectCount(page, "62\u00a0zawodników");
   });
 
@@ -153,7 +164,7 @@ test.describe("wide screen", () => {
     await loadDatabase(page);
     await openSection(page, "Klub");
     await expect(page.getByRole("radio", { name: "tylko wolni" })).toHaveCount(0);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("wolny");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("wolny");
     await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toBeVisible();
   });
 });
@@ -207,26 +218,31 @@ test.describe("table and dialogs", () => {
 
   test("shows a column for each attribute with a range filter, after OVR", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByText("Atrybuty", { exact: true }).click();
-    await page.getByLabel("Dodaj atrybut").selectOption({ label: "Przyspieszenie" });
-    await page.getByRole("group", { name: "Przyspieszenie" }).getByLabel("od").fill("10");
+    const panel = await openFilterPanel(page);
+    await panel.getByText("Atrybuty", { exact: true }).click();
+    await panel.getByLabel("Dodaj atrybut").selectOption({ label: "Przyspieszenie" });
+    await panel.getByRole("group", { name: "Przyspieszenie" }).getByLabel("od").fill("10");
     const headers = page.getByRole("columnheader");
     // The sort mark comes before a number column's heading.
     await expect(headers.nth(3)).toHaveText(/OVR$/u);
     await expect(headers.nth(4)).toHaveText("Przyspieszenie");
-    await page.getByRole("button", { name: "Usuń atrybut: Przyspieszenie" }).click();
+    await panel.getByRole("button", { name: "Usuń atrybut: Przyspieszenie" }).click();
     await expect(page.getByRole("columnheader", { name: "Przyspieszenie" })).toHaveCount(0);
   });
 
-  test("closes a dialog with a click outside it, not inside", async ({ page }) => {
+  test("keeps the card open on a click outside it and closes it with its button", async ({
+    page,
+  }) => {
     await loadDatabase(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("messi");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     await card.getByRole("heading", { name: "Lionel Messi" }).click();
     await expect(card).toBeVisible();
     await page.mouse.click(8, 400);
-    await expect(card).toBeHidden();
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Zamknij" }).click();
+    await expect(card).toHaveCount(0);
   });
 });
 
@@ -249,6 +265,8 @@ test.describe("career save", () => {
     await page.getByRole("button", { name: "Pliki" }).click();
     await expect(summary).toBeVisible();
     await page.getByRole("button", { name: "Usuń zapis kariery" }).click();
+    await expect(page.getByText("Usunąć zapis kariery?")).toBeVisible();
+    await page.getByRole("button", { name: "Usuń", exact: true }).click();
     await expect(summary).toBeHidden();
     await expectStored(page, "careerSave", { value: null });
     await page.reload();
@@ -266,92 +284,10 @@ test.describe("career save", () => {
     await expectCount(page, "21 zawodników");
     await page.getByRole("radio", { name: "ukryj zawodników mojego klubu" }).check();
     await expectCount(page, "41 zawodników");
-    await page
-      .getByRole("button", { name: "Usuń filtr: Ukryj zawodników mojego klubu", exact: true })
-      .click();
+    const mine = page.getByRole("button", { name: "Bez mojego klubu", exact: true });
+    await expect(mine).toHaveAttribute("aria-pressed", "true");
+    await mine.click();
     await expectCount(page, "62 zawodników");
-  });
-});
-
-test.describe("filter panel", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test("hides potential until asked", async ({ page }) => {
-    await loadDatabase(page);
-    await expect(page.getByRole("columnheader", { name: /^Potencjał/u })).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    await expect(page.getByRole("columnheader", { name: /^Potencjał/u })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Zapas rozwoju" })).toBeVisible();
-  });
-
-  test("rates players at a chosen position and sorts by it", async ({ page }) => {
-    await loadDatabase(page);
-    const rating = page.getByRole("group", { name: "Ocena na pozycji" });
-    // A choice of two groups names both, group by group in the order of its name.
-    await expect(
-      rating.getByRole("option", { name: "Skrzydłowy / boczny pomocnik (RWM/LWM; RM/LM)" }),
-    ).toHaveCount(1);
-    await rating
-      .getByRole("combobox", { name: "Ocena na pozycji" })
-      .selectOption({ label: "Boczny obrońca (RB/LB)" });
-    const header = page.getByRole("columnheader", { name: /^OVR RB\/LB/u });
-    await header.getByRole("button").click();
-    await expect(header).toHaveAttribute("aria-sort", "descending");
-    const gain = page.getByRole("columnheader", { name: /^Różnica RB\/LB/u });
-    await gain.getByRole("button").click();
-    await expect(gain).toHaveAttribute("aria-sort", "descending");
-    const gainRange = rating.getByRole("group", { name: "Różnica do OVR" }).getByLabel("od");
-    await gainRange.fill("99");
-    await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toBeVisible();
-    await gainRange.fill("");
-    await rating.getByRole("group", { name: "OVR RB/LB" }).getByLabel("od").fill("99");
-    await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toBeVisible();
-    await page.getByRole("button", { name: "Usuń filtr: Ocena na pozycji" }).click();
-    await expect(header).toHaveCount(0);
-    await expectCount(page, "62 zawodników");
-  });
-
-  test("filters by several nationalities, an attribute range and a trait", async ({ page }) => {
-    await loadDatabase(page);
-    await openSection(page, "Klub");
-    await page.getByRole("checkbox", { name: "Argentina" }).check();
-    await expectCount(page, "31 zawodników");
-    await page.getByRole("checkbox", { name: "Poland" }).check();
-    await expectCount(page, "62 zawodników");
-    await page.getByText("Atrybuty", { exact: true }).click();
-    await page.getByLabel("Dodaj atrybut").selectOption({ label: "Szybkość" });
-    await page.getByRole("group", { name: "Szybkość", exact: true }).getByLabel("od").fill("90");
-    await expectCount(page, "1 zawodnik");
-    // Each chip says what its filter takes.
-    const chips = page.getByRole("list", { name: "Aktywne filtry" }).getByRole("button");
-    await expect(chips).toHaveText(["Szybkość: od 90×", "Narodowość: Argentina, Poland×"]);
-    await page.getByRole("button", { name: "Usuń atrybut: Szybkość" }).click();
-    await page.getByText("Cechy", { exact: true }).click();
-    await page.getByLabel("Drybler techniczny", { exact: true }).selectOption("yes");
-    await expectCount(page, "1 zawodnik");
-    await page.getByRole("button", { name: "Usuń filtr: Drybler techniczny: tak" }).click();
-    await expectCount(page, "62 zawodników");
-  });
-});
-
-// A phone's numeric keypad has no minus sign: a field that takes a negative value must not ask for it.
-test.describe("number fields", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
-
-  test("lets the gain over the OVR be typed below 0", async ({ page }) => {
-    await loadDatabase(page);
-    const rating = page.getByRole("group", { name: "Ocena na pozycji" });
-    await rating
-      .getByRole("combobox", { name: "Ocena na pozycji" })
-      .selectOption({ label: "Boczny obrońca (RB/LB)" });
-    const gainRange = rating.getByRole("group", { name: "Różnica do OVR" }).getByLabel("od");
-    await expect(gainRange).not.toHaveAttribute("inputmode", "numeric");
-    await expect(rating.getByRole("group", { name: "OVR RB/LB" }).getByLabel("od")).toHaveAttribute(
-      "inputmode",
-      "numeric",
-    );
-    await gainRange.pressSequentially("-2");
-    await expect(gainRange).toHaveValue("-2");
   });
 });
 
@@ -363,7 +299,7 @@ test.describe("game language", () => {
   }) => {
     await loadDatabase(page);
     await page.getByRole("button", { name: "Pliki" }).click();
-    const language = page.getByLabel("Nazwy klubów, lig i krajów");
+    const language = page.getByLabel("Nazwy klubów, lig i krajów", { exact: true });
     await expect(language).toHaveValue("");
     await page
       .getByLabel("Albo dołącz plik języka i string.idx")
@@ -371,10 +307,13 @@ test.describe("game language", () => {
     await expect(language).toHaveValue("pol_pl");
     await page.getByRole("button", { name: /^Pokaż zawodników/u }).click();
     await expect(page.getByRole("table")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "BR", exact: true })).toBeVisible();
+    await openFilterPanel(page);
+    await expect(page.getByRole("button", { name: "BR", exact: true })).toBeVisible();
     await openSection(page, "Klub");
-    await expect(page.getByRole("checkbox", { name: "Polska" })).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: "Liga BBVA (Hiszpania)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Polska", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Liga BBVA (Hiszpania)", exact: true }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await expectStored(page, "preferences", { value: { gameLanguage: "pol_pl" } });
     await expectStored(page, "languages", {
@@ -382,15 +321,16 @@ test.describe("game language", () => {
     });
     await page.reload();
     await openSection(page, "Klub");
-    await expect(page.getByRole("checkbox", { name: "Argentyna" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Argentyna", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Pliki" }).click();
     await expect(language).toHaveValue("pol_pl");
     await expectNoAxeViolations(page);
     await language.selectOption({ label: "Angielskie z bazy fifa.db" });
-    await page.getByRole("button", { name: "Lista zawodników" }).click();
-    await expect(page.getByRole("checkbox", { name: "GK", exact: true })).toBeVisible();
+    await openView(page, "Zawodnicy");
+    await openFilterPanel(page);
+    await expect(page.getByRole("button", { name: "GK", exact: true })).toBeVisible();
     await openSection(page, "Klub");
-    await expect(page.getByRole("checkbox", { name: "Poland" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Poland", exact: true })).toBeVisible();
   });
 
   test("asks for both language files", async ({ page }) => {
@@ -416,7 +356,10 @@ const scanFilterDialog = async (page: Page) => {
 const scanFilterPanel = async (page: Page) => {
   await expandSections(page);
   await expectNoAxeViolations(page);
-  await page.getByRole("button", { name: "Lionel Messi" }).click();
+  await page
+    .locator("tbody")
+    .getByRole("button", { name: /^Lionel Messi/u })
+    .click();
 };
 
 // Two scans per test: a WebKit axe scan of a whole screen takes 4 to 7 s at 1280 px (measured
@@ -441,7 +384,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       test("finds no violations in the open filters and the card", async ({ page }) => {
         await loadDatabase(page);
         await scanFilters(page);
-        await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(playerCard(page)).toBeVisible();
         await expectNoAxeViolations(page);
       });
     });

@@ -4,6 +4,7 @@ import { columnWidths } from "./column-widths.ts";
 // One pixel per character for cells, two for header labels.
 const measures = {
   measureText: (text: string) => text.length,
+  measureFirst: (text: string) => text.length,
   measureLabel: (text: string) => text.length * 2,
   labelExtraPx: 3,
   cellExtraPx: 10,
@@ -33,6 +34,19 @@ describe("columnWidths", () => {
       // overall: a rating cell 7 + 10 below the label 3 * 2 + 3
       17,
     ]);
+  });
+
+  it("measures the first column in its own, bolder font", () => {
+    expect(
+      columnWidths({
+        ...measures,
+        measureFirst: (text) => text.length * 3,
+        columns: ["name", "club"],
+        rows: ["Bartholomew"],
+        label: () => "",
+        text: (row) => row,
+      }),
+    ).toEqual([43, 21]);
   });
 
   it("keeps a column as wide as its label when the values are shorter", () => {
@@ -96,5 +110,23 @@ describe("columnWidths", () => {
         text: () => "a",
       }),
     ).toEqual([11]);
+  });
+
+  it("adds the first column's own extra padding only to the first column", () => {
+    expect(
+      columnWidths({
+        ...measures,
+        firstLabelExtraPx: 26,
+        columns: ["name", "age"],
+        rows: [],
+        label: (column) => (column === "name" ? "Zawodnik" : "Wiek"),
+        text: () => null,
+      }),
+    ).toEqual([
+      // "Zawodnik" 8 * 2 + 3 + its extra 26
+      45,
+      // "Wiek" 4 * 2 + 3
+      11,
+    ]);
   });
 });

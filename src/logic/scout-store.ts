@@ -36,6 +36,7 @@ import { compactFilters, inRecordOrder } from "./filter-changes.ts";
 import { DEFAULT_SORT } from "./scout-state.ts";
 import type { MyClub, Preferences, ScoutFilters, ScoutSort } from "./scout-state.ts";
 import type { ColumnPreference } from "./column-preference.ts";
+import { parsePinnedColumns } from "./column-pins.ts";
 import type { FilterSet } from "./saved-filters.ts";
 import { SORTABLE_KEYS } from "./sort-players.ts";
 import { clippedNote } from "./player-notes.ts";
@@ -228,11 +229,13 @@ const parsePreferences = (value: unknown): Preferences | null => {
   if (!isRecord(value) || !isRecord(value["filters"])) return null;
   const filterSets = parseFilterSets(value["filterSets"]);
   const columns = parseColumns(value["columns"]);
+  const pinnedColumns = parsePinnedColumns(value["pinnedColumns"]);
   return {
     filters: compactFilters(parseFilters(value["filters"])),
     sort: parseSort(value["sort"]),
     ...(filterSets.length === 0 ? {} : { filterSets }),
     ...(Object.keys(columns).length === 0 ? {} : { columns }),
+    ...(pinnedColumns.length === 0 ? {} : { pinnedColumns }),
     showPotential: value["showPotential"] === true,
     ...(typeof value["gameLanguage"] === "string" || value["gameLanguage"] === null
       ? { gameLanguage: value["gameLanguage"] }

@@ -13,7 +13,7 @@ type Fill = "full" | "half" | "empty";
 
 /** One star, filled, half filled or outlined: the shapes tell them apart. */
 const Star = ({ fill }: { fill: Fill }) => (
-  <svg className={`star star-${fill}`} viewBox="0 0 24 24" focusable="false">
+  <svg className={`star-${fill}`} viewBox="0 0 24 24" focusable="false">
     <path d={STAR_PATH} />
     {fill === "half" ? <path className="star-half-fill" d={HALF_PATH} /> : null}
   </svg>
@@ -21,13 +21,6 @@ const Star = ({ fill }: { fill: Fill }) => (
 
 const fillAt = (value: number, place: number): Fill =>
   value >= place ? "full" : value >= place - 0.5 ? "half" : "empty";
-
-/** The own list's mark: an outlined star in the list's colour (styles.css), apart from the game's filled one. */
-export const WatchMark = (): JSX.Element => (
-  <span className="watch-mark" aria-hidden="true">
-    <Star fill="empty" />
-  </span>
-);
 
 export const Stars = (props: { value: number }): JSX.Element => (
   <span>

@@ -14,6 +14,7 @@ describe("canResetSettings", () => {
     ["the sorting", { sort: { key: "age", direction: "ascending" } }],
     ["the potential", { showPotential: true }],
     ["a column", { columns: { age: "hidden" } }],
+    ["a pinned column", { pinnedColumns: ["overall"] }],
     ["the tie order", { tieOrder: ["formation"] }],
     ["the profile after signing", { afterSigning: true }],
     ["the contract length", { transferYears: 2 }],

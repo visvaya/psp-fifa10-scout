@@ -1,0 +1,279 @@
+/* The page reaches under a phone's status bar, home indicator and side cut-outs (viewport-fit=cover in
+   index.html), so that iOS reports their sizes; the safe-area paddings keep the content clear of them. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 6;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--topbar-height);
+  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-2);
+  background: var(--color-bar);
+  color: var(--color-accent-ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-inline-end: auto;
+}
+
+.brand svg {
+  flex: none;
+}
+
+.brand h1 {
+  font-size: var(--font-size-brand);
+  line-height: var(--line-height-brand);
+  font-weight: 800;
+}
+
+.brand h1 small,
+.brand h1 b {
+  display: block;
+}
+
+.brand h1 small {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 400;
+}
+
+.brand h1 b {
+  font-weight: 800;
+}
+
+/* White on green; the bar's check keeps its usual button. */
+.topbar > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-color: var(--color-accent-ink);
+  color: var(--color-accent-ink);
+}
+
+.topbar > .button:hover:not(:disabled) {
+  background: var(--color-bar-hover);
+}
+
+.topbar > .button:disabled {
+  border-style: dashed;
+  color: var(--color-accent-ink);
+}
+
+/* The update check's arrow turns clockwise: the undo arrow mirrored. */
+.topbar > .button svg {
+  transform: scaleX(-1);
+}
+
+/* The view and, beside it on a wide screen, the card; on a phone the card lies over the view. */
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* Enlarged text can leave less room than the list needs: then this area scrolls, above the tabs. */
+  overflow: auto;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A phone's bar keeps its brand and the update check on one row, also with enlarged text: the gaps and
+   side padding stop growing past their normal size, and the brand's name shrinks rather than push the
+   button under it. */
+@media (width < 60rem) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: min(var(--space-2), 8px) min(var(--space-4), 16px);
+    padding-inline: min(var(--space-4), 16px);
+  }
+
+  .brand {
+    gap: min(var(--space-3), 16px);
+  }
+
+  .brand h1 {
+    min-width: 0;
+  }
+}
+
+/* A landscape phone leaves too little height for the list alone: the page scrolls there, while the list
+   keeps its own height, the tabs stick to its bottom, and a card or the filter panel stand above it. */
+@media (width < 60rem) and (max-height: 30rem) {
+  .list-page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .list-page :is(.workspace, .main) {
+    min-height: auto;
+  }
+
+  .list-page .main {
+    overflow: visible;
+  }
+
+  .list-page .phone-list {
+    flex: 1 0 11rem;
+    min-height: 0;
+  }
+
+  .list-page .tabs {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+  }
+
+  .filter-panel-head {
+    padding-block: var(--space-1) var(--space-2);
+  }
+
+  .dock {
+    padding-block: var(--space-2);
+  }
+
+  .panel-close {
+    width: min(2.75rem, 44px);
+    height: min(2.75rem, 44px);
+  }
+}
+
+/* The navigation in the green bar on a wide screen: white text, the current view on white. */
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.nav > button {
+  min-height: 2.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-accent-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav > button[aria-current="page"] {
+  background: var(--color-bar-active-bg);
+  color: var(--color-bar-active-ink);
+  font-weight: 600;
+}
+
+.nav > button:not([aria-current="page"]):hover {
+  background: var(--color-bar-hover);
+}
+
+/* The navigation on a phone: a tab bar at the bottom of the app, after the main area. */
+.tabs {
+  flex: none;
+  display: flex;
+  padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.tabs > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--touch-target);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  /* Enlarged text stops where the longest name still fits a fifth of the screen. */
+  font-size: min(0.75rem, 3.8vw);
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tabs > button > span {
+  max-width: 100%;
+}
+
+.tabs > button svg {
+  flex: none;
+}
+
+.tabs > button[aria-current="page"] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* The tab bar carries the home indicator's inset; the area above it does not add that inset twice. */
+.app:has(> .tabs) .start {
+  padding-bottom: var(--space-7);
+}
+
+.app:has(> .tabs) .scroll {
+  padding-bottom: 0;
+}
+
+.app:has(> .tabs) .view {
+  padding-bottom: var(--space-4);
+}
+
+@media (forced-colors: active) {
+  .topbar {
+    border: 1px solid CanvasText;
+  }
+
+  .topbar > .button {
+    border: 1px solid ButtonText;
+  }
+
+  .nav > button[aria-current="page"],
+  .tabs > button[aria-current="page"] {
+    border: 2px solid Highlight;
+  }
+}

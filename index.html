@@ -9,9 +9,9 @@
       content="Potencjał zawodników FIFA 10 na PSP, a z zapisem kariery szczyt OVR na każdej pozycji. Wyszukiwarka do trybu menedżera; pliki zostają na urządzeniu."
     />
     <link rel="canonical" href="https://psp-fifa10-scout.visvaya.workers.dev/" />
-    <!-- The colour of the top bar (--color-surface in src/ui/styles.css). -->
-    <meta name="theme-color" content="#fffdf7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1a201d" media="(prefers-color-scheme: dark)" />
+    <!-- The colour of the green top bar (--color-bar in src/ui/styles/base.css), in both themes. -->
+    <meta name="theme-color" content="#125c36" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#125c36" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="FIFA 10 Scout" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -38,17 +38,55 @@
     <div id="root">
       <!-- Replaced by the app once its script runs; stays when the script cannot load. -->
       <div class="app" aria-busy="true">
-        <header class="topbar"><h1>PSP FIFA 10 Scout</h1></header>
+        <header class="topbar">
+          <div class="brand">
+            <svg aria-hidden="true" width="50" height="50" viewBox="0 0 64 64" focusable="false">
+              <path
+                d="M10 3h44a7 7 0 0 1 7 7v34L44 61H10a7 7 0 0 1-7-7V10a7 7 0 0 1 7-7z"
+                fill="#fff"
+                stroke="#10241a"
+                stroke-width="2"
+              />
+              <path
+                d="M11 9h42a2 2 0 0 1 2 2v31H42v13H11a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z"
+                fill="#14633a"
+              />
+              <path
+                d="M23 15l-11 7 4 10 6-2v18h20V30l6 2 4-10-11-7c-3 5-15 5-18 0z"
+                fill="#f2c51d"
+                transform="matrix(.86 0 0 .86 4.5 4.4)"
+              />
+              <circle cx="31" cy="33" r="4" fill="none" stroke="#10241a" stroke-width="2.6" />
+              <path
+                d="M33.8 35.8l3.2 3.2"
+                stroke="#10241a"
+                stroke-width="3"
+                stroke-linecap="round"
+              />
+              <path
+                d="M61 44H47a3 3 0 0 0-3 3v14z"
+                fill="#dfe6e0"
+                stroke="#10241a"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <h1><small>PSP FIFA 10</small> <b>Scout</b></h1>
+          </div>
+        </header>
         <main class="main">
           <div class="start">
-            <p class="loading-note">
-              Wczytywanie… Jeśli aplikacja się nie pojawia, <a href="./">odśwież stronę</a>.
-            </p>
+            <div class="step loading-note">
+              <p>Wczytywanie… Jeśli aplikacja się nie pojawia, <a href="./">odśwież stronę</a>.</p>
+            </div>
             <div class="skeleton skeleton-heading" aria-hidden="true"></div>
-            <div class="skeleton skeleton-step" aria-hidden="true"></div>
-            <div class="skeleton skeleton-step" aria-hidden="true"></div>
-            <div class="skeleton skeleton-step" aria-hidden="true"></div>
-            <section id="about" class="about" aria-labelledby="about-title">
+            <div class="files-grid" aria-hidden="true">
+              <div class="skeleton skeleton-step"></div>
+              <div class="skeleton skeleton-step"></div>
+              <div class="skeleton skeleton-step"></div>
+              <div class="skeleton skeleton-step"></div>
+            </div>
+            <section id="about" class="about step" aria-labelledby="about-title">
               <h2 id="about-title">O narzędziu</h2>
               <p>
                 PSP FIFA 10 Scout to wyszukiwarka zawodników do trybu menedżera FIFA 10 na PSP,
@@ -62,7 +100,7 @@
               <h3>Co robi</h3>
               <ul>
                 <li>
-                  Potencjał i szczyt są domyślnie ukryte. Zaznacz „Pokaż potencjał” nad filtrami: to
+                  Potencjał i szczyt są domyślnie ukryte. Zaznacz „Pokaż potencjał” w filtrach: to
                   pole odsłania to, czego gra nie pokazuje, i na nim opiera się reszta narzędzia.
                 </li>
                 <li>
@@ -140,7 +178,7 @@
                   width="1280"
                   height="800"
                   loading="lazy"
-                  alt="Tabela zawodników z panelem filtrów po lewej i zaznaczonym polem „Pokaż potencjał”: filtr pozycji środkowy i ofensywny pomocnik, 12 wyników posortowanych według OVR, obok OVR kolumny potencjału i najlepszego szczytu OVR z pozycją, na której zawodnik go osiąga, np. 18-latek z OVR 66 ma szczyt 83."
+                  alt="Tabela zawodników, a nad nią wyszukiwarka i filtry: wybrana pozycja środkowy i ofensywny pomocnik, 12 wyników posortowanych według OVR, obok OVR kolumny potencjału i najlepszego szczytu OVR z pozycją, na której zawodnik go osiąga, np. 18-latek z OVR 66 ma szczyt 83."
                 />
                 <figcaption>
                   Lista z filtrem pozycji, potencjałem i najlepszym szczytem OVR (przykładowe dane)
@@ -152,7 +190,7 @@
                   width="1280"
                   height="800"
                   loading="lazy"
-                  alt="Karta zawodnika z zapisu kariery nad listą: pozycja, wiek, klub, kontrakt, cena, zarobki rynkowe, OVR 60, potencjał 69, szczyt OVR 64 na jego pozycji i 67 na najlepszej pozycji, prawym środkowym pomocniku, a pod nimi wyjaśnienie szczytu."
+                  alt="Karta zawodnika z zapisu kariery obok listy: pozycja, wiek, klub, OVR 60, potencjał 69, szczyt OVR 64 na jego pozycji i 67 na najlepszej pozycji, prawym środkowym pomocniku, a pod nimi wykres rozwoju z wiekiem, kontrakt i cena."
                 />
                 <figcaption>Karta zawodnika ze szczytem OVR (przykładowe dane)</figcaption>
               </figure>
@@ -162,7 +200,7 @@
                   width="780"
                   height="1688"
                   loading="lazy"
-                  alt="Lista zawodników na telefonie: przycisk filtrów, sortowanie według OVR i wiersze z nazwiskiem, pozycją, wiekiem, klubem i oceną."
+                  alt="Lista zawodników na telefonie: wyszukiwarka, przyciski „Filtry” i „Kolumny”, a pod nimi wiersze z nazwiskiem, pozycją, wiekiem, klubem, OVR i potencjałem."
                 />
                 <figcaption>Lista na telefonie (przykładowe dane)</figcaption>
               </figure>

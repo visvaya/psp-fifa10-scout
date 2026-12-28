@@ -8,16 +8,6 @@ const textWidth = (element: Element): number => {
   return range.getBoundingClientRect().width;
 };
 
-/** An element's width with its side margins, as it takes room in its line. */
-const outerWidth = (element: HTMLElement): number => {
-  const style = getComputedStyle(element);
-  return (
-    element.offsetWidth +
-    (Number.parseFloat(style.marginLeft) || 0) +
-    (Number.parseFloat(style.marginRight) || 0)
-  );
-};
-
 /**
  * Each long name gives its first name as an initial only once the full name no longer fits its column,
  * row by row as the column narrows (owner, 2026-11-05: smoother than all at once on scrolling).
@@ -26,13 +16,8 @@ const fitNames = (frame: HTMLElement): void => {
   for (const name of frame.querySelectorAll<HTMLElement>(".player-row-name.has-initial")) {
     const full = name.querySelector(".player-row-name-full");
     if (full === null) continue;
-    // The room beside the portrait and the stars before the name: the game's shortlist and the own list.
-    const stars = [
-      ...name.querySelectorAll<HTMLElement>(
-        ":scope > :is(.portrait-slot, .shortlist-mark, .watch-mark)",
-      ),
-    ];
-    const room = stars.reduce((left, star) => left - outerWidth(star), name.clientWidth);
+    // The name's own column: the marks and the face stand apart from it in the pinned first cell.
+    const room = name.clientWidth;
     // Half a pixel of leeway for subpixel rounding.
     const fit = textWidth(full) > room + 0.5 ? "short" : "full";
     const was = name.dataset["fit"];

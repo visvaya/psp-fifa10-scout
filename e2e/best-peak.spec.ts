@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  cardRating,
   cardValue,
   expect,
   expectCount,
@@ -9,6 +10,7 @@ import {
   firstCellOf,
   loadCareer,
   PHONE,
+  playerCard,
   showPotential,
   storedColumns,
   test,
@@ -17,7 +19,7 @@ import {
 
 const peakAtBestBox = (page: Page) =>
   page.getByRole("checkbox", { name: "Szczyt OVR na jego najlepszej pozycji" });
-const peakHeader = (page: Page) => page.getByRole("columnheader", { name: /^Szczyt OVR/u });
+const peakHeader = (page: Page) => page.getByRole("columnheader", { name: /^Szczyt( OVR)?/u });
 const bestPeakHeader = (page: Page) =>
   page.getByRole("columnheader", { name: /^Najlepszy szczyt/u });
 const peakEye = (page: Page) =>
@@ -75,7 +77,7 @@ test.describe("peak at the best position, wide screen", () => {
   // ran close to the 30 s timeout.
   test("explains the choice of the best position's peak", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await page
       .getByRole("button", { name: "Wyjaśnienie: Szczyt OVR na jego najlepszej pozycji" })
       .click();
@@ -89,11 +91,11 @@ test.describe("peak at the best position, wide screen", () => {
 
   test("swaps the peak column for the best position's, with its abbreviation", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await expect(peakHeader(page)).toBeVisible();
     await expect(bestPeakHeader(page)).toHaveCount(0);
     // Without the choice the peak cell is a bare rating, with no position beside it.
-    await expect((await firstCellOf(page, "Szczyt OVR")).locator(".position")).toHaveCount(0);
+    await expect((await firstCellOf(page, "Szczyt")).locator(".position")).toHaveCount(0);
     await peakAtBestBox(page).check();
     await expect(peakHeader(page)).toHaveCount(0);
     await expect(bestPeakHeader(page)).toBeVisible();
@@ -104,13 +106,13 @@ test.describe("peak at the best position, wide screen", () => {
       await cell.evaluate((element) => element.scrollWidth - element.clientWidth),
     ).toBeLessThanOrEqual(0);
     await page.getByRole("group", { name: "Szczyt OVR", exact: true }).getByLabel("od").fill("1");
-    await expect(page.getByText(/Najlepszy szczyt: od\s1/u).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Szczyt od\s1$/u })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 
   test("lines up the badges and the positions of the best peak in every row", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await peakAtBestBox(page).check();
     await expect(bestPeakHeader(page)).toBeVisible();
     const headings = await page.locator("thead th").allTextContents();
@@ -126,7 +128,7 @@ test.describe("peak at the best position, wide screen", () => {
     page,
   }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     const secondRow = page.locator("tbody tr[aria-rowindex] th button").nth(1);
     await peakAtBestBox(page).check();
     await bestPeakHeader(page).getByRole("button").click();
@@ -153,7 +155,7 @@ test.describe("peak at the best position, order of the tie rules", () => {
     page,
   }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     const rules = tieRules(page);
     await expect(rules).toHaveText([
       /^pozycje z\sformacji/u,
@@ -178,7 +180,7 @@ test.describe("peak at the best position, order of the tie rules", () => {
     const order = ["preferredPosition", "formation", "weakFootCentre", "betterFootSide"];
     await expectStored(page, "preferences", { value: { tieOrder: order } });
     await page.reload();
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await expect(rules.first()).toHaveText(/^pozycja preferowana/u);
     await reset.click();
     await expect(rules.first()).toHaveText(/^pozycje z\sformacji/u);
@@ -191,12 +193,12 @@ test.describe("peak at the best position, order of the tie rules", () => {
     page,
   }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await peakAtBestBox(page).check();
     // Tomasz Remis, a centre-back with no team, peaks alike at RCB, CB and LCB.
     await openSection(page, "Klub");
     await page.getByRole("radio", { name: "niedostępni w karierze" }).check();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("remis");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("remis");
     await expectCount(page, "1 zawodnik");
     const cell = await firstCellOf(page, "Najlepszy szczyt");
     // The diamond's RCB and LCB, then RCB on his right foot.
@@ -220,7 +222,7 @@ test.describe("peak at the best position, eye and card", () => {
 
   test("hides and shows the peak column with one eye, whichever the mode", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await peakAtBestBox(page).check();
     await peakEye(page).click();
     await expect(bestPeakHeader(page)).toBeHidden();
@@ -239,13 +241,14 @@ test.describe("peak at the best position, eye and card", () => {
     page,
   }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     // Brożek plays as a striker (peak 49) but peaks at 61 as a centre-back.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
-    await expect(cardValue(card, "Szczyt OVR")).toHaveText("49");
-    // The abbreviation first, the badge at the right edge in line with the OVR's.
+    const card = playerCard(page, "Paweł Brożek");
+    await expect(cardRating(card, "Szczyt")).toHaveText("49");
+    await expect(cardRating(card, "OVR")).toBeVisible();
+    // The abbreviation first, the badge at the right edge in line with the other rows' badges.
     const bestValues = cardValue(card, "Szczyt na najlepszej pozycji");
     const best = bestValues.first();
     // RCB, CB and LCB tie: the diamond's RCB and LCB, RCB on his right foot.
@@ -254,15 +257,15 @@ test.describe("peak at the best position, eye and card", () => {
     // other position groups that reach the same peak, and here there are none.
     await expect(bestValues).toHaveCount(1);
     await expectNoAxeViolations(page);
-    const values = [best, cardValue(card, "OVR"), cardValue(card, "Szczyt OVR")];
-    expect(await Promise.all(values.map(badgeGap))).toEqual([0, 0, 0]);
+    expect(await badgeGap(best)).toBe(0);
     await page.keyboard.press("Escape");
     await expect(card).toBeHidden();
     // A player who peaks best at his own position gets no extra row.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("messi");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const messi = page.getByRole("dialog", { name: "Lionel Messi" });
-    await expect(messi.getByRole("term").filter({ hasText: /^Szczyt/u })).toHaveCount(1);
+    const messi = playerCard(page, "Lionel Messi");
+    await expect(messi.locator(".card-best-peak")).toHaveCount(0);
+    await expect(cardRating(messi, "Szczyt")).toBeVisible();
   });
 });
 
@@ -287,11 +290,9 @@ test.describe("peak at the best position, phone", () => {
     await expectAlignedPeaks(cells);
     await expectNoHorizontalOverflow(page);
     // The best peak fits on the card too.
-    await page.getByRole("button", { name: /^Filtry/u }).click();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
-    await page.getByRole("button", { name: "Zamknij" }).click();
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-    await expect(page.getByRole("dialog", { name: "Paweł Brożek" })).toBeVisible();
+    await expect(playerCard(page, "Paweł Brożek")).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });

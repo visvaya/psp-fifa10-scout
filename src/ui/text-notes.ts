@@ -1,5 +1,5 @@
 // The texts of the notes on players: the note on the card (note-section.tsx) and the list of all notes
-// (notes-dialog.tsx), a part of the UI texts beside text.ts.
+// (notes-view.tsx), a part of the UI texts beside text.ts.
 import { lazy } from "../logic/lazy.ts";
 import { pl } from "./typeset.ts";
 
@@ -8,10 +8,11 @@ const changeFormat = lazy(
 );
 
 export const NOTES_TEXT = {
-  /** The top bar's button and the list's title. */
+  /** The navigation item and the notes view's title. */
   title: "Notatki",
   /** The card's section and the name of its field; "?" says that a note does not add to the list. */
   cardTitle: "Twoja notatka",
+  add: "Dodaj notatkę",
   clearQuestion: "Wyczyścić notatkę?",
   clear: "Wyczyść",
   empty: pl`Nie masz jeszcze notatek. Notatkę dodasz na karcie zawodnika.`,

@@ -7,8 +7,12 @@ import {
   expandSections,
   expectNoHorizontalOverflow,
   loadCareer,
+  openAllCardSections,
+  openFilterPanel,
   openFilters,
+  openView,
   PHONE,
+  playerCard,
   showPotential,
   test,
   openSection,
@@ -43,7 +47,7 @@ const expectOnScreen = async (page: Page, panel: Locator) => {
 
 /** Where a summary's name ends on screen, without its marker. */
 const nameEnd = async (summary: Locator) =>
-  summary.evaluate((element) => {
+  summary.locator("> span").evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return range.getBoundingClientRect().right;
@@ -121,35 +125,40 @@ const expectHelpsOnTheirLines = async (scope: Locator) => {
 /** In the filters with the panel's switches (a career, the potential shown) and on the card. */
 const expectWideHelpsOnTheirLines = async (page: Page) => {
   await loadCareer(page);
-  await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+  const panel = await openFilterPanel(page);
+  await panel.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
   await expandSections(page);
   await expectHelpsOnTheirLines(page.locator(".filter-form"));
   await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-  await expectHelpsOnTheirLines(page.getByRole("dialog", { name: "Lionel Messi" }));
+  const card = playerCard(page, "Lionel Messi");
+  await openAllCardSections(card);
+  await expectHelpsOnTheirLines(card);
 };
 
 test.describe("field explanations, wide", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   // Owner, 2026-11-11: what to pick and where it is stays in sight; details and exceptions go behind
-  // the step's "?".
-  test("keeps the start screen's details behind each step's ?", async ({ page }) => {
-    await page.goto("/");
+  // each card's "?".
+  test("keeps the files view's details behind each card's ?", async ({ page }) => {
+    await loadCareer(page);
+    await openView(page, "Pliki");
     await expect(page.getByText(/^Zapis kariery jest zwykle w\sfolderze/u)).toBeVisible();
     await expect(page.getByText(/^Pliki leżą w\sobrazie ISO/u)).toBeVisible();
-    const save = page.getByRole("button", { name: /^Wyjaśnienie: 2\.\sZapis kariery/u });
+    const save = page.getByRole("button", { name: "Wyjaśnienie: Zapis kariery" });
     const folders = await panelOf(page, save);
     await expect(folders).toBeHidden();
     await save.click();
     await expect(folders).toHaveText(/^DATA\.BIN kariery ma około/u);
     await expect(folders).toBeVisible();
-    const language = page.getByRole("button", { name: /^Wyjaśnienie: 3\.\sJęzyk nazw/u });
+    const language = page.getByRole("button", { name: /^Wyjaśnienie: Nazwy klubów/u });
     await expect(await panelOf(page, language)).toHaveText(/^Obraz ISO zawiera nazwy/u);
     await expectNoAxeViolations(page);
   });
 
   test("open by keyboard, close by Escape back on the button, one at a time", async ({ page }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     const button = page.getByRole("button", { name: "Wyjaśnienie: Pozycje", exact: true });
     await expect(button).toHaveAttribute("aria-expanded", "false");
     const panel = await panelOf(page, button);
@@ -180,8 +189,13 @@ test.describe("field explanations, wide", () => {
 
   test("puts a section's explanation on its summary's line", async ({ page }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     await expectSectionHelpOnSummary(page, page.locator("body"));
   });
+});
+
+test.describe("field explanations, wide: the match rating", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
 
   test("names KR the game's way and explains it as a rolling rating", async ({ page }) => {
     await loadCareer(page);
@@ -206,42 +220,34 @@ test.describe("field explanations on the wide card", () => {
   test("keeps the card open on a click in the panel beyond its edge", async ({ page }) => {
     await loadCareer(page);
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     const button = await rightmostHelp(card);
     await button.click();
     const panel = await panelOf(page, button);
     await expect(panel).toBeVisible();
-    const [cardBox, panelBox] = await Promise.all([card.boundingBox(), panel.boundingBox()]);
-    const cardRight = (cardBox?.x ?? 0) + (cardBox?.width ?? 0);
-    const panelRight = (panelBox?.x ?? 0) + (panelBox?.width ?? 0);
-    // The case under test: part of the panel lies beyond the card's right edge.
-    expect(panelRight).toBeGreaterThan(cardRight + 10);
-    await page.mouse.click(
-      (cardRight + panelRight) / 2,
-      (panelBox?.y ?? 0) + (panelBox?.height ?? 0) / 2,
-    );
+    const panelBox = await panel.boundingBox();
+    expect(panelBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((panelBox?.x ?? 0) + (panelBox?.width ?? 0)).toBeLessThanOrEqual(1280);
+    // The panel sits over the card's right side; its own click never closes the card.
+    await panel.click();
     await expect(card).toBeVisible();
     await expect(panel).toBeVisible();
-    // The season section: one "?" beside its heading, which keeps its own name; none on the stat rows.
-    await expect(
-      card.getByRole("heading", { name: "W tym sezonie kariery", exact: true }),
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Wyjaśnienie: W tym sezonie kariery" }),
-    ).toBeVisible();
+    // The season section: one "?" beside its summary; none on the stat rows.
+    await expect(card.locator("summary").filter({ hasText: "Ten sezon" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Wyjaśnienie: Ten sezon" })).toBeVisible();
     await expect(card.getByRole("button", { name: "Wyjaśnienie: Występy w lidze" })).toHaveCount(0);
   });
 
   test("closes a panel whose button scrolls out of sight", async ({ page }) => {
     await loadCareer(page);
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     const button = card.getByRole("button", { name: "Wyjaśnienie: Wiek", exact: true });
     await button.click();
     const panel = await panelOf(page, button);
     await expect(panel).toBeVisible();
-    await card.evaluate((dialog) => {
-      dialog.scrollBy(0, 2000);
+    await card.locator(".card-scroll").evaluate((element) => {
+      element.scrollTo(0, element.scrollHeight);
     });
     await expect(panel).toBeHidden();
     await expect(card).toBeVisible();
@@ -300,7 +306,7 @@ test.describe("field explanations, phone", () => {
       .getByRole("button", { name: /^Lionel Messi/u })
       .first()
       .tap();
-    const card = page.getByRole("dialog", { name: /^Lionel Messi/u });
+    const card = playerCard(page, "Lionel Messi");
     const button = card.getByRole("button", { name: "Wyjaśnienie: Cena" });
     const panel = await panelOf(page, button);
     await button.tap();

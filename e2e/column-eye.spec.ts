@@ -9,6 +9,7 @@ import {
   expectStored,
   firstCellOf,
   loadDatabase,
+  openFilterPanel,
   openFilters,
   PHONE,
   readStored,
@@ -34,9 +35,10 @@ test.describe("wide screen", () => {
 
   test("hides an attribute's column and shows one no filter asks for", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByText("Atrybuty", { exact: true }).click();
-    await page.getByLabel("Dodaj atrybut").selectOption({ label: "Drybling" });
-    await page.getByRole("group", { name: "Drybling" }).getByLabel("od").fill("10");
+    const panel = await openFilterPanel(page);
+    await panel.getByText("Atrybuty", { exact: true }).click();
+    await panel.getByLabel("Dodaj atrybut").selectOption({ label: "Drybling" });
+    await panel.getByRole("group", { name: "Drybling" }).getByLabel("od").fill("10");
     const dribbling = page.getByRole("columnheader", { name: /^Drybling/u });
     await expect(dribbling).toBeVisible();
     await expect(eyeOf(page, "Drybling")).toHaveAttribute("aria-pressed", "true");
@@ -44,7 +46,7 @@ test.describe("wide screen", () => {
     await expect(dribbling).toBeHidden();
     await expect(eyeOf(page, "Drybling")).toHaveAttribute("aria-pressed", "false");
 
-    await page.getByText("Sylwetka", { exact: true }).click();
+    await panel.getByText("Sylwetka", { exact: true }).click();
     const height = page.getByRole("columnheader", { name: /^Wzrost/u });
     await expect(height).toBeHidden();
     await eyeOf(page, "Wzrost (cm)").click();
@@ -72,12 +74,14 @@ test.describe("wide screen", () => {
   test("keeps the choice after a reload, and Resetuj brings the columns back", async ({ page }) => {
     await loadDatabase(page);
     const age = page.getByRole("columnheader", { name: /^Wiek/u });
+    await openFilterPanel(page);
     await eyeOf(page, "Wiek").click();
     await expect(age).toBeHidden();
     await expectStored(page, "preferences", { value: { columns: { age: "hidden" } } });
     await page.reload();
     await expect(page.getByRole("table")).toBeVisible();
     await expect(age).toBeHidden();
+    await openFilterPanel(page);
     await expect(eyeOf(page, "Wiek")).toHaveAttribute("aria-pressed", "false");
     // Nothing else is set, and the reset is still on offer for the columns alone.
     await resetSettings(page);
@@ -131,9 +135,10 @@ test.describe("rating width", () => {
 /** Wide screen: filters by the dribbling from 10 and hides its column. */
 const hideFilteredDribbling = async (page: Page) => {
   await loadDatabase(page);
-  await page.getByText("Atrybuty", { exact: true }).click();
-  await page.getByLabel("Dodaj atrybut").selectOption({ label: "Drybling" });
-  await page.getByRole("group", { name: "Drybling" }).getByLabel("od").fill("10");
+  const panel = await openFilterPanel(page);
+  await panel.getByText("Atrybuty", { exact: true }).click();
+  await panel.getByLabel("Dodaj atrybut").selectOption({ label: "Drybling" });
+  await panel.getByRole("group", { name: "Drybling" }).getByLabel("od").fill("10");
   await eyeOf(page, "Drybling").click();
   await expect.poll(async () => storedColumns(page)).toBe('{"dribbling":"hidden"}');
 };

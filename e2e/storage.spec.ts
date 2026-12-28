@@ -55,7 +55,7 @@ for (const [damage, title] of DAMAGES) {
     await loadDatabase(page);
     await expect(page.getByText(/Nie udało się użyć pamięci przeglądarki/u)).toBeVisible();
     // The filter change is saved on its own; that save may fail too.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("messi");
     await expect(page.locator("p.count")).toHaveText("1\u00a0zawodnik");
     expect(errors).toEqual([]);
   });

@@ -6,13 +6,13 @@ import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
 import { canResetSettings } from "../logic/settings-reset.ts";
 import type { ResetSettings } from "../logic/settings-reset.ts";
 import { ConfirmQuestion } from "./confirm-question.tsx";
+import { Icon } from "./icon.tsx";
 import { TEXT } from "./text.ts";
 
 export type Settings = ResetSettings & Pick<ScoutState, "undo">;
 
 export const SettingsActions = (props: {
   settings: Settings;
-  className: string;
   dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
   const { settings, dispatch } = props;
@@ -26,7 +26,7 @@ export const SettingsActions = (props: {
   }, [mode]);
   if (mode === "asking") {
     return (
-      <div className={props.className}>
+      <div className="dock-actions">
         <ConfirmQuestion
           question={TEXT.resetQuestion}
           confirmLabel={TEXT.resetSettings}
@@ -40,7 +40,7 @@ export const SettingsActions = (props: {
     );
   }
   return (
-    <div className={props.className}>
+    <div className="dock-actions">
       <button
         ref={undo}
         type="button"
@@ -50,6 +50,7 @@ export const SettingsActions = (props: {
           dispatch({ type: "undo" });
         }}
       >
+        <Icon name="undo" size={18} />
         {TEXT.undo}
       </button>
       <button

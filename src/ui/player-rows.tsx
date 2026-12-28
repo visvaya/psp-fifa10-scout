@@ -1,53 +1,53 @@
-// The filtered players on phones: two-line rows with the filtered and sorted values as columns,
-// scrolled sideways under the kept name.
-import { useLayoutEffect, useMemo, useRef } from "react";
-import type { CSSProperties, Dispatch, JSX, ReactNode, RefObject } from "react";
+// The filtered players on phones: the table's rows scrolling sideways under a pinned first column with
+// the marks, the face, the name and the line under it.
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
+import { fitPins } from "../logic/column-pins.ts";
 import type { Player } from "../logic/players.ts";
-import type { ScoutAction, ScoutSort } from "../logic/scout-state.ts";
+import type { ScoutAction } from "../logic/scout-state.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import {
   clubText,
   ColumnValue,
   columnLabel,
   columnText,
+  ListScroller,
   ROW_HEIGHT_REM,
-  rootFontPx,
-  ShortlistStar,
-  ShortlistWords,
-  useBestPeakRoom,
-  useImageRoom,
-  useRows,
-  widestTextRem,
+  RowMarks,
 } from "./player-list.tsx";
 import type { ListMarks, ListProps } from "./player-list.tsx";
 import { fitRows } from "./fit-rows.ts";
 import { crestOf, GameImage, PortraitSlot } from "./game-image.tsx";
 import { PositionName } from "./position-name.tsx";
+import { useBestPeakRoom, useImageRoom, widestTextRem } from "./player-list-widths.ts";
+import { pinnedClass, RowsHeader } from "./phone-header.tsx";
+import { positionPlateRem, rootFontPx } from "./rem.ts";
 import { TEXT } from "./text.ts";
+import { useRows } from "./use-rows.ts";
 import { NBSP } from "./typeset.ts";
 
 declare module "react" {
-  // CSS custom properties in the style type: the phone layout passes its computed widths to styles.css.
+  // CSS custom properties in the style type: the phone layout passes its computed widths to list.css.
   interface CSSProperties {
     [property: `--${string}`]: string | undefined;
   }
 }
 
+const NO_PINS: readonly SortKey[] = [];
+
 /**
- * The phone rows in rem, alike for the rows and their smaller labels: the name's least width, a rating's
- * width, a label's width per character and the padding of a label or a value. The name never takes more
- * than nameMaxCqw of the list's width, so with enlarged text the numbers keep room beside it. Before
- * scrolling the name keeps the room left by the first fullColumns number columns.
+ * The phone table in rem: the pinned first column (at most 236 px; narrowed to 60 % of a narrow list),
+ * a rating's width, a label's width per character and the padding of a label or a value.
  */
 const PHONE = {
-  nameMinRem: 9,
-  nameMaxCqw: 45,
-  fullColumns: 2,
-  ratingRem: 2.25,
+  nameRem: 14.75,
+  nameShare: 0.6,
+  ratingRem: 2.625,
   paddingRem: 0.5,
-  /** The fade at the right edge while columns follow (--space-6 in styles.css). */
-  fadeRem: 1.5,
+  /** The fade at the right edge while columns follow (--space-5 in base.css). */
+  fadeRem: 1.25,
 } as const;
+
 /**
  * The width of a phone number column in rem: a rating's, its label's whole (owner, 2026-11-05: labels are
  * not cut) or its widest value's.
@@ -55,19 +55,12 @@ const PHONE = {
 const phoneColumnRem = (labelRem: number, valueRem: number): number =>
   Math.max(PHONE.ratingRem, labelRem + PHONE.paddingRem, valueRem + PHONE.paddingRem);
 
-/** A label with each sort mark after it, as styles.css draws TEXT.sortMark once it is sorted. */
-const withSortMarks = (label: string): string[] =>
-  Object.values(TEXT.sortMark).map((mark) => `${label} ${mark}`);
-
-/**
- * Each label's width in rem with the wider sort mark, counted in every label so none is cut once sorted;
- * in the labels' font (bold, --font-size-sm).
- */
+/** Each label's width in rem, in the labels' font (bold, --font-size-sm). */
 const measureLabels = (labels: readonly string[]): readonly number[] => {
   const root = getComputedStyle(document.documentElement);
   const sizeRem = Number.parseFloat(root.getPropertyValue("--font-size-sm")) || 1;
   const font = `600 ${String(sizeRem * rootFontPx())}px ${getComputedStyle(document.body).fontFamily}`;
-  return labels.map((label) => widestTextRem(withSortMarks(label), font));
+  return labels.map((label) => widestTextRem([label], font));
 };
 
 /**
@@ -81,85 +74,32 @@ const useValueRems = (
   besideRem: number,
 ): readonly number[] => {
   const imageRoom = useImageRoom();
-  return useMemo(
-    () =>
-      columns.map((column) =>
-        column === "bestPeak" && besideRem > 0
-          ? PHONE.ratingRem + besideRem
-          : imageRoom(column) +
-            widestTextRem(
-              players.flatMap((player) => columnText(player, column, ratingCode) ?? []),
-            ),
-      ),
-    [players, columns, ratingCode, besideRem, imageRoom],
-  );
+  return useMemo(() => {
+    const body = getComputedStyle(document.body);
+    const positionFont = `700 ${body.fontSize} ${body.fontFamily}`;
+    const platePad = positionPlateRem();
+    return columns.map((column) => {
+      if (column === "bestPeak" && besideRem > 0) return PHONE.ratingRem + besideRem;
+      const texts = players.flatMap((player) => columnText(player, column, ratingCode) ?? []);
+      const valueRem =
+        column === "positionCode"
+          ? widestTextRem(texts, positionFont) + platePad
+          : widestTextRem(texts);
+      return imageRoom(column) + valueRem;
+    });
+  }, [players, columns, ratingCode, besideRem, imageRoom]);
 };
 
-/**
- * The phone rows' grid, shared by the header so each label stands over its column: the values for the
- * rules in styles.css.
- */
-const phoneLayout = (labelRems: readonly number[], valueRems: readonly number[]): CSSProperties => {
-  const widths = labelRems.map((labelRem, index) =>
-    phoneColumnRem(labelRem, valueRems[index] ?? 0),
-  );
+/** The widths of the phone table's columns in rem, the pinned first column's from list.css. */
+const phoneLayout = (widths: readonly number[]): CSSProperties => {
   const sum = widths.reduce((total, width) => total + width, 0);
-  const full = widths.slice(0, PHONE.fullColumns);
-  const fullRem = full.reduce((total, width) => total + width, 0);
-  const least = `min(${String(PHONE.nameMinRem)}rem, ${String(PHONE.nameMaxCqw)}cqw)`;
-  // The list's width (cqw: its container) less the first columns, their gaps and the right padding, or
-  // the fade at the right edge when more columns follow, so the first columns show clear of it.
-  const edge = widths.length > full.length ? "var(--space-6)" : "var(--space-4)";
-  const name = `max(${least}, calc(100cqw - ${String(fullRem)}rem - ${String(full.length)} * var(--space-2) - ${edge}))`;
   return {
-    "--phone-name-least": least,
-    "--phone-name": name,
+    "--phone-name": `min(${String(PHONE.nameRem)}rem, ${String(PHONE.nameShare * 100)}cqw)`,
+    // The name takes the room few columns leave.
     "--phone-columns": `minmax(var(--phone-name), 1fr) ${widths.map((width) => `${String(width)}rem`).join(" ")}`,
-    // At least the screen; wider when the columns do not fit, so the list scrolls sideways.
-    "--phone-width": `max(100%, calc(var(--phone-name) + ${String(sum)}rem + ${String(widths.length)} * var(--space-2) + var(--space-4)))`,
+    // At least the screen; wider when the columns do not fit, so the table scrolls sideways.
+    "--phone-width": `max(100%, calc(var(--phone-name) + ${String(sum)}rem + var(--space-4)))`,
   };
-};
-
-/**
- * Labels over the phone rows' numbers, which sort by their column as the wide table's headings do; the
- * mark of the sorted one comes from styles.css, its direction is in the button's name.
- */
-const RowsHeader = (props: {
-  ref: RefObject<HTMLDivElement | null>;
-  columns: readonly SortKey[];
-  labels: readonly string[];
-  layout: CSSProperties;
-  sort: ScoutSort;
-  dispatch: Dispatch<ScoutAction>;
-  /** A label got the focus: the list scrolls it into view. */
-  onLabelFocus: (label: HTMLElement) => void;
-}) => {
-  const { ref, columns, labels, layout, sort, dispatch, onLabelFocus } = props;
-  return (
-    <div ref={ref} className="player-rows-header">
-      <div className="player-rows-grid" style={layout}>
-        {/* Every column named, the players' too (owner, 2026-11-05); it sorts by name. */}
-        <LabelButton
-          className="name-label"
-          column="name"
-          label={TEXT.columns.name}
-          sort={sort}
-          dispatch={dispatch}
-        />
-        {columns.map((column, index) => (
-          <LabelButton
-            key={column}
-            className="column-label"
-            column={column}
-            label={labels[index] ?? ""}
-            sort={sort}
-            dispatch={dispatch}
-            onFocus={onLabelFocus}
-          />
-        ))}
-      </div>
-    </div>
-  );
 };
 
 /**
@@ -195,105 +135,61 @@ const WholeWords = ({
   );
 };
 
-/** A column's label: it sorts by the column, another tap turns the order round. */
-const LabelButton = (props: {
-  className: string;
-  column: SortKey;
-  label: string;
-  sort: ScoutSort;
-  dispatch: Dispatch<ScoutAction>;
-  onFocus?: (label: HTMLElement) => void;
-}) => {
-  const { column, label, sort } = props;
-  const sorted = sort.key === column;
-  return (
-    <button
-      type="button"
-      className={props.className}
-      data-sort={sorted ? sort.direction : undefined}
-      aria-label={sorted ? TEXT.sortedBy(label, sort.direction) : label}
-      onClick={() => {
-        props.dispatch({ type: "sort-changed", key: column });
-      }}
-      onFocus={(event) => {
-        props.onFocus?.(event.currentTarget);
-      }}
-    >
-      {label}
-    </button>
-  );
-};
-
 /**
- * The name, also as "A. Surname" when it has two parts, which styles.css shows instead once the full name
- * no longer fits its column (fitNames measures each row, so no length decides it in advance); the
- * portrait before it only where the row asks for it.
+ * The name, also as "A. Surname" when it has two parts, which list.css shows instead once the full name
+ * no longer fits its column (fitNames measures each row, so no length decides it in advance).
  */
-const PhoneName = ({ portrait, ...marks }: ListMarks & { portrait: boolean }) => {
-  const { player } = marks;
-  const slot = portrait ? <PortraitSlot player={player} /> : null;
-  return player.initialName !== null ? (
+const PhoneName = ({ player }: { player: Player }) =>
+  player.initialName !== null ? (
     <span className="player-row-name has-initial">
-      {slot}
-      <ShortlistStar {...marks} />
       <span className="player-row-name-full">{player.name}</span>
       <span className="player-row-name-short" aria-hidden="true">
         {player.initialName}
       </span>
-      <ShortlistWords {...marks} />
     </span>
   ) : (
-    <span className="player-row-name">
-      {slot}
-      <ShortlistStar {...marks} />
-      {player.name}
-      <ShortlistWords {...marks} />
-    </span>
+    <span className="player-row-name">{player.name}</span>
   );
-};
 
 /**
- * Where the list scrolls so a focused label shows whole between the kept name and the right edge (from
- * its start when it does not fit there): a
- * label's padding to spare on the left, the edge's fade on the right, which stays while columns follow.
- * Measured within the header's content, whatever the header's own scroll.
+ * Where the list scrolls so a focused label shows whole between the pinned heads and the right edge's
+ * fade (from its start when it does not fit there). Measured within the header's content, whatever the
+ * header's own scroll. A pinned head stays where it is.
  */
 const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): number => {
+  if (label.classList.contains("pinned")) return from;
   const box = label.getBoundingClientRect();
-  const origin = header.getBoundingClientRect().left - header.scrollLeft;
+  const headerBox = header.getBoundingClientRect();
+  const origin = headerBox.left - header.scrollLeft;
   const rem = rootFontPx();
-  const [left, right] = [
-    box.left - origin - PHONE.paddingRem * rem,
-    box.right - origin + PHONE.fadeRem * rem,
-  ];
-  // The kept name narrows as the list scrolls, down to its least width (phoneLayout): its right edge
-  // in the header's content at a scroll position.
-  const name = header.querySelector(".player-rows-grid > :first-child")?.getBoundingClientRect();
-  const least = Math.min(PHONE.nameMinRem * rem, (PHONE.nameMaxCqw / 100) * header.clientWidth);
-  const nameEnd = (scroll: number) => Math.max(scroll + least, from + (name?.width ?? 0));
-  const fits = (scroll: number) => left >= nameEnd(scroll) && right <= scroll + header.clientWidth;
+  const [left, right] = [box.left - origin, box.right - origin];
+  // The pinned heads keep their place; the last one's right edge is where the scrolling columns start.
+  const head =
+    [...header.querySelectorAll(".player-rows-grid > .pinned")].at(-1) ??
+    header.querySelector(".player-rows-grid > :first-child");
+  const covered = head ? head.getBoundingClientRect().right - headerBox.left : 0;
+  const edge = header.clientWidth - PHONE.fadeRem * rem;
+  const fits = (scroll: number) => left - scroll >= covered && right - scroll <= edge;
   if (fits(from)) return from;
-  const showEnd = right - header.clientWidth;
+  const showEnd = right - edge;
   if (showEnd > from && fits(showEnd)) return showEnd;
-  // A label wider than the room beside the name shows from its start, the name at its least.
-  return left - least;
+  // A label wider than the room beside the pinned heads shows from its start, a padding right of them.
+  return left - PHONE.paddingRem * rem - covered;
 };
 
 /**
- * Tells styles.css, on the frame of the list and its labels, how far the list has scrolled sideways,
+ * Tells list.css, on the frame of the list and its labels, how far the list has scrolled sideways,
  * whether columns lie beyond its right edge and how wide its scrollbar is.
  */
 const followScroll = (list: HTMLElement, frame: HTMLElement): void => {
-  const { scrollLeft, clientWidth, offsetWidth } = list;
+  const { clientWidth, offsetWidth } = list;
   // From where the labels end rather than from the scroll width: Chromium can stop short of the scroll
   // width by the scrollbar's width. A pixel's leeway for rounding.
   const edge = list.getBoundingClientRect().left + clientWidth;
   const cut = [...frame.querySelectorAll(".player-rows-grid > .column-label")]
     .map((label) => label.getBoundingClientRect())
     .find((box) => box.right > edge + 1);
-  frame.style.setProperty("--phone-scroll", `${String(scrollLeft)}px`);
   frame.style.setProperty("--phone-scrollbar", `${String(offsetWidth - clientWidth)}px`);
-  frame.toggleAttribute("data-scrolled", scrollLeft > 0);
   frame.toggleAttribute("data-more", cut !== undefined);
   fitRows(frame);
 };
@@ -331,19 +227,21 @@ const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortK
 };
 
 /**
- * One phone row: the name with what has no column of its own, then the columns.
+ * One phone row: the pinned first column (marks, face, name and the line under it), then the columns.
  * @internal Tested alone: the list around it measures the page.
  */
-export const PhoneRow = (
+export const PhoneRow = memo(function PhoneRow(
   props: ListMarks & {
     columns: readonly SortKey[];
     labels: readonly string[];
     ratingCode: number | null;
     /** "Zawsze pokazuj portrety" (roadmap 117): the portrait also beside further columns. */
     alwaysPortrait: boolean;
+    /** The left edge of each pinned column, beside the pinned name column. */
+    pinLeft?: ReadonlyMap<SortKey, string>;
     dispatch: Dispatch<ScoutAction>;
   },
-) => {
+) {
   const { player, watched, columns, labels, ratingCode, alwaysPortrait, dispatch } = props;
   return (
     <button
@@ -358,28 +256,37 @@ export const PhoneRow = (
         {/* Portraits by default only on the basic list, the name and the rating column: with any
             further column the name needs the room (owner, 2026-11-13), unless the user asks for
             them always (owner, 2026-11-14). */}
-        <PhoneName
-          player={player}
-          watched={watched}
-          portrait={alwaysPortrait || columns.every((column) => column === "overall")}
-        />
-        <MetaLine player={player} columns={columns} />
-      </span>
-      {columns.map((column, index) => (
-        <span key={column} className="player-row-cell">
-          <span className="visually-hidden">{labels[index]}</span>
-          <ColumnValue player={player} column={column} ratingCode={ratingCode} />
+        {alwaysPortrait || columns.every((column) => column === "overall") ? (
+          <PortraitSlot player={player} />
+        ) : null}
+        <span className="player-row-name-col">
+          <PhoneName player={player} />
+          <MetaLine player={player} columns={columns} />
         </span>
-      ))}
+        <RowMarks player={player} watched={watched} />
+      </span>
+      {columns.map((column, index) => {
+        const left = props.pinLeft?.get(column);
+        return (
+          <span
+            key={column}
+            className={pinnedClass("player-row-cell", column, left)}
+            style={left === undefined ? undefined : { left }}
+          >
+            <span className="visually-hidden">{labels[index]}</span>
+            <ColumnValue player={player} column={column} ratingCode={ratingCode} />
+          </span>
+        );
+      })}
     </button>
   );
-};
+});
 
 /**
  * The frame and the rows for followScroll, which also runs as the screen, the text size and the columns
  * change, as they move the edges as much as scrolling does.
  */
-const useFollowedEdges = (scrollRef: RefObject<HTMLDivElement | null>) => {
+const useFollowedEdges = (scrollRef: RefObject<HTMLElement | null>) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
@@ -397,9 +304,28 @@ const useFollowedEdges = (scrollRef: RefObject<HTMLDivElement | null>) => {
   return { frameRef, rowsRef };
 };
 
-/** The columns' labels and the grid that fits them. */
-const usePhoneColumns = (props: ListProps) => {
-  const { allPlayers, columns, ratingCode, ratingName, currency } = props;
+/** The list's width in px while columns are pinned: the room the pins have beside the name. */
+const useListWidth = (ref: RefObject<HTMLElement | null>, active: boolean): number => {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!active || list === null) return undefined;
+    const update = () => {
+      setWidth(list.clientWidth);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref, active]);
+  return active ? width : 0;
+};
+
+/** The columns' labels and the grid that fits them, the pinned ones first after the name. */
+const usePhoneColumns = (props: ListProps, listWidth: number) => {
+  const { allPlayers, columns, ratingCode, ratingName, currency, pinnedColumns } = props;
   const room = useBestPeakRoom(allPlayers);
   const valueRems = useValueRems(allPlayers, columns, ratingCode, room.besideRem);
   // Measured once per change of the columns or their values, not on every render.
@@ -408,9 +334,33 @@ const usePhoneColumns = (props: ListProps) => {
     const labels = columns.map((column) =>
       column === "potential" ? TEXT.potentialShort : columnLabel(column, ratingName, currency),
     );
-    const layout = phoneLayout(measureLabels(labels), valueRems);
-    return { columns, labels, layout: { ...layout, ...room.style } };
-  }, [columns, ratingName, currency, valueRems, room.style]);
+    const widths = measureLabels(labels).map((labelRem, index) =>
+      phoneColumnRem(labelRem, valueRems[index] ?? 0),
+    );
+    const rem = rootFontPx();
+    const at = new Map(columns.map((column, index) => [column, index]));
+    const widthOf = (key: SortKey) => (widths[at.get(key) ?? -1] ?? 0) * rem;
+    const shown = (pinnedColumns ?? NO_PINS).filter((key) => at.has(key));
+    const pins = fitPins(shown, {
+      name: Math.min(PHONE.nameRem * rem, PHONE.nameShare * listWidth),
+      width: listWidth,
+      column: widthOf,
+    });
+    const ordered = [...pins, ...columns.filter((key) => !pins.includes(key))];
+    const orderedLabels = ordered.map((key) => labels[at.get(key) ?? 0] ?? "");
+    const orderedWidths = ordered.map((key) => widths[at.get(key) ?? 0] ?? 0);
+    const pinLeft = new Map<SortKey, string>();
+    pins.forEach((key, index) => {
+      const before = orderedWidths.slice(0, index).reduce((total, width) => total + width, 0);
+      pinLeft.set(key, `calc(var(--phone-name) + ${String(before)}rem)`);
+    });
+    return {
+      columns: ordered,
+      labels: orderedLabels,
+      layout: { ...phoneLayout(orderedWidths), ...room.style },
+      pinLeft,
+    };
+  }, [columns, ratingName, currency, valueRems, room.style, pinnedColumns, listWidth]);
 };
 
 /**
@@ -427,19 +377,71 @@ const showFocusedLabel = (
   header.scrollTo({ left: list.scrollLeft, behavior: "instant" });
 };
 
+const useFittedRows = (frameRef: RefObject<HTMLDivElement | null>): void => {
+  // Rows come and go as the list scrolls down: each new one fits its name too.
+  useLayoutEffect(() => {
+    if (frameRef.current !== null) fitRows(frameRef.current);
+  });
+};
+
+/** The phone list's refs, rows and columns, with its labels' focus scrolling the list to them. */
+const usePhoneView = (props: ListProps) => {
+  const headerRef = useRef<HTMLDivElement>(null);
+  const { scrollRef, items, before, after } = useRows(
+    props.players.length,
+    ROW_HEIGHT_REM.list,
+    props.initialOffset,
+  );
+  const listWidth = useListWidth(scrollRef, (props.pinnedColumns ?? NO_PINS).length > 0);
+  const { columns, labels, layout, pinLeft } = usePhoneColumns(props, listWidth);
+  const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
+  useFittedRows(frameRef);
+  const focusLabel = useCallback(
+    (label: HTMLElement) => {
+      showFocusedLabel(label, scrollRef.current, headerRef.current);
+    },
+    [scrollRef, headerRef],
+  );
+  const onScroll = (event: UIEvent<HTMLElement>) => {
+    followListScroll(
+      event.currentTarget,
+      headerRef.current,
+      frameRef.current,
+      props.onScrollOffset,
+    );
+  };
+  return {
+    headerRef,
+    phoneRows: { scrollRef, items, before, after },
+    phoneCols: { columns, labels, layout, pinLeft },
+    frameRef,
+    rowsRef,
+    focusLabel,
+    onScroll,
+  };
+};
+
+/** Follows the list's sideways scroll with the labels and the edge marks. */
+const followListScroll = (
+  list: HTMLElement,
+  header: HTMLElement | null,
+  frame: HTMLElement | null,
+  onScrollOffset: (offset: number) => void,
+): void => {
+  if (header !== null) header.scrollTo({ left: list.scrollLeft, behavior: "instant" });
+  if (frame !== null) followScroll(list, frame);
+  onScrollOffset(list.scrollTop);
+};
+
 export const PlayerCards = (
   /** alwaysPortraits: "Zawsze pokazuj portrety", portraits beside further columns too. */
   props: ListProps & { readonly alwaysPortraits: boolean },
 ): JSX.Element => {
   const { players, ratingCode, sort, watchedIds, alwaysPortraits, dispatch } = props;
-  const { columns, labels, layout } = usePhoneColumns(props);
-  const headerRef = useRef<HTMLDivElement>(null);
-  const { scrollRef, items, before, after } = useRows(players.length, ROW_HEIGHT_REM.list);
-  const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
-  // Rows come and go as the list scrolls down: each new one fits its name too.
-  useLayoutEffect(() => {
-    if (frameRef.current !== null) fitRows(frameRef.current);
-  });
+  const { headerRef, phoneRows, phoneCols, frameRef, rowsRef, focusLabel, onScroll } =
+    usePhoneView(props);
+  const { scrollRef, items, before, after } = phoneRows;
+  const { columns, labels, layout, pinLeft } = phoneCols;
   return (
     <div ref={frameRef} className="phone-list">
       <RowsHeader
@@ -447,32 +449,22 @@ export const PlayerCards = (
         columns={columns}
         labels={labels}
         layout={layout}
+        pinLeft={pinLeft}
         sort={sort}
         dispatch={dispatch}
-        onLabelFocus={(label) => {
-          showFocusedLabel(label, scrollRef.current, headerRef.current);
-        }}
+        onLabelFocus={focusLabel}
       />
-      <div
-        ref={scrollRef}
-        className="scroll phone-scroll"
-        onScroll={(event) => {
-          const list = event.currentTarget;
-          // The labels follow the columns sideways; the kept name narrows as they go.
-          if (headerRef.current !== null) headerRef.current.scrollLeft = list.scrollLeft;
-          if (frameRef.current !== null) followScroll(list, frameRef.current);
-        }}
-      >
+      <ListScroller scrollRef={scrollRef} className="scroll phone-scroll" onScroll={onScroll}>
         <ol
           ref={rowsRef}
           className="player-rows"
           style={{ ...layout, paddingTop: before, paddingBottom: after }}
         >
-          {items.map((item) => {
-            const player = players[item.index];
+          {items.map((index) => {
+            const player = players[index];
             if (player === undefined) return null;
             return (
-              <li key={player.id} aria-setsize={players.length} aria-posinset={item.index + 1}>
+              <li key={player.id} aria-setsize={players.length} aria-posinset={index + 1}>
                 <PhoneRow
                   player={player}
                   watched={watchedIds.has(player.id)}
@@ -480,13 +472,14 @@ export const PlayerCards = (
                   labels={labels}
                   ratingCode={ratingCode}
                   alwaysPortrait={alwaysPortraits}
+                  pinLeft={pinLeft}
                   dispatch={dispatch}
                 />
               </li>
             );
           })}
         </ol>
-      </div>
+      </ListScroller>
     </div>
   );
 };

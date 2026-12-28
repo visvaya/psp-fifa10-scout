@@ -10,6 +10,7 @@ export type ResetSettings = Pick<
   | "sort"
   | "showPotential"
   | "columns"
+  | "pinnedColumns"
   | "tieOrder"
   | "afterSigning"
   | "transferYears"
@@ -20,12 +21,13 @@ export type ResetSettings = Pick<
 
 /** The settings as far as they change the list: the active filters, not an empty one. */
 const shownSettings = (settings: ResetSettings): string => {
-  const { filters, sort, showPotential, columns, tieOrder } = settings;
+  const { filters, sort, showPotential, columns, pinnedColumns, tieOrder } = settings;
   return JSON.stringify([
     activeFilters(filters),
     sort,
     showPotential,
     columns ?? {},
+    pinnedColumns ?? [],
     tieOrder ?? [],
     settings.afterSigning === true,
     settings.transferYears ?? null,

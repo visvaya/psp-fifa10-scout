@@ -64,6 +64,31 @@ describe("phoneColumns", () => {
     ]);
   });
 
+  it("adds the sorted column only while the user has no stored choice for it", () => {
+    const base = {
+      showPotential: false,
+      ratingCode: null,
+      ratingPeakSet: false,
+      ranges: {},
+    };
+    expect(phoneColumns({ ...base, sortKey: "price", columns: {} })).toEqual(["overall", "price"]);
+    expect(phoneColumns({ ...base, sortKey: "price", columns: { price: "shown" } })).toEqual([
+      "overall",
+    ]);
+    expect(phoneColumns({ ...base, sortKey: "price", columns: { price: "hidden" } })).toEqual([
+      "overall",
+    ]);
+    const rated = {
+      showPotential: false,
+      ratingCode: 5,
+      ratingPeakSet: false,
+      ranges: {},
+    };
+    expect(
+      phoneColumns({ ...rated, sortKey: "positionPeak", columns: { positionPeak: "shown" } }),
+    ).toEqual(["overall", "positionRating", "ratingGain"]);
+  });
+
   it("leaves the potential's values out while the potential is hidden", () => {
     expect(
       phoneColumns({

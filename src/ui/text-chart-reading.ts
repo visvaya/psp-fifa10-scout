@@ -8,6 +8,8 @@ export const CHART_READING_TEXT = {
   label: "Wiek na wykresie",
   /** Under the chart until an age is read. */
   hint: pl`Przesuń palcem albo kursorem po wykresie, by odczytać wartość w danym wieku.`,
+  /** Under the card's compact chart until an age is read (short, so it stays one line). */
+  shortHint: "Przesuń po wykresie",
   /** Under the chart and as the slider's value: the age read and the chart's value at it. */
   at: (age: number, value: number, ovr: boolean): string =>
     pl`w wieku ${count(age, YEARS)}: ${ovr ? "OVR" : "poziom"} ${formatNumber(value)}`,

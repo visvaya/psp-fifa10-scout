@@ -67,6 +67,25 @@ describe("the inline scripts of index.html", () => {
   });
 });
 
+describe("the page's colours", () => {
+  it("names the green top bar as the theme colour in both themes", () => {
+    const themes = [
+      ...HTML.matchAll(
+        /<meta\s+name="theme-color"\s+content="([^"]+)"\s+media="\(prefers-color-scheme: (\w+)\)"/gu,
+      ),
+    ].map(([, content = "", scheme = ""]) => [scheme, content]);
+    expect(themes).toEqual([
+      ["light", "#125c36"],
+      ["dark", "#125c36"],
+    ]);
+  });
+
+  it("gives the manifest the page and bar colours", () => {
+    const manifest: unknown = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+    expect(manifest).toMatchObject({ background_color: "#eff3ee", theme_color: "#125c36" });
+  });
+});
+
 describe("the old-browser notice of index.html", () => {
   it("stands outside the app root, so it does not depend on the app", () => {
     const notice = /<[a-z]+ [^>]*class="old-browser"[^>]*>/.exec(HTML);

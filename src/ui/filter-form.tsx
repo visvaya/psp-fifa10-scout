@@ -1,14 +1,12 @@
-import { useId, useMemo } from "react";
+import { useMemo } from "react";
 import type { Dispatch, JSX } from "react";
 import type { CurrencyCode } from "../data/career-save.ts";
 import { LIST_COLUMNS } from "../logic/columns.ts";
 import { boundsOf } from "../logic/field-bounds.ts";
-import { CLUB_STATUSES, LIST_MEMBERSHIPS, needsShortlist } from "../logic/filter-players.ts";
-import type { FlagKey, ListKey, ListMembership, RangeKey } from "../logic/filter-players.ts";
-import { TRAIT_NAMES } from "../logic/attributes.ts";
+import type { FlagKey, ListKey, RangeKey } from "../logic/filter-players.ts";
+import { activeFilters } from "../logic/filter-changes.ts";
 import { SEASON_STAT_KEYS } from "../logic/season-stats.ts";
 import type { Player } from "../logic/players.ts";
-import type { TraitName } from "../logic/attributes.ts";
 import { POSITION_GROUPS } from "../logic/positions.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import type { TieRule } from "../logic/best-peak.ts";
@@ -16,21 +14,24 @@ import { curveSparklines } from "../logic/curve-sparkline.ts";
 import { facetOptions } from "../logic/facets.ts";
 import type { FacetOption } from "../logic/facets.ts";
 import type { Curves } from "../logic/overall-rating.ts";
-import type { FilterChange, MyClub, ScoutAction, ScoutFilters } from "../logic/scout-state.ts";
+import type { FilterId, ScoutAction, ScoutFilters } from "../logic/scout-state.ts";
 import { styleChoices } from "./curve-sparkline.tsx";
-import { CheckField, ChoiceField, FlagField, RangeField, Section } from "./filter-fields.tsx";
+import { CheckField, ChoiceField, FlagField, RangeField } from "./filter-fields.tsx";
+import { CareerClubFields, OnListField } from "./filter-radio.tsx";
+import type { Change } from "./filter-radio.tsx";
+import { Section } from "./filter-section.tsx";
 import { AttributeRanges } from "./filter-field-groups.tsx";
 import { transferSection } from "./filter-transfer.tsx";
 import { columnEye } from "./column-eye.tsx";
 import type { Eye } from "./column-eye.tsx";
-import { OptionalHelp } from "./field-help.tsx";
 import { codeName } from "./text-code-names.ts";
 import type { CodedKey } from "./text-code-names.ts";
 import type { Choice } from "./filter-fields.tsx";
 import { PortraitSwitches, PotentialSwitch, SigningSwitch } from "./filter-panel-controls.tsx";
 import type { SigningState } from "../logic/signed-list.ts";
-import { SettingsActions } from "./settings-actions.tsx";
 import type { Settings } from "./settings-actions.tsx";
+import type { FilterSet } from "../logic/saved-filters.ts";
+import { FilterSets } from "./filter-sets.tsx";
 import { FIELD_HELP, HELP_TEXT } from "./text-help.ts";
 import { PositionRatingField } from "./position-rating-field.tsx";
 import { RoleFields } from "./role-fields.tsx";
@@ -43,7 +44,7 @@ import {
   rangeLabel,
   TEXT,
 } from "./text.ts";
-import { CLUB_STATUS_LABELS, LIST_MEMBERSHIP_LABELS, MY_CLUB_LABELS } from "./text-choices.ts";
+import { CHARACTER_TRAITS, countIn, PLAY_TRAITS, SECTION_IDS } from "./filter-section-counts.ts";
 
 interface FilterFormProps {
   readonly players: readonly Player[];
@@ -67,108 +68,10 @@ interface FilterFormProps {
   readonly tieOrder: readonly TieRule[];
   /** The switch to values after signing and the state of its list; shown with a career only. */
   readonly signing: SigningState;
+  /** The named filter sets shown under the panel's switches. */
+  readonly sets: readonly FilterSet[];
   readonly dispatch: Dispatch<ScoutAction>;
 }
-
-type Change = (filters: FilterChange) => void;
-
-/** Traits about character and renown; the other traits describe play. */
-const CHARACTER_TRAITS: readonly TraitName[] = [
-  "adaptability",
-  "flexibility",
-  "inflexible",
-  "ambition",
-  "highclubidentification",
-  "lowclubidentification",
-  "hightrainingworkrate",
-  "lowtrainingworkrate",
-  "lowconcentration",
-  "mediadarling",
-  "scandalprone",
-];
-const PLAY_TRAITS = TRAIT_NAMES.filter((trait) => !CHARACTER_TRAITS.includes(trait));
-
-/** "Any" stands for an unset list choice. */
-const LIST_OPTIONS: readonly ("any" | ListMembership)[] = ["any", ...LIST_MEMBERSHIPS];
-
-/** "All" stands for an unset my-club filter. */
-const MY_CLUB_OPTIONS: readonly ("all" | MyClub)[] = ["all", "hide", "only"];
-
-/** One choice of a few, as radio buttons; the group takes its name from the legend's text alone. */
-export const RadioField = <T extends string>(props: {
-  readonly legend: string;
-  readonly help?: string;
-  readonly name: string;
-  readonly options: readonly T[];
-  readonly labels: Readonly<Record<T, string>>;
-  readonly value: T;
-  readonly onChange: (value: T) => void;
-}) => {
-  const legendId = useId();
-  return (
-    <fieldset className="field" aria-labelledby={legendId}>
-      <legend className="field-legend">
-        <span id={legendId}>{props.legend}</span>
-        <OptionalHelp label={props.legend} help={props.help} />
-      </legend>
-      {props.options.map((option) => (
-        <label key={option} className="check">
-          <input
-            type="radio"
-            name={props.name}
-            checked={props.value === option}
-            onChange={() => {
-              props.onChange(option);
-            }}
-          />
-          {props.labels[option]}
-        </label>
-      ))}
-    </fieldset>
-  );
-};
-
-/** Shown with a career: fifa.db has no free agents and no club of the user's. */
-const CareerClubFields = ({ filters, change }: { filters: ScoutFilters; change: Change }) => (
-  <>
-    <RadioField
-      legend={TEXT.clubStatus}
-      help={HELP_TEXT.clubStatus}
-      name="club-status"
-      options={CLUB_STATUSES}
-      labels={CLUB_STATUS_LABELS}
-      value={filters.clubStatus ?? "available"}
-      onChange={(clubStatus) => {
-        change({ clubStatus });
-      }}
-    />
-    <RadioField
-      legend={TEXT.myClub}
-      name="my-club"
-      options={MY_CLUB_OPTIONS}
-      labels={MY_CLUB_LABELS}
-      value={filters.myClub ?? "all"}
-      onChange={(option) => {
-        change({ myClub: option === "all" ? undefined : option });
-      }}
-    />
-  </>
-);
-
-/** The list choice; without a career there is no game shortlist, so only the own list's options. */
-const OnListField = (props: { filters: ScoutFilters; change: Change; career: boolean }) => (
-  <RadioField
-    legend={TEXT.onList}
-    help={HELP_TEXT.onList}
-    name="on-list"
-    options={props.career ? LIST_OPTIONS : LIST_OPTIONS.filter((option) => !needsShortlist(option))}
-    labels={LIST_MEMBERSHIP_LABELS}
-    value={props.filters.onList ?? "any"}
-    onChange={(option) => {
-      props.change({ onList: option === "any" ? undefined : option });
-    }}
-  />
-);
 
 const facetChoices = (options: readonly FacetOption[]): readonly Choice<number>[] =>
   options.map((option) => ({ value: option.id, label: option.name }));
@@ -180,7 +83,7 @@ const codeChoices = (codes: readonly number[], key: CodedKey): readonly Choice<n
 const GROUPED_RANGES: ReadonlySet<RangeKey> = new Set(["price", "wage", "transferWage"]);
 
 /** Builders for one control of each kind, bound to the current filters. */
-const controls = (
+export const controls = (
   filters: ScoutFilters,
   change: Change,
   currency: CurrencyCode | null,
@@ -262,20 +165,10 @@ const peakFields = ({ filters, change, range, tieOrder, dispatch }: Kit) => [
 ];
 
 /** career: without a career there is no game shortlist. */
-const basicSection = (kit: Kit, career: boolean) => {
+const basicSection = (kit: Kit, career: boolean, count: number) => {
   const { filters, change, facets, range, list, positionName } = kit;
   return (
-    <Section title={FILTER_SECTION_LABELS.basic} initiallyOpen>
-      <label className="field">
-        <span>{TEXT.text}</span>
-        <input
-          type="search"
-          value={filters.text ?? ""}
-          onChange={(event) => {
-            change({ text: event.currentTarget.value });
-          }}
-        />
-      </label>
+    <Section title={FILTER_SECTION_LABELS.basic} initiallyOpen count={count}>
       {list(
         "positionGroup",
         POSITION_GROUPS.map((group) => ({ value: group, label: POSITION_GROUP_LABELS[group] })),
@@ -300,10 +193,10 @@ const basicSection = (kit: Kit, career: boolean) => {
  * What the forecast is about, in one place (owner, 2026-11-14): the rating at a position, the potential
  * and the peak, and what drives the development. career: the peak OVR exists only with a career save.
  */
-const developmentSection = (kit: Kit, showPotential: boolean, career: boolean) => {
+const developmentSection = (kit: Kit, showPotential: boolean, career: boolean, count: number) => {
   const { filters, change, facets, range, list, positionName, eye, sparkline } = kit;
   return (
-    <Section title={FILTER_SECTION_LABELS.development} initiallyOpen>
+    <Section title={FILTER_SECTION_LABELS.development} initiallyOpen count={count}>
       <PositionRatingField
         rating={filters.positionRating}
         positionName={positionName}
@@ -321,16 +214,16 @@ const developmentSection = (kit: Kit, showPotential: boolean, career: boolean) =
   );
 };
 
-const physiqueSection = ({ facets, range, list }: Kit) => (
-  <Section title={FILTER_SECTION_LABELS.physique}>
+const physiqueSection = ({ facets, range, list }: Kit, count: number) => (
+  <Section title={FILTER_SECTION_LABELS.physique} count={count}>
     {range("height")}
     {range("weight")}
     {list("bodyType", codeChoices(facets.codes.bodyType, "bodyType"))}
   </Section>
 );
 
-const characterSection = ({ range, flag }: Kit) => (
-  <Section title={FILTER_SECTION_LABELS.character}>
+const characterSection = ({ range, flag }: Kit, count: number) => (
+  <Section title={FILTER_SECTION_LABELS.character} count={count}>
     {CHARACTER_TRAITS.map(flag)}
     {range("internationalReputation")}
     {range("retirementAge")}
@@ -338,8 +231,12 @@ const characterSection = ({ range, flag }: Kit) => (
   </Section>
 );
 
-const clubSection = ({ filters, change, facets, range, list, flag }: Kit, career: boolean) => (
-  <Section title={FILTER_SECTION_LABELS.club}>
+const clubSection = (
+  { filters, change, facets, range, list, flag }: Kit,
+  career: boolean,
+  count: number,
+) => (
+  <Section title={FILTER_SECTION_LABELS.club} count={count}>
     {list("leagueId", facetChoices(facets.leagues))}
     {list("clubId", facetChoices(facets.clubs))}
     {list("nationalityId", facetChoices(facets.nationalities))}
@@ -349,8 +246,8 @@ const clubSection = ({ filters, change, facets, range, list, flag }: Kit, career
   </Section>
 );
 
-const seasonSection = ({ range, ...kit }: Kit, showPotential: boolean) => (
-  <Section title={FILTER_SECTION_LABELS.season}>
+const seasonSection = ({ range, ...kit }: Kit, showPotential: boolean, count: number) => (
+  <Section title={FILTER_SECTION_LABELS.season} count={count}>
     <RoleFields {...kit} showPotential={showPotential} />
     {range("form")}
     {range("morale")}
@@ -361,8 +258,8 @@ const seasonSection = ({ range, ...kit }: Kit, showPotential: boolean) => (
   </Section>
 );
 
-const attributeSection = ({ filters, change, eye }: Kit) => (
-  <Section title={FILTER_SECTION_LABELS.attributes}>
+const attributeSection = ({ filters, change, eye }: Kit, count: number) => (
+  <Section title={FILTER_SECTION_LABELS.attributes} count={count}>
     <AttributeRanges
       ranges={filters.ranges}
       eye={eye}
@@ -372,6 +269,35 @@ const attributeSection = ({ filters, change, eye }: Kit) => (
     />
   </Section>
 );
+
+const FormSections = (props: {
+  readonly kit: Kit;
+  readonly showPotential: boolean;
+  readonly career: boolean;
+  readonly afterSigning: boolean;
+  readonly active: readonly FilterId[];
+}): JSX.Element => {
+  const { kit, showPotential, career, afterSigning, active } = props;
+  return (
+    <>
+      {basicSection(kit, career, countIn(active, SECTION_IDS.basic))}
+      {developmentSection(kit, showPotential, career, countIn(active, SECTION_IDS.development))}
+      {physiqueSection(kit, countIn(active, SECTION_IDS.physique))}
+      {attributeSection(kit, countIn(active, SECTION_IDS.attributes))}
+      <Section
+        title={FILTER_SECTION_LABELS.traits}
+        help={TEXT.traitsNote}
+        count={countIn(active, SECTION_IDS.traits)}
+      >
+        {PLAY_TRAITS.map(kit.flag)}
+      </Section>
+      {characterSection(kit, countIn(active, SECTION_IDS.character))}
+      {clubSection(kit, career, countIn(active, SECTION_IDS.club))}
+      {transferSection(kit, career, afterSigning, countIn(active, SECTION_IDS.transfer))}
+      {career ? seasonSection(kit, showPotential, countIn(active, SECTION_IDS.season)) : null}
+    </>
+  );
+};
 
 export const FilterForm = ({
   players,
@@ -387,6 +313,7 @@ export const FilterForm = ({
   automaticColumns,
   tieOrder,
   signing,
+  sets,
   dispatch,
 }: FilterFormProps): JSX.Element => {
   const facets = useMemo(
@@ -409,25 +336,22 @@ export const FilterForm = ({
     tieOrder,
     dispatch,
   };
+  const career = myTeamId !== null;
   return (
     <form className="filter-form" onSubmit={(event) => event.preventDefault()}>
       <PotentialSwitch shown={showPotential} dispatch={dispatch} />
       <PortraitSwitches settings={settings} dispatch={dispatch} />
-      {myTeamId === null ? null : (
+      {career ? (
         <SigningSwitch signing={signing} showPotential={showPotential} dispatch={dispatch} />
-      )}
-      {basicSection(kit, myTeamId !== null)}
-      {developmentSection(kit, showPotential, myTeamId !== null)}
-      {physiqueSection(kit)}
-      {attributeSection(kit)}
-      <Section title={FILTER_SECTION_LABELS.traits} help={TEXT.traitsNote}>
-        {PLAY_TRAITS.map(kit.flag)}
-      </Section>
-      {characterSection(kit)}
-      {clubSection(kit, myTeamId !== null)}
-      {transferSection(kit, myTeamId !== null, signing.afterSigning === true)}
-      {myTeamId === null ? null : seasonSection(kit, showPotential)}
-      <SettingsActions settings={settings} className="reset-filters" dispatch={dispatch} />
+      ) : null}
+      <FilterSets sets={sets} dispatch={dispatch} />
+      <FormSections
+        kit={kit}
+        showPotential={showPotential}
+        career={career}
+        afterSigning={signing.afterSigning === true}
+        active={activeFilters(filters, myTeamId !== null)}
+      />
     </form>
   );
 };

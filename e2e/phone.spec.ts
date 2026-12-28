@@ -1,13 +1,15 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   centre,
+  chooseColumn,
+  enlargeText,
   expect,
   filterByAttributes,
   loadCareer,
   loadDatabase,
-  openCardEnlarged,
   openFilters,
   PHONE,
+  playerCard,
   scrollLeftOf,
   scrollToEnd,
   showPotential,
@@ -24,6 +26,33 @@ const layoutSettled = async (page: Page) =>
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
   });
+
+/** A phone cell's text without its hidden column label. */
+const cellValue = (cell: Locator): Promise<string> =>
+  cell.evaluate((element) => {
+    const hidden = element.querySelector(".visually-hidden");
+    return [...element.childNodes]
+      .filter((node) => node !== hidden)
+      .map((node) => node.textContent ?? "")
+      .join("");
+  });
+
+/** Sorts the first row by a heading; returns the cell's value under its label and whether it fits. */
+const measuredCell = async (
+  page: Page,
+  row: Locator,
+  heading: string,
+  label: string,
+): Promise<{ readonly text: string; readonly whole: boolean }> => {
+  await page.getByRole("button", { name: new RegExp(`^${heading}`, "u") }).click();
+  const cell = row
+    .locator(".player-row-cell")
+    .filter({ has: page.locator(".visually-hidden", { hasText: label }) });
+  return {
+    text: await cellValue(cell),
+    whole: await cell.evaluate((element) => element.scrollWidth <= element.clientWidth),
+  };
+};
 
 test.describe("phone", () => {
   test.use(PHONE);
@@ -44,22 +73,20 @@ test.describe("phone", () => {
 
   test("filters in a full-screen dialog and opens a card", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
-    const dialog = page.getByRole("dialog", { name: "Filtry" });
-    await dialog.getByRole("checkbox", { name: "Napastnik" }).check();
+    const dialog = await openFilters(page);
+    await dialog.getByRole("button", { name: "Napastnik", exact: true }).click();
     // The reset button stays at the bottom of the long panel, in reach without scrolling.
     await expect(dialog.getByRole("button", { name: "Resetuj" })).toBeInViewport();
     await dialog.getByRole("button", { name: "Zamknij" }).click();
     await expect(page.getByRole("button", { name: "Filtry (1)" })).toBeFocused();
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const card = playerCard(page, "Paweł Brożek");
     await expect(card).toBeVisible();
-    // A tap inside keeps the card; a tap on the backdrop beside it closes it, as a click does.
+    // A tap inside keeps the card; the back button named after the view closes it.
     await card.getByRole("heading", { name: "Paweł Brożek" }).tap();
     await expect(card).toBeVisible();
-    const box = await card.boundingBox();
-    await page.touchscreen.tap(Math.max(1, (box?.x ?? 8) / 2), 420);
-    await expect(card).toBeHidden();
+    await card.getByRole("button", { name: "Zawodnicy" }).tap();
+    await expect(card).toHaveCount(0);
   });
 
   test("labels the numbers above the rows, each over its column", async ({ page }) => {
@@ -101,33 +128,33 @@ test.describe("phone list with filters", () => {
 
   test("folds the active filter chips into one line", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
-    await page
-      .getByRole("dialog", { name: "Filtry" })
-      .getByRole("checkbox", { name: "Napastnik" })
-      .check();
-    await page.getByRole("button", { name: "Zamknij" }).click();
+    const dialog = await openFilters(page);
+    await dialog.getByRole("button", { name: "Napastnik", exact: true }).click();
+    await dialog.getByRole("button", { name: "Zamknij" }).click();
     const chip = page.getByRole("button", { name: /^Usuń filtr: /u });
     await expect(chip).toBeHidden();
     await page.getByText("Aktywne filtry (1)").click();
     await expect(chip).toBeVisible();
-    // With more chips the actions wrap below them, and "Cofnij" keeps the margin of the line above it
-    // (owner, 2026-11-05).
+    // With more chips the fold stays open and every chip stays on the screen.
     await page.getByRole("button", { name: /^Filtry/u }).click();
-    const dialog = page.getByRole("dialog", { name: "Filtry" });
-    await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill("a");
-    await dialog.getByRole("checkbox", { name: "Bramkarz" }).check();
+    await dialog.getByRole("group", { name: "Wiek", exact: true }).getByLabel("do").fill("25");
     await page.getByRole("button", { name: "Zamknij" }).click();
-    // The fold stays open.
     await expect(chip).toHaveCount(2);
     await expect(chip.first()).toBeVisible();
-    const [undo, summary] = await Promise.all([
-      page.locator(".chips-bar").getByRole("button", { name: "Cofnij" }).boundingBox(),
-      page.getByText("Aktywne filtry (2)").boundingBox(),
-    ]);
-    expect(undo?.y ?? 0).toBeGreaterThan((summary?.y ?? 0) + (summary?.height ?? 0));
-    expect(undo?.x).toBe(summary?.x);
-    expect(undo?.x ?? 0).toBeGreaterThanOrEqual(16);
+    await expect(chip.nth(1)).toBeVisible();
+    const boxes = await chip.evaluateAll((buttons) => {
+      const found = [];
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        found.push({ left: box.left, right: box.right, top: box.top });
+      }
+      return found;
+    });
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(16);
+      expect(box.right).toBeLessThanOrEqual(390);
+    }
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
   });
 
   test("keeps an attribute's field while its value is retyped after the dialog reopens", async ({
@@ -177,24 +204,22 @@ test.describe("phone columns", () => {
     ]);
     // More than fits: the list scrolls sideways, the labels with it, and the name stays at the left.
     const list = page.locator(".scroll");
+    const nameLeft = async () =>
+      page
+        .locator(".player-row-name")
+        .first()
+        .evaluate((name) => name.getBoundingClientRect().x);
+    const before = await nameLeft();
     await list.evaluate(scrollToEnd);
     const scrolled = await list.evaluate(scrollLeftOf);
     expect(scrolled).toBeGreaterThan(0);
     const header = page.locator(".player-rows-header");
     await expect.poll(async () => header.evaluate(scrollLeftOf)).toBe(scrolled);
-    const name = await page.locator(".player-row-name").first().boundingBox();
-    expect(name?.x ?? Number.NaN).toBeLessThan(20);
+    expect(await nameLeft()).toBe(before);
     const lastCell = page.locator(".player-row").first().locator(".player-row-cell").last();
     await expect(lastCell).toBeInViewport();
   });
 });
-
-/** Runs in the page before its scripts: the root font at 32 px, as a browser's larger text sets it. */
-const enlargeText = () => {
-  document.addEventListener("DOMContentLoaded", () => {
-    document.documentElement.style.fontSize = "32px";
-  });
-};
 
 test.describe("enlarged text", () => {
   test.use(PHONE);
@@ -210,62 +235,25 @@ test.describe("enlarged text", () => {
     });
     const row = page.locator(".player-row").first();
     const name = await row.locator(".player-row-text").boundingBox();
-    expect(name?.width ?? Number.NaN).toBeLessThanOrEqual(320 * 0.45 + 1);
+    // The pinned first column narrows to 60 % of the narrow screen.
+    expect(name?.width ?? Number.NaN).toBeLessThanOrEqual(320 * 0.6 + 1);
     await page.locator(".scroll").evaluate(scrollToEnd);
     await expect(row.locator(".player-row-cell").last()).toBeInViewport();
   });
 
-  // A row is 4rem: with a 32 px root font the list must place rows by 128 px, not the 64 px of the default.
+  // A row is 3.625rem: with a 32 px root font the list must place rows by 116 px, not the 58 px of the default.
   test("places the rows by their height when the text is enlarged", async ({ page }) => {
     await page.addInitScript(enlargeText);
     await page.setViewportSize({ width: 390, height: 1600 });
     await loadDatabase(page);
     const list = page.locator(".scroll");
     await list.evaluate((element) => {
-      element.scrollTo(0, 128 * 20);
+      element.scrollTo(0, 116 * 20);
     });
     const row = page.locator('.player-rows li[aria-posinset="21"]');
     await expect(row).toBeInViewport();
     const [rowBox, listBox] = await Promise.all([row.boundingBox(), list.boundingBox()]);
     expect(Math.abs((rowBox?.y ?? Number.NaN) - (listBox?.y ?? Number.NaN))).toBeLessThan(4);
-  });
-
-  // On the narrowest phone with enlarged text a dialog wraps its title, buttons and facts instead of
-  // scrolling sideways: there the focused "Zamknij" scrolled the chart's title and plot out of view.
-  test("keeps the card and its chart without a sideways scroll", async ({ page }) => {
-    await openCardEnlarged(page);
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
-    const sideways = () =>
-      page
-        .locator("dialog[open]")
-        .last()
-        .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
-    await expect(card).toBeVisible();
-    expect(await sideways()).toBe(0);
-    await card.getByRole("button", { name: /^Pokaż krzywą rozwoju: /u }).click();
-    const chart = page.getByRole("dialog", { name: /^Krzywa rozwoju: /u });
-    await expect(chart.locator(".chart-plot > svg")).toBeVisible();
-    expect(await sideways()).toBe(0);
-  });
-});
-
-test.describe("open dialog", () => {
-  test.use(PHONE);
-
-  // A swipe that reaches the end of a dialog must not move the list behind it.
-  // iOS Safari also drags the whole page (its overscroll bounce), so the document is locked too.
-  test("locks the list and the page while a dialog is open", async ({ page }) => {
-    await loadDatabase(page);
-    const [list, root] = [page.locator(".scroll"), page.locator("html")];
-    await expect(list).toHaveCSS("overflow-y", "auto");
-    await page.locator(".player-row").first().click();
-    const card = page.getByRole("dialog");
-    await expect(list).toHaveCSS("overflow-y", "hidden");
-    await expect(root).toHaveCSS("overflow-y", "hidden");
-    // WebKit in Playwright does not report overscroll-behavior, so the dialog's containment is not checked.
-    await card.getByRole("button", { name: "Zamknij" }).click();
-    await expect(list).toHaveCSS("overflow-y", "auto");
-    await expect(root).toHaveCSS("overflow-y", "visible");
   });
 });
 
@@ -275,17 +263,22 @@ test.describe("career prices on a phone", () => {
   // A price runs to millions, wider than its label: the column fits the longest amount in full.
   test("shows whole prices and wages in their columns", async ({ page }) => {
     await loadCareer(page);
-    // The most expensive player first: his amount is the longest.
-    const showsWhole = async (sortBy: string, amount: RegExp) => {
-      await page.getByLabel("Sortuj według").selectOption({ label: sortBy });
-      const cell = page.locator(".player-row").first().locator(".player-row-cell").last();
-      await expect(cell).toHaveText(amount);
-      expect(await cell.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-        true,
-      );
-    };
-    await showsWhole("Cena", /\d\u00a0\d{3}\u00a0\d{3}$/u);
-    await showsWhole("Zarobki rynkowe (szacunkowe)", /\d\u00a0\d{3}$/u);
+    // The displayed columns come from the "Kolumny" panel; each heading sorts, high first.
+    await chooseColumn(page, "Cena (€)");
+    await chooseColumn(page, "Zarobki rynkowe (szacunkowe) (€)");
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    const row = page.locator(".player-row").first();
+    const price = await measuredCell(page, row, "Cena\\s\\(€\\)", "Cena (€)");
+    expect(price.text).toMatch(/^\d{1,3}\u00a0\d{3}\u00a0\d{3}$/u);
+    expect(price.whole).toBe(true);
+    const wage = await measuredCell(
+      page,
+      row,
+      "Zarobki rynkowe",
+      "Zarobki rynkowe (szacunkowe) (€)",
+    );
+    expect(wage.text).toMatch(/^\d{1,3}\u00a0\d{3}$/u);
+    expect(wage.whole).toBe(true);
   });
 
   // Prices run to nine digits: the fields group them as they are typed and give them the row.
@@ -341,14 +334,14 @@ test.describe("phone edge fade", () => {
     await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling", "Wytrzymałość");
     const frame = page.locator(".phone-list");
     await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(24);
+    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
     await page.locator(".scroll").evaluate((list) => {
       const edge = list.getBoundingClientRect().left + list.clientWidth;
       const label = list.closest(".phone-list")?.querySelectorAll(".column-label")[3];
       if (label !== undefined) list.scrollBy(label.getBoundingClientRect().right - (edge - 4), 0);
     });
     await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(24);
+    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
     await page.locator(".scroll").evaluate(scrollToEnd);
     await expect(frame).not.toHaveAttribute("data-more");
   });
@@ -367,8 +360,8 @@ test.describe("phone edge fade", () => {
       page.locator(".player-row-text").first().boundingBox(),
       page.locator(".player-row-cell").first().boundingBox(),
     ]);
-    // The name reaches the gap before the first number column.
+    // The pinned first column ends where the first number column begins.
     const gap = (first?.x ?? 0) - (name?.x ?? 0) - (name?.width ?? 0);
-    expect(gap).toBeCloseTo(8, 0);
+    expect(gap).toBeCloseTo(0, 0);
   });
 });

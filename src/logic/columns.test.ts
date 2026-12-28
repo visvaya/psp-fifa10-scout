@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { effectiveColumns, isKeyAvailable, tableColumns } from "./columns.ts";
+import type { ColumnPreference } from "./column-preference.ts";
 import { phoneColumns } from "./phone-columns.ts";
+import type { SortKey } from "./sort-players.ts";
 
+const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
 const TABLE = {
   ratingCode: null,
   showPotential: false,
@@ -9,7 +12,6 @@ const TABLE = {
   priced: false,
   projected: false,
 } as const;
-const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
 const PLAIN = {
   showPotential: false,
   ratingCode: null,
@@ -18,26 +20,18 @@ const PLAIN = {
 } as const;
 
 describe("tableColumns", () => {
-  it("lists the lead columns, OVR, the details and the standard attributes", () => {
+  it("lists the columns of the design order: name, position, age, OVR, club and country", () => {
     expect(tableColumns(TABLE)).toEqual([
       "name",
-      "age",
       "positionCode",
+      "age",
       "overall",
       "clubName",
-      "leagueName",
       "nationalityName",
-      "contractEndYear",
-      "sprintspeed",
-      "dribbling",
-      "shortpassing",
-      "finishing",
-      "tackling",
-      "reactions",
     ]);
   });
 
-  it("adds the position rating, potential and peaks, ranged attributes first, and the price", () => {
+  it("adds the position rating after OVR, the potential and peak, ranged attributes and the price", () => {
     const columns = tableColumns({
       ratingCode: 5,
       showPotential: true,
@@ -45,22 +39,21 @@ describe("tableColumns", () => {
       priced: true,
       projected: true,
     });
-    expect(columns.slice(0, 12)).toEqual([
+    expect(columns).toEqual([
       "name",
-      "age",
       "positionCode",
+      "age",
       "overall",
       "positionRating",
       "ratingGain",
-      "positionPeak",
       "potential",
       "peak",
+      "positionPeak",
       "dribbling",
+      "price",
       "clubName",
-      "leagueName",
+      "nationalityName",
     ]);
-    expect(columns).toContain("price");
-    expect(columns.filter((column) => column === "dribbling")).toHaveLength(1);
   });
 
   it("shows the peak at a position only with a position, the potential shown and a career", () => {
@@ -69,6 +62,8 @@ describe("tableColumns", () => {
     expect(tableColumns({ ...all, ratingCode: null })).not.toContain("positionPeak");
     expect(tableColumns({ ...all, showPotential: false })).not.toContain("positionPeak");
     expect(tableColumns({ ...all, projected: false })).not.toContain("positionPeak");
+    expect(tableColumns({ ...all, showPotential: false })).not.toContain("peak");
+    expect(tableColumns({ ...all, projected: false })).not.toContain("peak");
   });
 });
 
@@ -88,7 +83,7 @@ describe("effectiveColumns", () => {
     expect(columns).not.toContain("dribbling");
     // Shown ones follow the automatic columns, in the order they were turned on.
     expect(columns.slice(-2)).toEqual(["height", "weight"]);
-    expect(columns).toContain("sprintspeed");
+    expect(columns).toContain("clubName");
   });
 
   it("does the same for the phone rows, which never carry the name", () => {
@@ -133,6 +128,42 @@ describe("effectiveColumns", () => {
       "price",
       "form",
     ]);
+  });
+});
+
+describe("phone columns sorted by one of them", () => {
+  const CAREER_PLAIN = { ...PLAIN, career: true };
+  const sorted = (sortKey: SortKey, columns?: ColumnPreference) =>
+    effectiveColumns(
+      phoneColumns({
+        ...PHONE,
+        showPotential: false,
+        sortKey,
+        ...(columns === undefined ? {} : { columns }),
+      }),
+      columns,
+      CAREER_PLAIN,
+    );
+
+  it("keeps the chosen columns in the same order whichever of them sorts", () => {
+    const chosen = { price: "shown", wage: "shown" } as const;
+    expect(sorted("price", chosen)).toEqual(["overall", "price", "wage"]);
+    expect(sorted("wage", chosen)).toEqual(["overall", "price", "wage"]);
+  });
+
+  it("keeps the column the user ticked after another column sorts", () => {
+    expect(sorted("price", { price: "shown" })).toEqual(["overall", "price"]);
+    expect(sorted("wage", { price: "shown" })).toEqual(["overall", "wage", "price"]);
+  });
+
+  it("adds a sorted column without a choice to the automatic ones, as from Sortuj or restored", () => {
+    expect(sorted("price")).toEqual(["overall", "price"]);
+    expect(sorted("price", {})).toEqual(["overall", "price"]);
+    expect(sorted("wage", { price: "shown" })).toEqual(["overall", "wage", "price"]);
+  });
+
+  it("leaves out a sorted column the user hid", () => {
+    expect(sorted("price", { price: "hidden" })).toEqual(["overall"]);
   });
 });
 

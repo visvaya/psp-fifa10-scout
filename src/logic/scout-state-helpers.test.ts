@@ -28,6 +28,18 @@ describe("activeFilters", () => {
     expect(activeFilters({ clubStatus: "with-club" })).toEqual(["clubStatus"]);
     expect(activeFilters({ clubStatus: "unavailable", onList: undefined })).toEqual(["clubStatus"]);
   });
+
+  it("leaves out the filters that need a career when there is none", () => {
+    const filters = {
+      text: "a",
+      ranges: { price: { min: 1 }, age: { max: 25 } },
+      flags: { transferListed: true },
+      lists: { role: [1093], leagueId: [1] },
+      myClub: "hide" as const,
+    };
+    expect(activeFilters(filters, false)).toEqual(["text", "ranges.age", "lists.leagueId"]);
+    expect(activeFilters(filters)).toHaveLength(7);
+  });
 });
 
 // Strict equality: a key left with an undefined value would linger in state and storage.
