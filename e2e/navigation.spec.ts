@@ -115,6 +115,17 @@ for (const [name, options] of NAVIGATION_VIEWPORTS) {
   test.describe(`navigation, ${name}`, () => {
     test.use(options);
 
+    test("draws a white focus ring inside the green heads", async ({ page }) => {
+      await loadDatabase(page);
+      const head = page.locator(".players thead button, .player-rows-header button").nth(1);
+      await head.focus();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      await expect(head).toBeFocused();
+      await expect(head).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+      await expect(head).toHaveCSS("outline-offset", "-3px");
+    });
+
     test("keeps the focus in the list when a font loads late", async ({ page }) => {
       await loadDatabase(page);
       const player = page.locator(".scroll [data-player-id]").first();

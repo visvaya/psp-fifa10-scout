@@ -12,8 +12,9 @@ export interface WidthInput<Row, Column> {
    * before a name, or 0.
    */
   readonly besidePx: (column: Column, row: Row) => number;
-  /** Pixel widths of a cell text and of a header label in their fonts. */
+  /** Pixel widths of a cell text, of one in the first column and of a header label in their fonts. */
   readonly measureText: (text: string) => number;
+  readonly measureFirst: (text: string) => number;
   readonly measureLabel: (text: string) => number;
   /** Header padding and sort mark; cell padding. */
   readonly labelExtraPx: number;
@@ -26,12 +27,13 @@ export interface WidthInput<Row, Column> {
 /** Each column's width in whole pixels: its widest value or its label, whichever is wider. */
 export const columnWidths = <Row, Column>(input: WidthInput<Row, Column>): readonly number[] =>
   input.columns.map((column, index) => {
+    const measure = index === 0 ? input.measureFirst : input.measureText;
     // Each text measured once, however many rows share it.
     const measured = new Map<string | null, number>();
     const widthOf = (value: string | null): number => {
       const known = measured.get(value);
       if (known !== undefined) return known;
-      const width = value === null ? input.ratingPx : input.measureText(value);
+      const width = value === null ? input.ratingPx : measure(value);
       measured.set(value, width);
       return width;
     };

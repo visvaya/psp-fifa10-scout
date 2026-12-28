@@ -199,6 +199,14 @@ h3 {
   outline-offset: 2px;
 }
 
+/* On the green the focus ring is white. */
+.topbar,
+.players thead,
+.player-rows-header,
+.pitch:not(.pitch-plain) {
+  --focus-ring: 3px solid var(--color-accent-ink);
+}
+
 /* The full name of a shortened phone row stays for screen readers, as its short form is hidden from them. */
 .visually-hidden {
   position: absolute;

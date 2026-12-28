@@ -186,6 +186,10 @@ test.describe("the card's focus and window changes", () => {
     await expect(card).toBeVisible();
     await expect(heading).not.toBeFocused();
     await expect(row).toBeFocused();
+    // In a narrow window the card covers the row, so the focus moves into the card.
+    await page.setViewportSize(PHONE.viewport);
+    await expect(heading).toBeFocused();
+    await page.setViewportSize(WIDE.viewport);
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
     await expect(row).toBeFocused();
@@ -321,5 +325,41 @@ test.describe("the open card on a phone", () => {
     await expect(card).toHaveCount(0);
     await expect(main).toHaveJSProperty("inert", false);
     expect(await list.evaluate((element) => element.scrollTop)).toBe(place);
+  });
+});
+
+/** From now on the second player opens right after a layer's step back is asked for, before it arrives. */
+const openSecondBeforeStepBack = () => {
+  const back = history.back.bind(history);
+  window.addEventListener(
+    "popstate",
+    () => {
+      document.body.setAttribute("data-went-back", "");
+    },
+    true,
+  );
+  history.back = () => {
+    back();
+    document.querySelectorAll<HTMLElement>(".phone-list [data-player-id]")[1]?.click();
+  };
+};
+
+test.describe("two cards in a row on a phone", () => {
+  test.use(PHONE);
+
+  // Closing a card takes its history entry back a moment later: a card opened by then stays.
+  test("keeps a card opened right after another one was closed", async ({ page }) => {
+    await loadDatabase(page);
+    await page.locator(".phone-list [data-player-id]").first().tap();
+    const heading = playerCard(page).getByRole("heading", { level: 2 });
+    const first = await heading.innerText();
+    await page.evaluate(openSecondBeforeStepBack);
+    await playerCard(page).getByRole("button", { name: "Zawodnicy" }).tap();
+    await expect(page.locator("body")).toHaveAttribute("data-went-back", "");
+    await expect(heading).toBeVisible();
+    await expect(heading).not.toHaveText(first);
+    // The user's own back still closes it.
+    await page.goBack();
+    await expect(heading).toHaveCount(0);
   });
 });

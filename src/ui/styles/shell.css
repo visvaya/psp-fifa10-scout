@@ -71,9 +71,8 @@
   font-weight: 800;
 }
 
-/* White on green, the focus ring too; the bar's check keeps its usual button. */
+/* White on green; the bar's check keeps its usual button. */
 .topbar > .button {
-  --focus-ring: 3px solid var(--color-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -183,7 +182,6 @@
 }
 
 .nav > button {
-  --focus-ring: 3px solid var(--color-accent-ink);
   min-height: 2.5rem;
   padding: 0.625rem 0.875rem;
   border: 0;

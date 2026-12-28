@@ -6,7 +6,13 @@ import { textMeasure } from "./text-width.ts";
 
 type Metrics = Pick<
   WidthInput<unknown, unknown>,
-  "measureText" | "measureLabel" | "labelExtraPx" | "firstLabelExtraPx" | "cellExtraPx" | "ratingPx"
+  | "measureText"
+  | "measureFirst"
+  | "measureLabel"
+  | "labelExtraPx"
+  | "firstLabelExtraPx"
+  | "cellExtraPx"
+  | "ratingPx"
 >;
 
 const px = (value: string): number => Number.parseFloat(value) || 0;
@@ -26,20 +32,24 @@ const paddingOf = (element: Element): number => {
  * drawn without a rating column has no rating to measure, and gives it no width.
  */
 const readMetrics = (table: HTMLTableElement): Metrics | null => {
-  const [other, first, label, mark, cell, rating] = [
+  const [other, first, label, mark, cell, name, rating] = [
     "thead th:not(:first-child)",
     "thead th:first-child",
     ".sort-button",
     ".sort",
     "tbody tr[aria-rowindex] td",
+    "tbody .who-name",
     ".rating",
   ].map((selector) => table.querySelector(selector));
   const header = other ?? first;
-  if (!header || !first || !label || !mark || !cell) return null;
-  const [measureText, measureLabel] = [textMeasure(fontOf(cell)), textMeasure(fontOf(label))];
-  if (measureText === null || measureLabel === null) return null;
+  if (!header || !first || !label || !mark || !cell || !name) return null;
+  const measureText = textMeasure(fontOf(cell));
+  const measureFirst = textMeasure(fontOf(name));
+  const measureLabel = textMeasure(fontOf(label));
+  if (measureText === null || measureFirst === null || measureLabel === null) return null;
   return {
     measureText,
+    measureFirst,
     measureLabel,
     labelExtraPx: paddingOf(header) + mark.getBoundingClientRect().width,
     // The first head starts its label past the marks of the rows' name column.

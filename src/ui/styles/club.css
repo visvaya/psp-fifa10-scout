@@ -86,10 +86,6 @@
   cursor: pointer;
 }
 
-.pitch:not(.pitch-plain) button {
-  --focus-ring: 3px solid var(--color-accent-ink);
-}
-
 .pitch .face {
   width: 3.125rem;
   height: 2.75rem;

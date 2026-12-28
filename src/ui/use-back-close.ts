@@ -8,6 +8,19 @@ export const dropStaleLayer = (): void => {
   if (typeof state === "object" && state !== null && "layerOpen" in state) history.back();
 };
 
+const stopHere = (event: Event): void => {
+  event.stopImmediatePropagation();
+};
+
+/**
+ * Gives a closed layer's entry back. The step back arrives later, maybe with another layer open by then:
+ * its popstate stops here, before that layer takes it for the user's.
+ */
+const giveEntryBack = (): void => {
+  window.addEventListener("popstate", stopHere, { capture: true, once: true });
+  history.back();
+};
+
 /**
  * useBackClose(open, close): while `open`, a popstate dispatches `close`; closing by a button or any
  * other change of `open` gives the pushed history entry back.
@@ -37,7 +50,7 @@ export const useBackClose = (open: boolean, close: () => void): void => {
       leaving.current = window.setTimeout(() => {
         if (!pushed.current) return;
         pushed.current = false;
-        history.back();
+        giveEntryBack();
       });
     };
   }, [open]);

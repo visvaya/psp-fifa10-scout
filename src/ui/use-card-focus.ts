@@ -1,4 +1,5 @@
-// Opening the player card moves the keyboard to its heading only from the keyboard or on a phone;
+// Opening the player card moves the keyboard to its heading only from the keyboard or on a phone, as does
+// a window made so narrow that the open card covers the view;
 // closing returns the keyboard to the row, when focus was not moved elsewhere meanwhile.
 import { useEffect, useRef } from "react";
 
@@ -34,4 +35,8 @@ export const useCardFocus = (openPlayerId: number | null, wide: boolean): void =
       if (active === null || active === document.body) cardOpener(previous)?.focus();
     }
   });
+  useEffect(() => {
+    if (wide || openPlayerId === null || document.activeElement?.closest(".card")) return;
+    document.getElementById("card-title")?.focus();
+  }, [openPlayerId, wide]);
 };
