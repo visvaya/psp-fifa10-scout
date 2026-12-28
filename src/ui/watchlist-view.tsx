@@ -22,16 +22,21 @@ import { WATCHLIST_TEXT } from "./text-watchlist.ts";
 
 const LISTS = ["tool", "game"] as const;
 
-/** The player's position, age, club crest and club under his name. */
+/** Under the player's name: his position and age, then his club with its crest. */
 const PlayerLine = ({ player }: { readonly player: Player }): JSX.Element => (
-  <div className="item-sub">
-    <PositionName code={player.positionCode} name={player.positionName} />
-    <span>{TEXT.years(player.age)}</span> <GameImage image={crestOf(player.clubId)} />
-    <span className="cut">{clubText(player)}</span>
-  </div>
+  <>
+    <div className="item-sub">
+      <PositionName code={player.positionCode} name={player.positionName} />
+      <span>{TEXT.years(player.age)}</span>
+    </div>
+    <div className="item-sub">
+      <GameImage image={crestOf(player.clubId)} />
+      <span className="cut">{clubText(player)}</span>
+    </div>
+  </>
 );
 
-/** The OVR badge, and with the potential shown the peak under it when it is above the OVR. */
+/** The OVR, and with the potential shown the peak, each under its label. */
 const Ratings = ({
   player,
   showPotential,
@@ -40,13 +45,13 @@ const Ratings = ({
   readonly showPotential: boolean;
 }): JSX.Element => (
   <span className="item-badges">
-    <span className="visually-hidden">{TEXT.columns.overall}</span>
+    <span className="card-line-label">{TEXT.columns.overall}</span>
     <AttributeValue value={player.overall} />
-    {showPotential && player.peak !== null && player.peak > player.overall ? (
-      <span>
-        <span className="card-line-label">{TEXT.columns.peak}</span>{" "}
+    {showPotential && player.peak !== null ? (
+      <>
+        <span className="card-line-label">{TEXT.columns.peak}</span>
         <AttributeValue value={player.peak} />
-      </span>
+      </>
     ) : null}
   </span>
 );

@@ -39,7 +39,7 @@ const NoteField = ({
       }}
     />
     {note === undefined ? null : (
-      <time className="note-date" dateTime={note.changedAt}>
+      <time className="card-line-label" dateTime={note.changedAt}>
         {NOTES_TEXT.changed(note.changedAt)}
       </time>
     )}

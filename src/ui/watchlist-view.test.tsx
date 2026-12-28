@@ -39,24 +39,25 @@ describe("the wish list view", () => {
     expect(html).toContain("Jan Piłkarz");
     expect(html).toContain('<span class="position position-attack">RS</span>');
     expect(html).toContain("24");
-    expect(html).toContain("Wisła Kraków");
+    // The club has a line of its own under the position and age.
+    expect(html).toMatch(/24[^<]*<\/span><\/div><div class="item-sub">.*Wisła Kraków/u);
     expect(html).toContain('<span class="rating rating-good">74</span>');
     expect(html).not.toContain("Usuń z twojej listy");
     expect(html).not.toContain("Pokaż listę");
     expect(html).not.toContain("Szczyt");
   });
 
-  it("shows the labelled peak above the OVR with the potential, and marks the open player", () => {
+  it("shows the peak after the OVR with the potential, each under its label, and marks the open player", () => {
     const html = render({ showPotential: true, openPlayerId: 1 });
     expect(html).toContain(">Szczyt</span>");
     expect(html).toContain('<span class="rating rating-high">80</span>');
     expect(html).toContain('class="item item-open"');
   });
 
-  it("leaves out a peak that is not above the OVR", () => {
+  it("shows a peak equal to the OVR too", () => {
     const html = render({ showPotential: true, players: [{ ...PLAYER, peak: PLAYER.overall }] });
-    expect(html).toContain('<span class="rating rating-good">74</span>');
-    expect(html).not.toContain("Szczyt");
+    expect(html.match(/<span class="rating rating-good">74<\/span>/gu)).toHaveLength(2);
+    expect(html).toContain(">Szczyt</span>");
   });
 
   it("keeps the stored id of a player the database lacks and still removes him", () => {

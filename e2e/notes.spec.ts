@@ -84,7 +84,7 @@ test.describe("notes on players", () => {
     await expect(clear).toHaveCount(0);
     const note = await addNote(card);
     await note.fill(NOTE);
-    await expect(card.locator(".note .note-date")).toHaveText(
+    await expect(card.locator(".note time")).toHaveText(
       /^zmieniona \d{1,2} \S+ \d{4}, \d{2}:\d{2}:\d{2}$/u,
     );
     await clear.click();

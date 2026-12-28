@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  enlargeText,
   expect,
   expectCount,
   expectNoAxeViolations,
@@ -152,6 +153,21 @@ test.describe("own watchlist in the table", () => {
   });
 });
 
+/** Where a wish list row has the name, the labels and the values, and the row's right edge. */
+const rowPlaces = (row: Element) => {
+  const placesOf = (selector: string) =>
+    [...row.querySelectorAll(selector)].map((part) => {
+      const { left, right, top, bottom } = part.getBoundingClientRect();
+      return { left, right, top, bottom };
+    });
+  return {
+    right: row.getBoundingClientRect().right,
+    main: placesOf(".item-main"),
+    labels: placesOf(".card-line-label"),
+    values: placesOf(".rating"),
+  };
+};
+
 /** Opens the wish list view from the navigation. */
 const openWishLists = async (page: Page) => {
   await openView(page, "Lista życzeń");
@@ -245,8 +261,10 @@ test.describe("wish list view on a phone", () => {
     await expectNoAxeViolations(page);
   });
 
-  // Messi's peak in the synthetic career equals his OVR, so a second badge would repeat it.
-  test("leaves out a peak equal to the OVR when the potential is shown", async ({ page }) => {
+  // Messi's peak in the synthetic career equals his OVR; the row shows both, each under its label.
+  test("shows the peak under the OVR, or beside it on a wide screen, when the potential is shown", async ({
+    page,
+  }) => {
     await loadCareer(page);
     await showPotential(page);
     const lists = await openWishLists(page);
@@ -254,8 +272,15 @@ test.describe("wish list view on a phone", () => {
     const row = lists.getByRole("listitem");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Lionel Messi");
-    await expect(row.locator(".rating")).toHaveCount(1);
-    await expect(row).not.toContainText("Szczyt");
+    await expect(row.locator(".rating")).toHaveCount(2);
+    const phone = await row.evaluate(rowPlaces);
+    expect(phone.values[1]?.top).toBeGreaterThan(phone.values[0]?.bottom ?? Infinity);
+    expect(phone.labels[1]?.bottom).toBeLessThanOrEqual(phone.values[1]?.top ?? 0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const wide = await row.evaluate(rowPlaces);
+    expect(wide.values[1]?.top).toBe(wide.values[0]?.top);
+    expect(wide.values[1]?.left).toBeGreaterThan(wide.values[0]?.right ?? Infinity);
+    await page.setViewportSize({ width: 320, height: 844 });
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
   });
@@ -290,5 +315,23 @@ test.describe("wish list view on a phone, a player of another database", () => {
     await expect(lists.getByRole("listitem")).toHaveCount(0);
     await expect(lists.getByText("Twoja lista w narzędziu jest pusta")).toBeFocused();
     await expectStored(page, "watchlist", { schemaVersion: 2, value: [] });
+  });
+});
+
+test.describe("wish list view on a phone, enlarged text", () => {
+  test.use(PHONE);
+
+  // With no room beside the name the values go under it instead of over it.
+  test("keeps the values off the name and inside the row", async ({ page }) => {
+    await page.addInitScript(enlargeText);
+    await loadCareer(page);
+    await showPotential(page);
+    const lists = await openWishLists(page);
+    await lists.getByRole("button", { name: "w grze" }).click();
+    await page.setViewportSize({ width: 320, height: 844 });
+    const { right, main, values } = await lists.getByRole("listitem").evaluate(rowPlaces);
+    expect(values).toHaveLength(2);
+    expect(values[0]?.top).toBeGreaterThanOrEqual(main[0]?.bottom ?? Infinity);
+    expect(values[1]?.right).toBeLessThanOrEqual(right);
   });
 });
