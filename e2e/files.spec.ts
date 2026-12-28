@@ -96,7 +96,9 @@ test.describe("first run", () => {
     page,
   }) => {
     await page.goto("/");
-    await expect(page.locator("#game-file")).toBeEnabled();
+    // It enters the tab order before the inputs once the worker registers: between two presses of Tab
+    // it would take the focus.
+    await expect(page.getByRole("button", { name: "Sprawdź aktualizacje" })).toBeVisible();
     await expectLabelFocus(page, "game-file");
     await expectLabelFocus(page, "save-file");
   });
