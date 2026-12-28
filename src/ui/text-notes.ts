@@ -12,6 +12,7 @@ export const NOTES_TEXT = {
   title: "Notatki",
   /** The card's section and the name of its field; "?" says that a note does not add to the list. */
   cardTitle: "Twoja notatka",
+  add: "Dodaj notatkę",
   clearQuestion: "Wyczyścić notatkę?",
   clear: "Wyczyść",
   empty: pl`Nie masz jeszcze notatek. Notatkę dodasz na karcie zawodnika.`,

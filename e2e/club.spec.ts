@@ -10,6 +10,7 @@ import {
   firstCellOf,
   openView,
   pickGame,
+  playerCard,
   test,
   viewRegion,
   WIDE,
@@ -121,7 +122,7 @@ test.describe("club view", () => {
     await expect(player).toHaveCSS("outline-color", "rgb(255, 255, 255)");
     const name = (await player.locator(".visually-hidden").innerText()).trim();
     await player.click();
-    const card = page.getByRole("dialog", { name });
+    const card = playerCard(page, name);
     await expect(card).toBeVisible();
     await expect(club.locator(".pitch-open [data-player-id]")).toHaveCount(1);
     await page.keyboard.press("Escape");

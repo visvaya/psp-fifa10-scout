@@ -4,20 +4,18 @@ import { SEASON_STAT_KEYS } from "../logic/season-stats.ts";
 import type { Player } from "../logic/players.ts";
 import { Facts, yesNo } from "./facts.tsx";
 import type { Fact } from "./facts.tsx";
-import { HelpHeading } from "./field-help.tsx";
 import {
   FLAG_LABELS,
   formatNumber,
   formatRating,
   LIST_LABELS,
   RANGE_LABELS,
-  TEXT,
   count as countWords,
 } from "./text.ts";
 import { bestElevenText } from "./chip-text.ts";
 import { SQUAD_STATE_LABELS } from "./text-choices.ts";
 import { LEVEL_UP_TEXT, MATCHES } from "./text-level-up.ts";
-import { FIELD_HELP, HELP_TEXT } from "./text-help.ts";
+import { FIELD_HELP } from "./text-help.ts";
 
 const count = (value: number | null): string | null =>
   value === null ? null : formatNumber(value);
@@ -79,7 +77,7 @@ const roleFacts = (player: Player, showPotential: boolean): readonly Fact[] => [
     : []),
 ];
 
-/** The season so far, career only. */
+/** The season so far, career only; the section around it carries its title and help. */
 export const CareerFacts = ({
   player,
   today,
@@ -90,43 +88,40 @@ export const CareerFacts = ({
   today: Player;
   showPotential: boolean;
 }) => (
-  <section aria-labelledby="career-title">
-    <HelpHeading id="career-title" title={TEXT.card.career} help={HELP_TEXT.career} />
-    <Facts
-      facts={[
-        ...roleFacts(player, showPotential),
-        ...known(
-          RANGE_LABELS.form,
-          player.form === null ? null : formatRating(player.form),
-          FIELD_HELP.form,
-        ),
-        ...known(RANGE_LABELS.morale, count(player.morale), FIELD_HELP.morale),
-        ...SEASON_STAT_KEYS.filter(
-          (key) => player.positionGroup === "goalkeeper" || !CLEAN_SHEETS.has(key),
-        ).flatMap((key) => known(RANGE_LABELS[key], count(player[key]))),
-        ...known(RANGE_LABELS.injuryDays, count(player.injuryDays), FIELD_HELP.injuryDays),
-        ...levelUpFacts(today, showPotential),
-        [FLAG_LABELS.transferListed, yesNo(player.transferListed), FIELD_HELP.transferListed],
-        [FLAG_LABELS.loanListed, yesNo(player.loanListed), FIELD_HELP.loanListed],
-        ...(player.clubWillSell === null
-          ? []
-          : [
-              [
-                FLAG_LABELS.clubWillSell,
-                yesNo(player.clubWillSell),
-                FIELD_HELP.clubWillSell,
-              ] as const,
-            ]),
-        ...(player.clubWillLoan === null
-          ? []
-          : [
-              [
-                FLAG_LABELS.clubWillLoan,
-                yesNo(player.clubWillLoan),
-                FIELD_HELP.clubWillLoan,
-              ] as const,
-            ]),
-      ]}
-    />
-  </section>
+  <Facts
+    facts={[
+      ...roleFacts(player, showPotential),
+      ...known(
+        RANGE_LABELS.form,
+        player.form === null ? null : formatRating(player.form),
+        FIELD_HELP.form,
+      ),
+      ...known(RANGE_LABELS.morale, count(player.morale), FIELD_HELP.morale),
+      ...SEASON_STAT_KEYS.filter(
+        (key) => player.positionGroup === "goalkeeper" || !CLEAN_SHEETS.has(key),
+      ).flatMap((key) => known(RANGE_LABELS[key], count(player[key]))),
+      ...known(RANGE_LABELS.injuryDays, count(player.injuryDays), FIELD_HELP.injuryDays),
+      ...levelUpFacts(today, showPotential),
+      [FLAG_LABELS.transferListed, yesNo(player.transferListed), FIELD_HELP.transferListed],
+      [FLAG_LABELS.loanListed, yesNo(player.loanListed), FIELD_HELP.loanListed],
+      ...(player.clubWillSell === null
+        ? []
+        : [
+            [
+              FLAG_LABELS.clubWillSell,
+              yesNo(player.clubWillSell),
+              FIELD_HELP.clubWillSell,
+            ] as const,
+          ]),
+      ...(player.clubWillLoan === null
+        ? []
+        : [
+            [
+              FLAG_LABELS.clubWillLoan,
+              yesNo(player.clubWillLoan),
+              FIELD_HELP.clubWillLoan,
+            ] as const,
+          ]),
+    ]}
+  />
 );

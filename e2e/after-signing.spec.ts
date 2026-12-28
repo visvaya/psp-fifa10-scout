@@ -1,6 +1,13 @@
 // "Profil po transferze": with a career, the list counts players outside the squad as once signed,
 // priced at the user's club.
-import { expect, expectNoAxeViolations, firstCellOf, loadCareer, test } from "./support.ts";
+import {
+  expect,
+  expectNoAxeViolations,
+  firstCellOf,
+  loadCareer,
+  playerCard,
+  test,
+} from "./support.ts";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -31,7 +38,7 @@ test.describe("values after signing", () => {
 
     // His card pairs what the transfer changes, before and after.
     await page.locator("tbody tr[aria-rowindex]").first().locator("th button").click();
-    const card = page.getByRole("dialog");
+    const card = playerCard(page);
     const signed = card.getByRole("region", { name: "Po transferze" });
     await expect(signed.getByText("Potencjał", { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);

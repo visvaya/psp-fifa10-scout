@@ -71,8 +71,17 @@
   color: var(--color-accent-ink);
 }
 
+/* The view and, beside it on a wide screen, the card; on a phone the card lies over the view. */
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .main {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   /* Enlarged text can leave less room than the list needs: then this area scrolls, above the tabs. */
   overflow: auto;

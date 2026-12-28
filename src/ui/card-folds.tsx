@@ -58,25 +58,25 @@ export const ChoiceRatings = (props: {
   const [peaks, setPeaks] = useState(false);
   const peaksOffered = props.showPotential && player.peakByCode.length > 0;
   return (
-    <section aria-labelledby="overall-title">
-      <h3 id="overall-title">
+    <>
+      <div className="positions-controls">
+        {peaksOffered ? (
+          <CheckField
+            label={TEXT.card.showPeaks}
+            checked={peaks}
+            help={HELP_TEXT.positionPeaks}
+            onChange={setPeaks}
+          />
+        ) : null}
         <FoldButton
           open={open}
           onToggle={() => {
             setOpen(!open);
           }}
         >
-          {TEXT.card.overallByGroup}
+          {TEXT.card.showPositions}
         </FoldButton>
-      </h3>
-      {peaksOffered ? (
-        <CheckField
-          label={TEXT.card.showPeaks}
-          checked={peaks}
-          help={HELP_TEXT.positionPeaks}
-          onChange={setPeaks}
-        />
-      ) : null}
+      </div>
       <dl className="facts">
         {RATING_CHOICES.map(([code]) => {
           const rating = player.overallByCode[code] ?? null;
@@ -95,6 +95,6 @@ export const ChoiceRatings = (props: {
           );
         })}
       </dl>
-    </section>
+    </>
   );
 };

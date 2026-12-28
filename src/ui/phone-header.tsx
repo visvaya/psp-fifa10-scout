@@ -1,5 +1,6 @@
 // The phone table's head: the labels over the rows' numbers, scrolling with them under the pinned name,
 // sorting by their column as the wide table's headings do.
+import { memo } from "react";
 import type { CSSProperties, Dispatch, RefObject } from "react";
 import type { ScoutAction, ScoutSort } from "../logic/scout-state.ts";
 import type { SortKey } from "../logic/sort-players.ts";
@@ -47,7 +48,7 @@ const LabelButton = (props: {
  * Labels over the phone rows' numbers, which sort by their column as the wide table's headings do; the
  * sorted one turns darker with a yellow line, its direction in the button's name.
  */
-export const RowsHeader = (props: {
+export const RowsHeader = memo(function RowsHeader(props: {
   ref: RefObject<HTMLDivElement | null>;
   columns: readonly SortKey[];
   labels: readonly string[];
@@ -57,7 +58,7 @@ export const RowsHeader = (props: {
   dispatch: Dispatch<ScoutAction>;
   /** A label got the focus: the list scrolls it into view. */
   onLabelFocus: (label: HTMLElement) => void;
-}) => {
+}) {
   const { ref, columns, labels, layout, pinLeft, sort, dispatch, onLabelFocus } = props;
   return (
     <div ref={ref} className="player-rows-header">
@@ -88,4 +89,4 @@ export const RowsHeader = (props: {
       </div>
     </div>
   );
-};
+});

@@ -8,7 +8,7 @@ import { valueIn } from "../logic/player-finance.ts";
 import type { Player } from "../logic/players.ts";
 import { Facts } from "./facts.tsx";
 import type { Fact } from "./facts.tsx";
-import { HelpHeading, WarnedValue } from "./field-help.tsx";
+import { WarnedValue } from "./field-help.tsx";
 import { CheckField } from "./filter-fields.tsx";
 import { TEXT } from "./text.ts";
 import { HELP_TEXT, WARNING_TEXT } from "./text-help.ts";
@@ -87,8 +87,7 @@ export const OfferFacts = (props: {
   const { fee, wage, years, bonus } = terms;
   const signedValue = valueIn(player.signedValuesEuro, years, currency);
   return (
-    <section aria-labelledby="offer-title">
-      <HelpHeading id="offer-title" title={OFFER_TEXT.title} help={HELP_TEXT.offer} />
+    <>
       <OfferControls choice={choice} terms={terms} onChange={setChoice} />
       <div aria-live="polite" aria-atomic="true">
         <Facts
@@ -128,6 +127,6 @@ export const OfferFacts = (props: {
       {player.loanVerdict === "double-offer" || player.loanVerdict === "weak-team" ? (
         <p className="help">{OFFER_TEXT.loanRefusals[player.loanVerdict]}</p>
       ) : null}
-    </section>
+    </>
   );
 };

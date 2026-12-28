@@ -1,7 +1,7 @@
 // The filtered players, virtualized with fixed row heights: the sortable desktop table. The phone rows
 // (player-rows.tsx) share its columns, values, marks and virtual rows.
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import type { Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
 import { flagValue, isFlagKey, isRangeKey, rangeValue } from "../logic/filter-players.ts";
 import { isAttributeName } from "../logic/attributes.ts";
@@ -296,7 +296,8 @@ const HeaderCell = ({
   );
 };
 
-const TableRow = ({
+/** Memoed so opening or closing the card re-renders only the rows whose open mark changed. */
+const TableRow = memo(function TableRow({
   player,
   watched,
   index,
@@ -310,58 +311,64 @@ const TableRow = ({
   ratingCode: number | null;
   open: boolean;
   dispatch: Dispatch<ScoutAction>;
-}) => (
-  <tr aria-rowindex={index + 2} className={open ? "row-open" : undefined}>
-    <th scope="row">
-      <button
-        type="button"
-        className="sort-button who"
-        data-player-id={player.id}
-        aria-label={rowName({ player, watched })}
-        onClick={() => {
-          dispatch({ type: "player-opened", id: player.id });
-        }}
-      >
-        <PortraitSlot player={player} />
-        <span className="who-name">{player.name}</span>
-        <RowMarks player={player} watched={watched} />
-      </button>
-    </th>
-    {columns.slice(1).map((column) => (
-      <td
-        key={column}
-        className={["num", alignClass(column)].filter((name) => name !== "").join(" ") || undefined}
-      >
-        <ColumnValue player={player} column={column} ratingCode={ratingCode} />
-      </td>
-    ))}
-  </tr>
-);
+}) {
+  return (
+    <tr aria-rowindex={index + 2} className={open ? "row-open" : undefined}>
+      <th scope="row">
+        <button
+          type="button"
+          className="sort-button who"
+          data-player-id={player.id}
+          aria-label={rowName({ player, watched })}
+          onClick={() => {
+            dispatch({ type: "player-opened", id: player.id });
+          }}
+        >
+          <PortraitSlot player={player} />
+          <span className="who-name">{player.name}</span>
+          <RowMarks player={player} watched={watched} />
+        </button>
+      </th>
+      {columns.slice(1).map((column) => (
+        <td
+          key={column}
+          className={
+            ["num", alignClass(column)].filter((name) => name !== "").join(" ") || undefined
+          }
+        >
+          <ColumnValue player={player} column={column} ratingCode={ratingCode} />
+        </td>
+      ))}
+    </tr>
+  );
+});
 
 /** A cell's text for its width, null for a rating cell. */
 const widthText = (player: Player, column: SortKey): string | null =>
   columnText(player, column, null);
 
-const TableHeader = (props: {
+const TableHeader = memo(function TableHeader(props: {
   readonly columns: readonly SortKey[];
   readonly label: (column: SortKey) => string;
   readonly sort: ScoutSort;
   readonly dispatch: Dispatch<ScoutAction>;
-}): JSX.Element => (
-  <thead>
-    <tr aria-rowindex={1}>
-      {props.columns.map((column) => (
-        <HeaderCell
-          key={column}
-          column={column}
-          label={props.label(column)}
-          sort={props.sort}
-          dispatch={props.dispatch}
-        />
-      ))}
-    </tr>
-  </thead>
-);
+}): JSX.Element {
+  return (
+    <thead>
+      <tr aria-rowindex={1}>
+        {props.columns.map((column) => (
+          <HeaderCell
+            key={column}
+            column={column}
+            label={props.label(column)}
+            sort={props.sort}
+            dispatch={props.dispatch}
+          />
+        ))}
+      </tr>
+    </thead>
+  );
+});
 
 /** The drawn rows between the spacers that hold the virtual list's scroll height. */
 const TableBody = (props: {

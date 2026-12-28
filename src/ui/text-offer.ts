@@ -2,7 +2,7 @@
 import { pl } from "./typeset.ts";
 
 export const OFFER_TEXT = {
-  title: "Oferta",
+  title: "Warunki oferty",
   double: "Podwójna oferta",
   bonus: "Premia za bramkę lub czyste konto",
   bonusOption: (percent: number): string => `${String(percent)}% zarobków`,

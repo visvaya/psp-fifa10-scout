@@ -49,12 +49,17 @@ export const NoteSection = (props: {
   playerName: string;
   /** The player's note, undefined while he has none. */
   note: PlayerNote | undefined;
+  /** The user just chose "Dodaj notatkę": the fresh field takes the focus. */
+  focus?: boolean;
   dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
-  const { playerId, playerName, note, dispatch } = props;
+  const { playerId, playerName, note, dispatch, focus = false } = props;
   const [question, setQuestion] = useState<Question>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const clear = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focus) field.current?.focus();
+  }, [focus]);
   // After the answer the keyboard goes back: to the emptied field, or to the button on "Anuluj".
   useEffect(() => {
     if (question === "cleared") field.current?.focus();
@@ -76,13 +81,13 @@ export const NoteSection = (props: {
           <button
             ref={clear}
             type="button"
-            className="field-clear"
+            className="link-button"
             aria-label={TEXT.clearFieldLabel(NOTES_TEXT.cardTitle)}
             onClick={() => {
               setQuestion("asking");
             }}
           >
-            {TEXT.clearField}
+            {NOTES_TEXT.clear}
           </button>
         )}
       </HelpHeading>

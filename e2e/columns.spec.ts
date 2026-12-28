@@ -15,6 +15,7 @@ import {
   phoneSort,
   PHONE,
   pinnedWidth,
+  playerCard,
   scrollLeftOf,
   test,
   WIDE,
@@ -159,12 +160,12 @@ test.describe("sorting heads", () => {
     const row = page.locator("tbody tr[aria-rowindex]").first();
     await expect(row).not.toHaveClass(/row-open/u);
     await row.locator("button.who").click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(playerCard(page)).toBeVisible();
     await expect(row).toHaveClass(/row-open/u);
     const shadow = await row.locator("th").evaluate((cell) => getComputedStyle(cell).boxShadow);
     expect(shadow).toContain("inset");
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(playerCard(page)).toBeHidden();
     await expect(row).not.toHaveClass(/row-open/u);
   });
 });

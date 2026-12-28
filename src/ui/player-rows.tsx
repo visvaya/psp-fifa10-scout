@@ -1,6 +1,6 @@
 // The filtered players on phones: the table's rows scrolling sideways under a pinned first column with
 // the marks, the face, the name and the line under it.
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
 import { fitPins } from "../logic/column-pins.ts";
 import type { Player } from "../logic/players.ts";
@@ -230,7 +230,7 @@ const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortK
  * One phone row: the pinned first column (marks, face, name and the line under it), then the columns.
  * @internal Tested alone: the list around it measures the page.
  */
-export const PhoneRow = (
+export const PhoneRow = memo(function PhoneRow(
   props: ListMarks & {
     columns: readonly SortKey[];
     labels: readonly string[];
@@ -241,7 +241,7 @@ export const PhoneRow = (
     pinLeft?: ReadonlyMap<SortKey, string>;
     dispatch: Dispatch<ScoutAction>;
   },
-) => {
+) {
   const { player, watched, columns, labels, ratingCode, alwaysPortrait, dispatch } = props;
   return (
     <button
@@ -280,7 +280,7 @@ export const PhoneRow = (
       })}
     </button>
   );
-};
+});
 
 /**
  * The frame and the rows for followScroll, which also runs as the screen, the text size and the columns
@@ -396,9 +396,12 @@ const usePhoneView = (props: ListProps) => {
   const { columns, labels, layout, pinLeft } = usePhoneColumns(props, listWidth);
   const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
   useFittedRows(frameRef);
-  const focusLabel = (label: HTMLElement) => {
-    showFocusedLabel(label, scrollRef.current, headerRef.current);
-  };
+  const focusLabel = useCallback(
+    (label: HTMLElement) => {
+      showFocusedLabel(label, scrollRef.current, headerRef.current);
+    },
+    [scrollRef, headerRef],
+  );
   const onScroll = (event: UIEvent<HTMLElement>) => {
     followListScroll(
       event.currentTarget,

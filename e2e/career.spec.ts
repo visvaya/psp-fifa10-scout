@@ -9,7 +9,10 @@ import {
   expectStored,
   firstCellOf,
   loadCareer,
+  openCardSection,
+  playerCard,
   readStored,
+  cardRating,
   test,
   openSection,
 } from "./support.ts";
@@ -45,7 +48,7 @@ test.describe("career", () => {
     await header.getByRole("button").click();
     await expect(header).toHaveAttribute("aria-sort", "descending");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     await expect(card.getByRole("term").filter({ hasText: /^Cena(?:\?|$)/u })).toBeVisible();
     // The estimate is named once, in the label, so the value is the amount alone.
     await expect(
@@ -57,7 +60,7 @@ test.describe("career", () => {
     // list renders only the rows near the screen.
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
-    const own = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const own = playerCard(page, "Paweł Brożek");
     await expect(
       own.getByRole("term").filter({ hasText: /^Zarobki z\skontraktu(?:\?|$)/u }),
     ).toBeVisible();
@@ -105,9 +108,9 @@ test.describe("career shortlist", () => {
     await expect(page.getByRole("button", { name: "Usuń filtr: Na liście: w grze" })).toBeVisible();
     await messi.click();
     await expect(
-      page
-        .getByRole("dialog", { name: "Lionel Messi" })
-        .getByText("Na twojej liście życzeń w grze"),
+      playerCard(page, "Lionel Messi").getByRole("img", {
+        name: "Na twojej liście życzeń w grze",
+      }),
     ).toBeVisible();
   });
 });
@@ -121,7 +124,7 @@ test.describe("career currency", () => {
     await euroBound.fill("1000000");
     const listPrice = await (await firstCellOf(page, "Cena")).textContent();
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     const euroPrice = await cardValue(card, "Cena").textContent();
     expect(euroPrice).toMatch(/€$/u);
     await page.keyboard.press("Escape");
@@ -185,7 +188,8 @@ test.describe("career ratings", () => {
     await expect(ratingFrom).toHaveValue("6,5");
     await expectCount(page, "1\u00a0zawodnik");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
+    await openCardSection(card, "Ten sezon");
     await expect(card.getByRole("definition").filter({ hasText: /^6,9$/u })).toBeVisible();
   });
 
@@ -196,7 +200,8 @@ test.describe("career ratings", () => {
     await page.getByRole("group", { name: "Występy w pucharach" }).getByLabel("od").fill("1");
     await expectCount(page, "1 zawodnik");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
+    await openCardSection(card, "Ten sezon");
     await expect(cardValue(card, "Występy w lidze")).toHaveText("5");
     await expect(cardValue(card, "Występy w pucharach")).toHaveText("3");
     await expect(cardValue(card, "Gole w pucharach")).toHaveText("1");
@@ -204,14 +209,17 @@ test.describe("career ratings", () => {
     // Clean sheets only for goalkeepers, as the game counts them.
     await expect(card.getByText(/^Czyste konta/u)).toHaveCount(0);
   });
+});
 
+test.describe("career goalkeeper and peak ratings", () => {
   test("shows a goalkeeper's clean sheets and filters by them", async ({ page }) => {
     await loadCareer(page);
     await openSection(page, "Sezon");
     await page.getByRole("group", { name: "Czyste konta w lidze" }).getByLabel("od").fill("1");
     await expectCount(page, "1 zawodnik");
     await page.getByRole("button", { name: "Gracz Numer 1", exact: true }).click();
-    const card = page.getByRole("dialog", { name: "Gracz Numer 1" });
+    const card = playerCard(page, "Gracz Numer 1");
+    await openCardSection(card, "Ten sezon");
     await expect(cardValue(card, "Czyste konta w lidze")).toHaveText("2");
     await expect(cardValue(card, "Czyste konta w pucharach")).toHaveText("1");
   });
@@ -229,11 +237,12 @@ test.describe("career ratings", () => {
     const room = page.getByRole("group", { name: "Zapas do szczytu" });
     await room.getByLabel("do", { exact: true }).fill("0");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
+    await expect(cardRating(card, "Szczyt")).toBeVisible();
+    await openCardSection(card, "Profil i cechy");
     await expect(cardValue(card, "Zapas do szczytu")).toHaveText("0");
-    // The peak row, and the verdict on this player's potential behind the "!" before it.
-    await expect(cardValue(card, "Szczyt OVR")).toBeVisible();
-    await cardValue(card, "Potencjał").getByRole("button", { name: "Uwaga: Potencjał" }).click();
+    // The peak rating, and the verdict on his potential behind the "!" beside it.
+    await card.getByRole("button", { name: "Uwaga: Potencjał" }).click();
     await expect(
       card.getByText(/^Potencjału 95\szawodnik według prognozy szczytu nie osiągnie\.$/u),
     ).toBeVisible();
@@ -315,11 +324,11 @@ test.describe("marks on the card and the list", () => {
     await loadCareer(page);
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     const verdict = card.getByText(
       /^Potencjału 95\szawodnik według prognozy szczytu nie osiągnie\.$/u,
     );
-    const warning = cardValue(card, "Potencjał").getByRole("button", { name: "Uwaga: Potencjał" });
+    const warning = card.getByRole("button", { name: "Uwaga: Potencjał" });
     await expect(verdict).toBeHidden();
     await expect(warning).toHaveText("!");
     expect(await colourOf(warning)).not.toBe(await colourOf(card.getByRole("term").first()));
@@ -336,10 +345,11 @@ test.describe("marks on the card and the list", () => {
     await loadCareer(page);
     const messi = page.getByRole("button", { name: /^Lionel Messi/u });
     await messi.click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
-    await expect(card.getByText("Na twojej liście w narzędziu")).toHaveCount(0);
-    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
-    await expect(card.getByText("Na twojej liście w narzędziu")).toBeVisible();
+    const card = playerCard(page, "Lionel Messi");
+    await expect(card.getByRole("img", { name: "Na twojej liście w narzędziu" })).toHaveCount(0);
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
+    await expect(card.getByRole("img", { name: "Na twojej liście w narzędziu" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Na twojej liście" })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
     await expect(messi).toHaveAccessibleName(
@@ -396,7 +406,8 @@ test.describe("career values on the card", () => {
     await page.getByRole("group", { name: "Występy ogółem" }).getByLabel("od").fill("8");
     await expectCount(page, "1\u00a0zawodnik");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
+    await openCardSection(card, "Ten sezon");
     await expect(cardValue(card, "Występy ogółem")).toHaveText("8");
     await expect(cardValue(card, "Gole ogółem")).toHaveText("4");
   });
@@ -415,7 +426,7 @@ test.describe("career values on the card", () => {
     await expectCount(page, "0 zawodników");
     await years.getByLabel("od").fill("5");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     await expect(cardValue(card, "Kontrakt do")).toHaveText("2014");
     await expect(cardValue(card, "Lata kontraktu")).toHaveText("5");
   });
@@ -426,7 +437,7 @@ test.describe("career values on the card", () => {
     const open = async () => {
       await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
       await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-      return page.getByRole("dialog", { name: "Paweł Brożek" });
+      return playerCard(page, "Paweł Brożek");
     };
     let card = await open();
     await expect(card.getByRole("checkbox", { name: "Pokaż szczyt OVR" })).toHaveCount(0);
@@ -434,6 +445,7 @@ test.describe("career values on the card", () => {
     await expect(card).toBeHidden();
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
     card = await open();
+    await openCardSection(card, "OVR na pozycjach");
     const row = (label: RegExp) => card.locator(".facts > div").filter({ hasText: label });
     await expect(row(/^Napastnik/u).getByText(/szczyt/u)).toHaveCount(0);
     await card.getByRole("checkbox", { name: "Pokaż szczyt OVR" }).check();

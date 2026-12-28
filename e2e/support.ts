@@ -203,17 +203,61 @@ export const loadCareer = async (page: Page) => {
   await page.getByRole("button", { name: /^Pokaż zawodników/u }).click();
 };
 
-/** Neither the page nor the open dialog scrolls sideways. */
+/** Neither the page, the open dialog nor the player card scrolls sideways. */
 export const expectNoHorizontalOverflow = async (page: Page) => {
-  const overflow = await page.evaluate(() => {
-    const body = document.querySelector(".dialog-body");
-    return [
-      (document.scrollingElement?.scrollWidth ?? 0) - window.innerWidth,
-      (body?.scrollWidth ?? 0) - (body?.clientWidth ?? 0),
-    ];
-  });
-  expect(overflow).toEqual([0, 0]);
+  const overflow = await page.evaluate(() =>
+    [".dialog-body", ".card-scroll", ".card-sheet"].map((selector) => {
+      const element = document.querySelector(selector);
+      return element === null ? 0 : element.scrollWidth - element.clientWidth;
+    }),
+  );
+  const pageOverflow =
+    (await page.evaluate(() => document.scrollingElement?.scrollWidth ?? 0)) -
+    (page.viewportSize()?.width ?? 0);
+  expect([pageOverflow, ...overflow]).toEqual([0, 0, 0, 0]);
 };
+
+/** The open player's card: an aside labelled by his name (the list on a phone is inert behind it). */
+export const playerCard = (page: Page, name?: string | RegExp): Locator =>
+  page.getByRole(
+    "complementary",
+    name === undefined ? {} : { name, exact: typeof name === "string" },
+  );
+
+/** Opens one of the card's folded sections, unless it is already open. */
+export const openCardSection = async (card: Locator, title: string) => {
+  const summary = card.locator("summary").filter({ hasText: title });
+  const open = await summary.evaluate((element) => element.parentElement?.hasAttribute("open"));
+  if (open !== true) await summary.click();
+};
+
+/** Opens every folded section of the card, one after another as each click changes the card. */
+export const openAllCardSections = async (card: Locator) => {
+  const titles = await card.locator("summary").allInnerTexts();
+  await titles.reduce<Promise<void>>(
+    (previous, title) => previous.then(() => openCardSection(card, title)),
+    Promise.resolve(),
+  );
+};
+
+/** The player id of the first phone row fully inside the list's viewport. */
+export const firstPhoneRow = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const box = document.querySelector(".phone-scroll")?.getBoundingClientRect();
+    if (box === undefined) return null;
+    const row = [...document.querySelectorAll(".player-row")].find((element) => {
+      const rowBox = element.getBoundingClientRect();
+      return rowBox.top >= box.top && rowBox.bottom <= box.bottom;
+    });
+    return row?.getAttribute("data-player-id") ?? null;
+  });
+
+/** The big rating badge of the card's score strip under `label`. */
+export const cardRating = (card: Locator, label: string): Locator =>
+  card
+    .locator(".score")
+    .filter({ has: card.page().getByText(label, { exact: true }) })
+    .locator(".rating");
 
 export const expectNoAxeViolations = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -289,6 +333,26 @@ export const openFilters = async (page: Page) => {
   return page.getByRole("dialog", { name: "Filtry" });
 };
 
+/** Phone: searches by the surname in the filter dialog and closes it. */
+export const filterBySearch = async (page: Page, text: string) => {
+  const dialog = await openFilters(page);
+  await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill(text);
+  await dialog.getByRole("button", { name: "Zamknij" }).click();
+};
+
+/** Phone: searches the list by the surname and opens the one player's card. */
+const openSearchedPlayer = async (page: Page, search: string, name: string) => {
+  await filterBySearch(page, search);
+  await page.locator(".player-row", { hasText: name }).tap();
+  return playerCard(page, name);
+};
+
+/** Phone with a career: loads it, searches by the surname and opens the one player's card. */
+export const openCareerSearchCard = async (page: Page, search: string, name: string) => {
+  await loadCareer(page);
+  return openSearchedPlayer(page, search, name);
+};
+
 /** Phone: filters by these attributes from 10 up through the filter dialog, a column for each. */
 export const filterByAttributes = async (page: Page, ...labels: readonly string[]) => {
   const dialog = await openFilters(page);
@@ -316,6 +380,7 @@ export const openCardEnlarged = async (page: Page) => {
     document.documentElement.style.fontSize = "32px";
   });
   await page.getByRole("button", { name: /^Lionel Messi/u }).click();
+  return playerCard(page, "Lionel Messi");
 };
 
 /** Phone: shows the potential through the filter dialog. */

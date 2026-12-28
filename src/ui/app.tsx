@@ -7,10 +7,7 @@ import {
   localizePlayers,
   positionNameIn,
 } from "../logic/game-names.ts";
-import { shownCurrency } from "../logic/currency.ts";
-import { inClub } from "../logic/filter-players.ts";
 import type { CareerSummary } from "../logic/load-scout.ts";
-import type { OfferContext } from "../logic/offer.ts";
 import type { Player } from "../logic/players.ts";
 import type { ProfileMode } from "../logic/player-rating.ts";
 import { initialScoutState, scoutReducer } from "../logic/scout-state.ts";
@@ -23,7 +20,7 @@ import type { ListScroll } from "./list-scroll.ts";
 import { ListView } from "./list-view.tsx";
 import { Navigation } from "./navigation.tsx";
 import { NotesView } from "./notes-view.tsx";
-import { PlayerCard } from "./player-card.tsx";
+import { OpenCard } from "./open-card.tsx";
 import type { PositionNames } from "./position-name.tsx";
 import { StartScreen } from "./start-screen.tsx";
 import { TEXT } from "./text.ts";
@@ -35,6 +32,7 @@ import { MessageBox } from "./message-box.tsx";
 import { UpdatePrompt } from "./update-prompt.tsx";
 import { useMediaQuery, WIDE_QUERY } from "./use-media-query.ts";
 import { WatchlistView } from "./watchlist-view.tsx";
+import { useCardFocus } from "./use-card-focus.ts";
 import { useScoutFiles } from "./use-scout-files.ts";
 import { GameImages } from "./game-image.tsx";
 
@@ -185,14 +183,6 @@ const StorageNotice = ({ failed }: { failed: boolean }) => (
   </output>
 );
 
-/** The user's side of an offer for a player: none without a career and for his own players. */
-const offerFor = ({ myTeamId, career }: ScoutState, player: Player): OfferContext | null =>
-  myTeamId !== null && inClub(player, myTeamId) ? null : (career?.offer ?? null);
-
-/** The player as an offer counts him: before the transfer, whatever values the list shows. */
-const beforeSigning = ({ players }: ScoutState, player: Player): Player =>
-  players?.find((candidate) => candidate.id === player.id) ?? player;
-
 /** Asks the worker for the list after signing once the setting wants it and nothing asked yet. */
 const useSignedList = (state: ScoutState, requestSigned: (mode: ProfileMode) => void) => {
   const wanted = needsSignedList(state);
@@ -201,36 +191,6 @@ const useSignedList = (state: ScoutState, requestSigned: (mode: ProfileMode) => 
   useEffect(() => {
     if (wanted) requestSigned(mode);
   }, [wanted, mode, requestSigned]);
-};
-
-/** The card of the open player, if he is listed. */
-const OpenCard = (props: {
-  state: ScoutState;
-  players: readonly Player[] | undefined;
-  names: PositionNames;
-  dispatch: Dispatch<ScoutAction>;
-}) => {
-  const { state, names, dispatch } = props;
-  const openPlayer = props.players?.find((player) => player.id === state.openPlayerId);
-  return openPlayer === undefined ? null : (
-    <PlayerCard
-      player={openPlayer}
-      names={names}
-      career={state.myTeamId !== null}
-      currency={shownCurrency(state)}
-      curves={state.curves}
-      offer={offerFor(state, openPlayer)}
-      offerPlayer={beforeSigning(state, openPlayer)}
-      profile={profileModeOf(state)}
-      showPotential={state.showPotential}
-      watched={state.watchlist.some((entry) => entry.playerId === openPlayer.id)}
-      note={state.notes.find((note) => note.playerId === openPlayer.id)}
-      dispatch={dispatch}
-      onClose={() => {
-        dispatch({ type: "player-closed" });
-      }}
-    />
-  );
 };
 
 type GameList = NonNullable<ReturnType<typeof useGameNames>["list"]>;
@@ -332,7 +292,7 @@ const GameView = (props: {
   );
 };
 
-/** The page frame: the bar, the notices, the current view and on a phone the tab bar. */
+/** The page frame: the bar, the notices, the view with the card beside it, and on a phone the tab bar. */
 const AppFrame = (props: {
   state: ScoutState;
   dispatch: Dispatch<ScoutAction>;
@@ -345,40 +305,52 @@ const AppFrame = (props: {
   scroll: ListScroll;
   club: Club | null;
   navigation: JSX.Element | null;
-}): JSX.Element => (
-  <GameImages pack={props.state.graphics} approximate={props.state.approximatePortraits === true}>
-    <div className="app">
-      <TopBar update={props.update} navigation={props.wide ? props.navigation : null} />
-      <UpdatePrompt
-        status={props.update.status}
-        install={props.update.install}
-        dismiss={props.update.dismiss}
-      />
-      <StorageNotice failed={props.files.storageFailed} />
-      <main className="main">
-        <GameView
-          state={props.state}
-          list={props.list}
-          positionNames={props.positionNames}
-          language={props.language}
-          files={props.files}
-          offline={!props.update.unregistered}
-          wide={props.wide}
-          scroll={props.scroll}
-          club={props.club}
-          dispatch={props.dispatch}
+}): JSX.Element => {
+  const { state, wide } = props;
+  const showingCard =
+    state.openPlayerId !== null &&
+    (props.list?.players.some((player) => player.id === state.openPlayerId) ?? false);
+  useCardFocus(state.openPlayerId, wide);
+  return (
+    <GameImages pack={state.graphics} approximate={state.approximatePortraits === true}>
+      <div className="app">
+        {wide || !showingCard ? (
+          <TopBar update={props.update} navigation={wide ? props.navigation : null} />
+        ) : null}
+        <UpdatePrompt
+          status={props.update.status}
+          install={props.update.install}
+          dismiss={props.update.dismiss}
         />
-      </main>
-      {props.wide ? null : props.navigation}
-      <OpenCard
-        state={props.state}
-        players={props.list?.players}
-        names={props.positionNames}
-        dispatch={props.dispatch}
-      />
-    </div>
-  </GameImages>
-);
+        <StorageNotice failed={props.files.storageFailed} />
+        <div className="workspace">
+          <main className="main" inert={!wide && showingCard ? true : undefined}>
+            <GameView
+              state={state}
+              list={props.list}
+              positionNames={props.positionNames}
+              language={props.language}
+              files={props.files}
+              offline={!props.update.unregistered}
+              wide={wide}
+              scroll={props.scroll}
+              club={props.club}
+              dispatch={props.dispatch}
+            />
+          </main>
+          <OpenCard
+            state={state}
+            players={props.list?.players}
+            names={props.positionNames}
+            wide={wide}
+            dispatch={props.dispatch}
+          />
+        </div>
+        {wide ? null : props.navigation}
+      </div>
+    </GameImages>
+  );
+};
 
 /** Moves the keyboard to the new view's heading, not on the first render. */
 const useViewHeadingFocus = (view: ScoutState["view"]): void => {

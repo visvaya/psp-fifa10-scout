@@ -7,6 +7,7 @@ import {
 } from "../scripts/write-synthetic-db.ts";
 import {
   cardValue,
+  centre,
   expandSections,
   expect,
   expectCount,
@@ -15,15 +16,13 @@ import {
   headerWidths,
   loadCareer,
   loadDatabase,
+  openCardSection,
   openView,
   pickGame,
+  playerCard,
   test,
   openSection,
 } from "./support.ts";
-
-/** The middle of a box. */
-const centreOf = (box: { x: number; width: number } | null) =>
-  (box?.x ?? Number.NaN) + (box?.width ?? Number.NaN) / 2;
 
 test.describe("wide table", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -32,8 +31,8 @@ test.describe("wide table", () => {
     await loadDatabase(page);
     const label = page.getByRole("columnheader", { name: /^OVR/u }).locator(".sort-label");
     const value = page.getByRole("row").nth(1).locator("td.num .rating").first();
-    const [labelBox, valueBox] = [await label.boundingBox(), await value.boundingBox()];
-    expect(Math.abs(centreOf(labelBox) - centreOf(valueBox))).toBeLessThan(1);
+    const [labelX, valueX] = await Promise.all([centre(label), centre(value)]);
+    expect(Math.abs(labelX - valueX)).toBeLessThan(1);
   });
 
   test("shows the ratings without scrolling sideways and marks the filter sections", async ({
@@ -121,13 +120,14 @@ test.describe("wide screen", () => {
     await expectCount(page, "1\u00a0zawodnik");
     const name = table.getByRole("button", { name: "Paweł Brożek" });
     await name.click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const card = playerCard(page, "Paweł Brożek");
     await expect(card.getByText("Wisła Kraków")).toBeVisible();
     // A forward, in the game's colour for attackers.
     await expect(card.locator(".position")).toHaveCSS("color", "rgb(153, 0, 0)");
     // Both feet with the basics: the better one and the weaker one's stars.
     await expect(cardValue(card, "Słabsza noga")).toHaveText("3 z 5 gwiazdek");
     // One row per way the game rates a position, with the gain over his OVR (49 as a striker).
+    await openCardSection(card, "OVR na pozycjach");
     const row = (label: RegExp) => card.locator(".facts > div").filter({ hasText: label });
     await expect(row(/^Boczny obrońca/u).getByRole("definition")).toHaveText("(+9) 58");
     await expect(row(/^Libero/u).getByRole("definition")).toHaveText("(+8) 57");
@@ -136,7 +136,7 @@ test.describe("wide screen", () => {
     await expect(row(/^Ofensywny/u).locator(".gain")).toHaveCSS("color", "rgb(153, 0, 0)");
     await expect(row(/^Napastnik/u).getByRole("definition")).toHaveText("(0) 49");
     await expect(card.getByText("RB · LB", { exact: true })).toBeHidden();
-    const positions = card.getByRole("button", { name: "OVR na pozycjach" });
+    const positions = card.getByRole("button", { name: "Pokaż pozycje" });
     await positions.click();
     await expect(positions).toHaveAttribute("aria-expanded", "true");
     await expect(card.getByText("RB · LB", { exact: true })).toBeVisible();
@@ -219,15 +219,19 @@ test.describe("table and dialogs", () => {
     await expect(page.getByRole("columnheader", { name: "Przyspieszenie" })).toHaveCount(0);
   });
 
-  test("closes a dialog with a click outside it, not inside", async ({ page }) => {
+  test("keeps the card open on a click outside it and closes it with its button", async ({
+    page,
+  }) => {
     await loadDatabase(page);
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
+    const card = playerCard(page, "Lionel Messi");
     await card.getByRole("heading", { name: "Lionel Messi" }).click();
     await expect(card).toBeVisible();
     await page.mouse.click(8, 400);
-    await expect(card).toBeHidden();
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Zamknij" }).click();
+    await expect(card).toHaveCount(0);
   });
 });
 
@@ -444,7 +448,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       test("finds no violations in the open filters and the card", async ({ page }) => {
         await loadDatabase(page);
         await scanFilters(page);
-        await expect(page.getByRole("dialog")).toBeVisible();
+        await expect(playerCard(page)).toBeVisible();
         await expectNoAxeViolations(page);
       });
     });

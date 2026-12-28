@@ -7,9 +7,9 @@ import {
   filterByAttributes,
   loadCareer,
   loadDatabase,
-  openCardEnlarged,
   openFilters,
   PHONE,
+  playerCard,
   scrollLeftOf,
   scrollToEnd,
   showPotential,
@@ -81,14 +81,13 @@ test.describe("phone", () => {
     await dialog.getByRole("button", { name: "Zamknij" }).click();
     await expect(page.getByRole("button", { name: "Filtry (1)" })).toBeFocused();
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const card = playerCard(page, "Paweł Brożek");
     await expect(card).toBeVisible();
-    // A tap inside keeps the card; a tap on the backdrop beside it closes it, as a click does.
+    // A tap inside keeps the card; the back button named after the view closes it.
     await card.getByRole("heading", { name: "Paweł Brożek" }).tap();
     await expect(card).toBeVisible();
-    const box = await card.boundingBox();
-    await page.touchscreen.tap(Math.max(1, (box?.x ?? 8) / 2), 420);
-    await expect(card).toBeHidden();
+    await card.getByRole("button", { name: "Zawodnicy" }).tap();
+    await expect(card).toHaveCount(0);
   });
 
   test("labels the numbers above the rows, each over its column", async ({ page }) => {
@@ -256,44 +255,6 @@ test.describe("enlarged text", () => {
     await expect(row).toBeInViewport();
     const [rowBox, listBox] = await Promise.all([row.boundingBox(), list.boundingBox()]);
     expect(Math.abs((rowBox?.y ?? Number.NaN) - (listBox?.y ?? Number.NaN))).toBeLessThan(4);
-  });
-
-  // On the narrowest phone with enlarged text a dialog wraps its title, buttons and facts instead of
-  // scrolling sideways: there the focused "Zamknij" scrolled the chart's title and plot out of view.
-  test("keeps the card and its chart without a sideways scroll", async ({ page }) => {
-    await openCardEnlarged(page);
-    const card = page.getByRole("dialog", { name: "Lionel Messi" });
-    const sideways = () =>
-      page
-        .locator("dialog[open]")
-        .last()
-        .evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth);
-    await expect(card).toBeVisible();
-    expect(await sideways()).toBe(0);
-    await card.getByRole("button", { name: /^Pokaż krzywą rozwoju: /u }).click();
-    const chart = page.getByRole("dialog", { name: /^Krzywa rozwoju: /u });
-    await expect(chart.locator(".chart-plot > svg")).toBeVisible();
-    expect(await sideways()).toBe(0);
-  });
-});
-
-test.describe("open dialog", () => {
-  test.use(PHONE);
-
-  // A swipe that reaches the end of a dialog must not move the list behind it.
-  // iOS Safari also drags the whole page (its overscroll bounce), so the document is locked too.
-  test("locks the list and the page while a dialog is open", async ({ page }) => {
-    await loadDatabase(page);
-    const [list, root] = [page.locator(".scroll"), page.locator("html")];
-    await expect(list).toHaveCSS("overflow-y", "auto");
-    await page.locator(".player-row").first().click();
-    const card = page.getByRole("dialog");
-    await expect(list).toHaveCSS("overflow-y", "hidden");
-    await expect(root).toHaveCSS("overflow-y", "hidden");
-    // WebKit in Playwright does not report overscroll-behavior, so the dialog's containment is not checked.
-    await card.getByRole("button", { name: "Zamknij" }).click();
-    await expect(list).toHaveCSS("overflow-y", "auto");
-    await expect(root).toHaveCSS("overflow-y", "visible");
   });
 });
 

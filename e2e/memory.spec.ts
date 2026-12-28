@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { SYNTHETIC_DB_PATH, SYNTHETIC_SAVE_PATHS } from "../scripts/write-synthetic-db.ts";
-import { expect, expectCount, loadCareer, test } from "./support.ts";
+import { expect, expectCount, loadCareer, playerCard, test } from "./support.ts";
 
 /**
  * How much the page may grow over the warmed-up baseline after the cycles, each of which loads the game
@@ -55,7 +55,7 @@ const runCycle = async (page: Page) => {
   const search = page.getByRole("searchbox", { name: "Nazwisko" });
   await search.fill("messi");
   await page.getByRole("button", { name: "Lionel Messi" }).click();
-  const card = page.getByRole("dialog", { name: "Lionel Messi" });
+  const card = playerCard(page, "Lionel Messi");
   await expect(card).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();

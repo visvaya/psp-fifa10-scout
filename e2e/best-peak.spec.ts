@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  cardRating,
   cardValue,
   expect,
   expectCount,
@@ -9,6 +10,7 @@ import {
   firstCellOf,
   loadCareer,
   PHONE,
+  playerCard,
   showPotential,
   storedColumns,
   test,
@@ -243,9 +245,10 @@ test.describe("peak at the best position, eye and card", () => {
     // Brożek plays as a striker (peak 49) but peaks at 61 as a centre-back.
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
-    await expect(cardValue(card, "Szczyt OVR")).toHaveText("49");
-    // The abbreviation first, the badge at the right edge in line with the OVR's.
+    const card = playerCard(page, "Paweł Brożek");
+    await expect(cardRating(card, "Szczyt")).toHaveText("49");
+    await expect(cardRating(card, "OVR")).toBeVisible();
+    // The abbreviation first, the badge at the right edge in line with the other rows' badges.
     const bestValues = cardValue(card, "Szczyt na najlepszej pozycji");
     const best = bestValues.first();
     // RCB, CB and LCB tie: the diamond's RCB and LCB, RCB on his right foot.
@@ -254,15 +257,15 @@ test.describe("peak at the best position, eye and card", () => {
     // other position groups that reach the same peak, and here there are none.
     await expect(bestValues).toHaveCount(1);
     await expectNoAxeViolations(page);
-    const values = [best, cardValue(card, "OVR"), cardValue(card, "Szczyt OVR")];
-    expect(await Promise.all(values.map(badgeGap))).toEqual([0, 0, 0]);
+    expect(await badgeGap(best)).toBe(0);
     await page.keyboard.press("Escape");
     await expect(card).toBeHidden();
     // A player who peaks best at his own position gets no extra row.
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
-    const messi = page.getByRole("dialog", { name: "Lionel Messi" });
-    await expect(messi.getByRole("term").filter({ hasText: /^Szczyt/u })).toHaveCount(1);
+    const messi = playerCard(page, "Lionel Messi");
+    await expect(messi.locator(".card-best-peak")).toHaveCount(0);
+    await expect(cardRating(messi, "Szczyt")).toBeVisible();
   });
 });
 
@@ -291,7 +294,7 @@ test.describe("peak at the best position, phone", () => {
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
     await page.getByRole("button", { name: "Zamknij" }).click();
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-    await expect(page.getByRole("dialog", { name: "Paweł Brożek" })).toBeVisible();
+    await expect(playerCard(page, "Paweł Brożek")).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });

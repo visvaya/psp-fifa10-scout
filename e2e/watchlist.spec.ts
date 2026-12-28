@@ -11,6 +11,7 @@ import {
   PHONE,
   openStoredView,
   openView,
+  playerCard,
   readStored,
   showPotential,
   test,
@@ -22,7 +23,7 @@ import {
 const openBrozek = async (page: Page) => {
   await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
   await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-  return page.getByRole("dialog", { name: "Paweł Brożek" });
+  return playerCard(page, "Paweł Brożek");
 };
 
 /** Chooses an option of the list field. */
@@ -41,10 +42,8 @@ test.describe("own watchlist", () => {
   test("keeps a player across a reload and filters by it", async ({ page }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
-    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
-    await expect(
-      card.getByRole("button", { name: "Usuń z twojej listy w narzędziu" }),
-    ).toBeVisible();
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
+    await expect(card.getByRole("button", { name: "Na twojej liście" })).toBeVisible();
     await expectNoAxeViolations(page);
     // Not a reload before the write commits, which would restore the previous list.
     await expectStored(page, "watchlist", { schemaVersion: 2, value: [{}] });
@@ -78,13 +77,13 @@ test.describe("own watchlist, focus and store", () => {
   }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
-    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("");
     await onList(page, "w narzędziu");
     await expectCount(page, "1 zawodnik");
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-    await page.getByRole("button", { name: "Usuń z twojej listy w narzędziu" }).click();
+    await card.getByRole("button", { name: "Na twojej liście" }).click();
     await page.keyboard.press("Escape");
     await expectCount(page, "0 zawodników");
     await expect(page.locator("#results-title")).toBeFocused();
@@ -120,7 +119,7 @@ test.describe("own watchlist in the table", () => {
     await page.getByRole("searchbox", { name: "Nazwisko" }).fill("bardzo");
     const name = page.getByRole("button", { name: /Bardzo-Długie/u });
     await name.click();
-    await page.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await page.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
     await expect(name.locator(".mark.star")).toBeVisible();
     const overflow = await name.evaluate((element) => element.scrollWidth - element.clientWidth);
@@ -146,7 +145,7 @@ test.describe("wish list view", () => {
     await expect(lists.getByRole("group", { name: "Pokaż listę" })).toHaveCount(0);
     await openView(page, "Zawodnicy");
     const card = await openBrozek(page);
-    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
 
     lists = await openWishLists(page);
@@ -166,7 +165,7 @@ test.describe("wish list view", () => {
 
     const opener = lists.getByRole("button", { name: "Paweł Brożek", exact: true });
     await opener.click();
-    const dialog = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const dialog = playerCard(page, "Paweł Brożek");
     await expect(dialog).toBeVisible();
     await expect(row).toHaveClass(/item-open/u);
     await page.keyboard.press("Escape");
@@ -180,7 +179,7 @@ test.describe("wish list view", () => {
   test("removes a player from the own list with its icon button", async ({ page }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
-    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
     const lists = await openWishLists(page);
     await expect(lists.getByRole("listitem")).toContainText("Paweł Brożek");

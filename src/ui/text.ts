@@ -327,7 +327,6 @@ export const TEXT = {
   rowMetaSeparator: " · ",
   /** The same at the start of a part of the phone row's line, where an ordinary space would collapse. */
   rowMetaPartSeparator: `${NBSP}·${NBSP}`,
-  shortlistedMark: "★",
   /** A list cell without a value, and its name for screen readers. */
   missingMark: "–",
   missingValue: "brak danych",
@@ -374,11 +373,8 @@ export const TEXT = {
   years: (value: number): string => count(value, YEARS),
   close: "Zamknij",
   card: {
-    position: "Pozycja",
     age: "Wiek",
-    club: "Klub",
     league: "Liga",
-    nationality: "Narodowość",
     contract: "Kontrakt do",
     potential: "Potencjał",
     peak: "Szczyt OVR",
@@ -393,17 +389,26 @@ export const TEXT = {
     openMark: "▾",
     closedMark: "▸",
     positionWithName: (name: string, abbreviation: string): string => `${name} (${abbreviation})`,
+    contractSection: pl`Kontrakt i cena`,
+    showPositions: "Pokaż pozycje",
+    kits: "Stroje klubu",
+    peakLabel: "Szczyt",
+    curveOpen: "Powiększ wykres",
+    curveNow: (value: number): string => `dziś ${formatNumber(value)}`,
+    curvePeak: (value: number): string => `szczyt ${formatNumber(value)}`,
+    curveSummary: (today: number, peak: number): string =>
+      `Krzywa rozwoju: dziś ${formatNumber(today)}, szczyt ${formatNumber(peak)}`,
     /** The gain over the OVR before a rating, in brackets, with the space before the rating. */
     gain: (value: number): string => `(${signed(value)}) `,
     foot: "Lepsza noga",
     weakFoot: "Słabsza noga",
     starsOutOfFive: (stars: number): string => `${formatNumber(stars)} z 5 gwiazdek`,
-    profile: "Profil",
+    profile: pl`Profil i cechy`,
     internationalReputation: "Reputacja międzynarodowa",
     learningSpeed: "Szybkość nauki",
     curve: "Krzywa rozwoju",
     /** The small curve's button, which opens the large chart, and that chart's dialog. */
-    showCurve: (name: string): string => `Pokaż krzywą rozwoju: ${name}`,
+    showCurve: (name: string): string => `Powiększ wykres: ${name}`,
     curveTitle: (name: string): string => `Krzywa rozwoju: ${name}`,
     /** The large chart's axes and the legend under it, which names each mark once. */
     curveAge: "Wiek",
@@ -430,7 +435,7 @@ export const TEXT = {
     weight: "Waga",
     heightValue: (cm: number): string => `${formatNumber(cm)}${NBSP}cm`,
     weightValue: (kg: number): string => `${formatNumber(kg)}${NBSP}kg`,
-    career: pl`W tym sezonie kariery`,
+    career: "Ten sezon",
     loanedFrom: "Wypożyczony z",
     /** The club a loaned player plays for, with the loan noted. */
     onLoanAt: (club: string): string => `${club} (wypożyczenie do końca sezonu)`,

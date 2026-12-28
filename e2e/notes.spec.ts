@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   expect,
   expectNoAxeViolations,
@@ -8,6 +8,7 @@ import {
   openStoredView,
   openView,
   PHONE,
+  playerCard,
   test,
   viewButton,
   viewRegion,
@@ -24,7 +25,13 @@ const brozekButton = (page: Page) => page.getByRole("button", { name: /^Paweł B
 const openBrozek = async (page: Page) => {
   await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
   await brozekButton(page).click();
-  return page.getByRole("dialog", { name: "Paweł Brożek" });
+  return playerCard(page, "Paweł Brożek");
+};
+
+/** Opens the note field on a player whose card has no note yet. */
+const addNote = async (card: Locator) => {
+  await card.getByRole("button", { name: "Dodaj notatkę" }).click();
+  return card.getByRole("textbox", NOTE_FIELD);
 };
 
 /** Notes of two players the synthetic database lacks: one with his stored name, one without. */
@@ -46,19 +53,20 @@ test.describe("notes on players", () => {
   test("keeps a note of a player off the list, and after he leaves the list", async ({ page }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
-    const note = card.getByRole("textbox", NOTE_FIELD);
+    const note = await addNote(card);
     await expect(note).toHaveValue("");
     await note.fill(NOTE);
     await expect(note).toHaveAttribute("maxlength", "20000");
-    const add = card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" });
+    const add = card.getByRole("button", { name: "Dodaj do listy" });
     await expect(add).toBeVisible();
+    await expect(card.getByRole("button", { name: "Dodaj notatkę" })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await expectStored(page, "notes", {
       schemaVersion: 1,
       value: [{ text: NOTE, name: "Paweł Brożek" }],
     });
     await add.click();
-    await card.getByRole("button", { name: "Usuń z twojej listy w narzędziu" }).click();
+    await card.getByRole("button", { name: "Na twojej liście" }).click();
     await expect(add).toBeVisible();
     await expect(note).toHaveValue(NOTE);
     // Emptied, the note is gone.
@@ -73,7 +81,7 @@ test.describe("notes on players", () => {
     const card = await openBrozek(page);
     const clear = card.getByRole("button", { name: "Wyczyść: Twoja notatka" });
     await expect(clear).toHaveCount(0);
-    const note = card.getByRole("textbox", NOTE_FIELD);
+    const note = await addNote(card);
     await note.fill(NOTE);
     await expect(card.locator(".note .note-date")).toHaveText(
       /^zmieniona \d{1,2} \S+ \d{4}, \d{2}:\d{2}:\d{2}$/u,
@@ -109,7 +117,7 @@ test.describe("notes view", () => {
     await page.evaluate(writeStored, ["notes", stored] as const);
     await page.reload();
     const card = await openBrozek(page);
-    await card.getByRole("textbox", NOTE_FIELD).fill(NOTE);
+    await (await addNote(card)).fill(NOTE);
     await page.keyboard.press("Escape");
     await openView(page, "Notatki");
     const items = viewRegion(page, "Notatki").getByRole("listitem");
@@ -129,7 +137,7 @@ test.describe("notes view", () => {
 
     const name = notes.getByRole("button", { name: "Paweł Brożek" });
     await name.click();
-    const opened = page.getByRole("dialog", { name: "Paweł Brożek" });
+    const opened = playerCard(page, "Paweł Brożek");
     await expect(opened.getByRole("textbox", NOTE_FIELD)).toHaveValue(NOTE);
     await expect(items.nth(0)).toHaveClass(/item-open/u);
     await page.keyboard.press("Escape");
@@ -193,9 +201,7 @@ test.describe("notes view, removing", () => {
     await expectStored(page, "notes", { value: [{ playerId: id, text: NOTE }] });
     const card = await openBrozek(page);
     await expect(card.getByRole("textbox", NOTE_FIELD)).toHaveValue(NOTE);
-    await expect(
-      card.getByRole("button", { name: "Usuń z twojej listy w narzędziu" }),
-    ).toBeVisible();
+    await expect(card.getByRole("button", { name: "Na twojej liście" })).toBeVisible();
   });
 });
 
@@ -209,14 +215,14 @@ test.describe("notes on a phone", () => {
     await filters.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
     await filters.getByRole("button", { name: "Zamknij" }).tap();
     await brozekButton(page).tap();
-    const card = page.getByRole("dialog", { name: "Paweł Brożek" });
-    const note = card.getByRole("textbox", NOTE_FIELD);
+    const card = playerCard(page, "Paweł Brożek");
+    const note = await addNote(card);
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport();
     await note.fill(NOTE);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
-    await card.getByRole("button", { name: "Zamknij" }).tap();
+    await card.getByRole("button", { name: "Zawodnicy" }).tap();
 
     await page.evaluate(writeStored, ["notes", { schemaVersion: 1, value: missing }] as const);
     await page.reload();

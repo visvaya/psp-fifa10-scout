@@ -5,7 +5,7 @@ import {
   expect,
   filterByAttributes,
   loadDatabase,
-  openFilters,
+  filterBySearch,
   PHONE,
   pinnedWidth,
   scrollLeftOf,
@@ -18,9 +18,7 @@ import {
 const showNamed = async (page: Page, name: string) => {
   await loadDatabase(page);
   await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling", "Wytrzymałość");
-  const dialog = await openFilters(page);
-  await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill(name);
-  await dialog.getByRole("button", { name: "Zamknij" }).click();
+  await filterBySearch(page, name);
 };
 
 test.describe("phone name column", () => {
@@ -91,7 +89,7 @@ test.describe("phone marks in the pinned column", () => {
     await showNamed(page, "bardzo");
     const row = page.locator(".player-row", { hasText: "Bardzo-Długie" });
     await row.click();
-    await page.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await page.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
     await expect(row.locator(".mark.star")).toBeVisible();
     await expect(row).toHaveAccessibleName(/na twojej liście w\snarzędziu/u);

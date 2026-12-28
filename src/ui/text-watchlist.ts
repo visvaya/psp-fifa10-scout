@@ -4,8 +4,8 @@ import { pl } from "./typeset.ts";
 
 export const WATCHLIST_TEXT = {
   title: pl`Twoja lista w narzędziu`,
-  add: pl`Dodaj do twojej listy w narzędziu`,
-  remove: pl`Usuń z twojej listy w narzędziu`,
+  add: "Dodaj do listy",
+  listed: "Na twojej liście",
   /** The navigation item and the title of the view with both lists. */
   viewTitle: pl`Lista życzeń`,
   /** The legend of the switch between the lists, shown with a career save. */

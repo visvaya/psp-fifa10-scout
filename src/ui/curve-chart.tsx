@@ -1,171 +1,46 @@
+// The card's compact development chart, read by touch and keys, and its large version in a dialog.
 import { useCallback, useRef, useState } from "react";
-import type { CSSProperties, JSX, PointerEvent, RefCallback } from "react";
-import { pastRetirement, readIndexAt, steppedReadIndex } from "../logic/curve-chart.ts";
+import type { CSSProperties, JSX, PointerEvent } from "react";
+import { readIndexAt, steppedReadIndex } from "../logic/curve-chart.ts";
 import type { CurveChart } from "../logic/curve-chart.ts";
-import type { Sparkline } from "../logic/curve-sparkline.ts";
-import { CurveSparkline } from "./curve-sparkline.tsx";
+import {
+  ChartAxes,
+  ChartLegend,
+  ChartMarks,
+  ChartTable,
+  levelName,
+  ReadingMark,
+  useLevelHelpPlace,
+} from "./curve-detail.tsx";
 import { FieldHelp } from "./field-help.tsx";
 import { ModalDialog } from "./modal-dialog.tsx";
-import { formatNumber, TEXT } from "./text.ts";
+import { TEXT } from "./text.ts";
 import { CHART_READING_TEXT } from "./text-chart-reading.ts";
 import { HELP_TEXT } from "./text-help.ts";
+import { chartSize, percent, readingWords } from "./curve-shared.tsx";
 
-/** Room in viewBox units between a label and its axis, a mark or the chart's edge. */
-const GAP = 6;
-const LABEL_LINE = 14;
-
-/** The level's title turned along the y axis, its middle at the plot's: x and y in viewBox units. */
-const levelTitleAt = (plot: CurveChart["plot"]) => ({
-  x: GAP + LABEL_LINE / 2,
-  y: (plot.top + plot.bottom) / 2,
+/** A box in shares of a chart or plot of the given size. */
+const shareBox = (
+  box: {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+  },
+  width: number,
+  height: number,
+): CSSProperties => ({
+  left: percent(box.left / width),
+  top: percent(box.top / height),
+  width: percent((box.right - box.left) / width),
+  height: percent((box.bottom - box.top) / height),
 });
-
-/**
- * Grid lines at the value ticks, the ticks' labels, both axes, the ages' title, and the level's title
- * turned along its axis, as charts set it (owner, 2026-11-11).
- */
-const ChartAxes = ({
-  chart: { plot, valueTicks, ageTicks },
-  level,
-  levelRef,
-}: {
-  chart: CurveChart;
-  level: string;
-  levelRef: RefCallback<SVGTextElement>;
-}) => (
-  <>
-    {valueTicks.map(({ label, at }) => (
-      <g key={label}>
-        <line className="grid" x1={plot.left} x2={plot.right} y1={at} y2={at} />
-        <text x={plot.left - GAP} y={at} textAnchor="end" dominantBaseline="middle">
-          {formatNumber(label)}
-        </text>
-      </g>
-    ))}
-    {ageTicks.map(({ label, at }) => (
-      <text key={label} x={at} y={plot.bottom + LABEL_LINE + GAP} textAnchor="middle">
-        {label}
-      </text>
-    ))}
-    <path
-      className="axis"
-      d={`M${String(plot.left)},${String(plot.top)}V${String(plot.bottom)}H${String(plot.right)}`}
-    />
-    <text
-      className="axis-title"
-      x={(plot.left + plot.right) / 2}
-      y={plot.bottom + 2 * LABEL_LINE + GAP + 2}
-      textAnchor="middle"
-    >
-      {TEXT.card.curveAge}
-    </text>
-    <text
-      ref={levelRef}
-      className="axis-title"
-      x={levelTitleAt(plot).x}
-      y={levelTitleAt(plot).y}
-      transform={`rotate(-90 ${String(levelTitleAt(plot).x)} ${String(levelTitleAt(plot).y)})`}
-      textAnchor="middle"
-      dominantBaseline="middle"
-    >
-      {level}
-    </text>
-  </>
-);
-
-type ChartPoint = CurveChart["points"][number];
-
-/** A polyline's points through `part`. */
-const polylinePoints = (part: readonly Pick<ChartPoint, "x" | "y">[]): string =>
-  part.map(({ x, y }) => `${String(x)},${String(y)}`).join(" ");
-
-/** Half the size of the season's mark on the curve: a diamond, unlike the peak's round dot. */
-const NOW_MARK = 5;
-
-/**
- * The peak's ages shaded, the season's age as a dashed line with a diamond where it meets the curve,
- * the curve, and the peak's dot; with his career's end, a line after his last season and the ages past it
- * faded. Nothing is labelled on the chart: the legend under it names each mark.
- */
-const ChartMarks = ({ chart }: { chart: CurveChart }) => {
-  const { plot, points, peak, now, plateau, retirement } = chart;
-  const age = retirement?.age ?? Infinity;
-  // Both parts of the curve meet on the line: his career runs to the end of his last season.
-  const meeting = retirement === undefined ? [] : [retirement];
-  return (
-    <>
-      <rect
-        className="plateau"
-        x={plateau.left}
-        y={plot.top}
-        width={plateau.right - plateau.left}
-        height={plot.bottom - plot.top}
-      />
-      {now === undefined ? null : (
-        <line className="now" x1={now.x} x2={now.x} y1={plot.top} y2={plot.bottom} />
-      )}
-      {retirement === undefined ? null : (
-        <>
-          <line
-            className="retirement"
-            x1={retirement.x}
-            x2={retirement.x}
-            y1={plot.top}
-            y2={plot.bottom}
-          />
-          <polyline
-            className="curve past-career"
-            points={polylinePoints([...meeting, ...points.filter((point) => point.age > age)])}
-          />
-        </>
-      )}
-      <polyline
-        className="curve"
-        points={polylinePoints([...points.filter((point) => point.age <= age), ...meeting])}
-      />
-      <circle className="peak" cx={peak.x} cy={peak.y} r={GAP / 2 + 1} />
-      {now === undefined ? null : (
-        <path
-          className="now-mark"
-          d={`M${String(now.x)},${String(now.y - NOW_MARK)}l${String(NOW_MARK)},${String(NOW_MARK)}l${String(-NOW_MARK)},${String(NOW_MARK)}l${String(-NOW_MARK)},${String(-NOW_MARK)}z`}
-        />
-      )}
-    </>
-  );
-};
-
-/** The age read on the chart: a line across the plot and a dot on the curve, over the other marks. */
-const ReadingMark = ({ chart, point }: { chart: CurveChart; point: ChartPoint }) => (
-  <g className="reading-mark">
-    <line x1={point.x} x2={point.x} y1={chart.plot.top} y2={chart.plot.bottom} />
-    <circle cx={point.x} cy={point.y} r={GAP / 2 + 1} />
-  </g>
-);
-
-/** The chart's width and height in viewBox units. */
-const chartSize = (chart: CurveChart) => {
-  const [, , width, height] = chart.viewBox.split(" ").map(Number);
-  return { width: width ?? 1, height: height ?? 1 };
-};
-
-const percent = (share: number): string => `${String(share * 100)}%`;
 
 /** The plot's box in shares of the chart's: where the reading area lies over it. */
 const plotBox = (chart: CurveChart): CSSProperties => {
   const { width, height } = chartSize(chart);
-  const { left, right, top, bottom } = chart.plot;
-  return {
-    left: percent(left / width),
-    top: percent(top / height),
-    width: percent((right - left) / width),
-    height: percent((bottom - top) / height),
-  };
+  return shareBox(chart.plot, width, height);
 };
-
-/** The words for the chart's value at a point: the age and his OVR, or the curve's level. */
-const readingWords = (chart: CurveChart, point: ChartPoint): string =>
-  CHART_READING_TEXT.at(point.age, point.value, chart.kind === "ovr") +
-  (pastRetirement(chart, point.age) ? CHART_READING_TEXT.pastRetirement : "");
 
 /**
  * A slider laid over the plot (owner, 2026-11-13): a finger or the pressed mouse along it, or the mouse
@@ -176,6 +51,7 @@ const ReadingArea = (props: {
   chart: CurveChart;
   index: number | null;
   onRead: (index: number) => void;
+  box?: CSSProperties;
 }) => {
   const { chart, index, onRead } = props;
   const current = index === null ? (chart.now ?? chart.points[0]) : chart.points[index];
@@ -194,7 +70,7 @@ const ReadingArea = (props: {
       aria-valuemax={chart.points.at(-1)?.age}
       aria-valuenow={current?.age}
       aria-valuetext={current === undefined ? undefined : readingWords(chart, current)}
-      style={plotBox(chart)}
+      style={props.box ?? plotBox(chart)}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         readAt(event);
@@ -212,142 +88,177 @@ const ReadingArea = (props: {
   );
 };
 
-/** What the chart's y measures: his OVR with a career, the curve's relative level without one. */
-const levelName = (chart: CurveChart): string =>
-  chart.kind === "ovr" ? TEXT.card.curveOvr : TEXT.card.curveValue;
+/** The card's compact chart: a board-sized plot with the past solid, the forecast dashed. */
+const CARD_CHART = { width: 320, height: 146, left: 14, right: 306, top: 18, bottom: 122 } as const;
+/** The plot's axis line, a little wider than the points, and the baseline of the ages under it. */
+const CARD_AXIS = { left: 8, right: 312, y: 126 } as const;
+const CHART_AGE_Y = 143;
 
-/**
- * Every age with the chart's value, for screen readers. Hidden by a wrapper: a table keeps its rows'
- * height whatever height it is given, and iOS Safari let a dialog scroll through it.
- */
-const ChartTable = ({ chart }: { chart: CurveChart }) => (
-  <div className="visually-hidden">
-    <table>
-      <caption>{TEXT.card.curve}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{TEXT.card.curveAge}</th>
-          <th scope="col">{levelName(chart)}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {chart.points.map(({ age, value }) => (
-          <tr key={age}>
-            <th scope="row">{age}</th>
-            <td>{formatNumber(value)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+interface CompactPoint {
+  readonly age: number;
+  readonly value: number;
+  readonly x: number;
+  readonly y: number;
+}
 
-/** A legend item's sample of its mark, drawn as on the chart. */
-const LegendMark = ({ kind }: { kind: "now" | "plateau" | "peak" | "retirement" }) => (
-  <svg className="legend-mark" viewBox="0 0 24 16" aria-hidden="true">
-    {kind === "retirement" ? (
-      <>
-        <polyline className="curve past-career" points="13,8 24,8" />
-        <line className="retirement" x1={12} x2={12} y1={0} y2={16} />
-      </>
-    ) : kind === "now" ? (
-      <>
-        <line className="now" x1={12} x2={12} y1={0} y2={16} />
-        <path className="now-mark" d="M12,3l5,5l-5,5l-5,-5z" />
-      </>
-    ) : kind === "plateau" ? (
-      <rect className="plateau" x={2} y={1} width={20} height={14} />
-    ) : (
-      <circle className="peak" cx={12} cy={8} r={4} />
-    )}
-  </svg>
-);
+const compactPoints = (chart: CurveChart): readonly CompactPoint[] => {
+  const { plot } = chart;
+  const ages = chart.points.map((point) => point.age);
+  const first = ages[0] ?? 0;
+  const last = ages.at(-1) ?? first;
+  const ageSpan = Math.max(last - first, 1);
+  const valueSpan = Math.max(plot.bottom - plot.top, 1);
+  const xOf = (age: number) =>
+    CARD_CHART.left + ((age - first) / ageSpan) * (CARD_CHART.right - CARD_CHART.left);
+  const yOf = (y: number) =>
+    CARD_CHART.top + ((y - plot.top) / valueSpan) * (CARD_CHART.bottom - CARD_CHART.top);
+  return chart.points.map(({ age, value, y }) => ({ age, value, x: xOf(age), y: yOf(y) }));
+};
 
-/**
- * Each mark of the chart named once: the season's age and phase, the peak's ages, the peak, his career's
- * end.
- */
-const ChartLegend = ({ chart }: { chart: CurveChart }) => {
-  const { peak, now, plateau, kind, retirement } = chart;
+const pathOf = (points: readonly CompactPoint[]): string =>
+  points
+    .map(({ x, y }, index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join("");
+
+const compactBox = (): CSSProperties => shareBox(CARD_CHART, CARD_CHART.width, CARD_CHART.height);
+
+/** The ages and values of the card chart, split at today into the past and the forecast. */
+const compactChart = (chart: CurveChart) => {
+  const points = compactPoints(chart);
+  const at = (age: number) => points.find((point) => point.age === age);
+  const now = chart.now === undefined ? undefined : at(chart.now.age);
+  const peak = at(chart.peak.age);
+  const todayAge = now?.age ?? Number.POSITIVE_INFINITY;
+  const past = now === undefined ? points : points.filter((point) => point.age <= todayAge);
+  const forecast = now === undefined ? [] : points.filter((point) => point.age >= todayAge);
+  return { points, now, peak, past, forecast };
+};
+
+const labelAbove = (point: CompactPoint): number => Math.max(point.y - 14, CARD_CHART.top - 4);
+const labelBelow = (point: CompactPoint): number => Math.min(point.y + 20, CHART_AGE_Y - 6);
+const labelX = (point: CompactPoint): number =>
+  Math.min(Math.max(point.x, 44), CARD_CHART.width - 44);
+
+/** The compact plot, its marks and labels, and the age ends under it. */
+const CompactPlot = ({ chart, read }: { chart: CurveChart; read: number | null }) => {
+  const { points, now, peak, past, forecast } = compactChart(chart);
+  const point = read === null ? undefined : points[read];
+  const firstAge = points[0]?.age ?? 0;
+  const lastAge = points.at(-1)?.age ?? firstAge;
+  const label =
+    now === undefined || peak === undefined
+      ? TEXT.card.curve
+      : TEXT.card.curveSummary(now.value, peak.value);
   return (
-    <ul className="chart-legend">
+    <svg
+      viewBox={`0 0 ${String(CARD_CHART.width)} ${String(CARD_CHART.height)}`}
+      role="img"
+      aria-label={label}
+    >
+      <line
+        className="chart-axis"
+        x1={CARD_AXIS.left}
+        x2={CARD_AXIS.right}
+        y1={CARD_AXIS.y}
+        y2={CARD_AXIS.y}
+      />
+      {past.length > 0 ? <path className="chart-past" d={pathOf(past)} /> : null}
+      {forecast.length > 1 ? <path className="chart-next" d={pathOf(forecast)} /> : null}
+      {peak === undefined ? null : (
+        <>
+          <circle className="chart-peak" cx={peak.x} cy={peak.y} r={6} />
+          <text className="chart-label" x={labelX(peak)} y={labelAbove(peak)} textAnchor="middle">
+            {TEXT.card.curvePeak(peak.value)}
+          </text>
+        </>
+      )}
       {now === undefined ? null : (
-        <li>
-          <LegendMark kind="now" />
-          <span className="legend-words">
-            {TEXT.card.legendNow(
-              now.age,
-              TEXT.card.curvePhases[chart.phase],
-              kind === "ovr" ? now.value : null,
-            )}
-          </span>
-        </li>
+        <>
+          <circle className="chart-today" cx={now.x} cy={now.y} r={6} />
+          <text className="chart-label" x={labelX(now)} y={labelBelow(now)} textAnchor="middle">
+            {TEXT.card.curveNow(now.value)}
+          </text>
+        </>
       )}
-      <li>
-        <LegendMark kind="plateau" />
-        <span className="legend-words">
-          {TEXT.card.legendPlateau(plateau.from, plateau.to)}
-          <FieldHelp
-            label={TEXT.card.legendPlateau(plateau.from, plateau.to)}
-            text={HELP_TEXT.curvePhase}
-          />
-        </span>
-      </li>
-      <li>
-        <LegendMark kind="peak" />
-        <span className="legend-words">
-          {TEXT.card.legendPeak(peak.age, peak.value, kind === "ovr")}
-        </span>
-      </li>
-      {retirement === undefined ? null : (
-        <li>
-          <LegendMark kind="retirement" />
-          <span className="legend-words">
-            {CHART_READING_TEXT.legendRetirement(retirement.age)}
-            <FieldHelp
-              label={CHART_READING_TEXT.legendRetirement(retirement.age)}
-              text={CHART_READING_TEXT.retirementHelp(retirement.retirementAge)}
-            />
-          </span>
-        </li>
+      {point === undefined ? null : (
+        <g className="reading-mark">
+          <line x1={point.x} x2={point.x} y1={CARD_CHART.top} y2={CARD_CHART.bottom} />
+          <circle cx={point.x} cy={point.y} r={6} />
+        </g>
       )}
-    </ul>
+      <text className="chart-age" x={CARD_CHART.left} y={CHART_AGE_Y}>
+        {TEXT.years(firstAge)}
+      </text>
+      <text className="chart-age" x={CARD_CHART.right} y={CHART_AGE_Y} textAnchor="end">
+        {TEXT.years(lastAge)}
+      </text>
+    </svg>
   );
 };
 
-/** Half the "?"'s height past the level's title, in viewBox units: the glyph at 13 units of text. */
-const HELP_HALF = 7;
-
 /**
- * Where the level's "?" goes over the chart, in shares of its box: on the turned title's line, just past
- * its top end, read as the word after it. Until the title is measured the "?" sits at its middle.
+ * The development chart on the card between two lines, read by touch and keys, with the large chart
+ * behind its "Powiększ wykres".
  */
-const useLevelHelpPlace = (chart: CurveChart) => {
-  const [length, setLength] = useState(0);
-  // Measured whenever the title's box changes: a closed dialog draws nothing, so the first measure, before
-  // it opens, is 0 in WebKit.
-  const levelRef = useCallback((title: SVGTextElement | null) => {
-    if (title === null) return undefined;
-    const observer = new ResizeObserver(() => {
-      setLength(title.getComputedTextLength());
-    });
-    observer.observe(title);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  const { width, height } = chartSize(chart);
-  const at = levelTitleAt(chart.plot);
-  const place: CSSProperties = {
-    left: percent(at.x / width),
-    top: percent((at.y - length / 2 - GAP - HELP_HALF) / height),
-  };
-  return { levelRef, place };
+export const DevelopmentChart = ({
+  name,
+  chart,
+}: {
+  name: string;
+  chart: CurveChart;
+}): JSX.Element => {
+  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState<number | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const returnFocus = useCallback(() => button.current, []);
+  const point = read === null ? undefined : chart.points[read];
+  const help =
+    chart.kind === "ovr" ? HELP_TEXT.ovrCurve(chart.peak.age) : HELP_TEXT.curve(chart.peak.age);
+  return (
+    <figure className="card-chart">
+      <figcaption className="card-chart-head">
+        <span className="card-chart-title">{TEXT.card.curve}</span>
+        <FieldHelp label={TEXT.card.curve} text={help} />
+        <span className="quiet">{TEXT.card.curvePhases[chart.phase]}</span>
+        <button
+          ref={button}
+          type="button"
+          className="link-button card-chart-open"
+          aria-haspopup="dialog"
+          aria-label={TEXT.card.showCurve(name)}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          {TEXT.card.curveOpen}
+        </button>
+      </figcaption>
+      <div className="card-chart-plot">
+        <CompactPlot chart={chart} read={read} />
+        <ReadingArea chart={chart} index={read} onRead={setRead} box={compactBox()} />
+      </div>
+      <p className="chart-reading" aria-hidden="true">
+        {point === undefined ? CHART_READING_TEXT.shortHint : readingWords(chart, point)}
+      </p>
+      {open ? (
+        <ModalDialog
+          title={TEXT.card.curveTitle(name)}
+          className="curve"
+          returnFocus={returnFocus}
+          onClose={() => {
+            setOpen(false);
+          }}
+        >
+          <CurveFigure chart={chart} />
+        </ModalDialog>
+      ) : null}
+    </figure>
+  );
 };
 
 /**
- * The chart with its level's title along the axis and its "?" past the title, the legend under it, and
- * the data in a table for screen readers.
+ * The large chart in its dialog: the level's title along the axis and its "?" past the title, the
+ * legend under it, and the data in a table for screen readers.
  */
 const CurveFigure = ({ chart }: { chart: CurveChart }): JSX.Element => {
   const level = levelName(chart);
@@ -380,48 +291,5 @@ const CurveFigure = ({ chart }: { chart: CurveChart }): JSX.Element => {
       </figcaption>
       <ChartTable chart={chart} />
     </figure>
-  );
-};
-
-/** The small curve as a button that opens the large chart over the card. */
-export const CurveButton = ({
-  name,
-  line,
-  chart,
-}: {
-  name: string;
-  line: Sparkline;
-  chart: CurveChart;
-}): JSX.Element => {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const returnFocus = useCallback(() => button.current, []);
-  return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className="curve-button"
-        aria-haspopup="dialog"
-        aria-label={TEXT.card.showCurve(name)}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        <CurveSparkline line={line} />
-      </button>
-      {open ? (
-        <ModalDialog
-          title={TEXT.card.curveTitle(name)}
-          className="curve"
-          returnFocus={returnFocus}
-          onClose={() => {
-            setOpen(false);
-          }}
-        >
-          <CurveFigure chart={chart} />
-        </ModalDialog>
-      ) : null}
-    </>
   );
 };
