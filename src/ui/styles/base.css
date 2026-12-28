@@ -269,8 +269,10 @@ input[inputmode="numeric"] {
   color: var(--color-accent-ink);
 }
 
+/* .missing-value: a cell without a value, its dash quieter than the values around it. */
 .muted,
-.help {
+.help,
+.missing-value {
   color: var(--color-muted);
 }
 
@@ -367,11 +369,6 @@ input[inputmode="numeric"] {
   vertical-align: top;
 }
 
-/* A cell without a value: its dash quieter than the values around it. */
-.missing-value {
-  color: var(--color-muted);
-}
-
 /* Five stars as the game shows them: filled, or outlined when empty. The shapes tell them apart, and
    the outline keeps the muted text's contrast. */
 .stars {
@@ -427,17 +424,7 @@ input[inputmode="numeric"] {
   text-align: center;
 }
 
-.position {
-  display: inline-block;
-  min-width: 2.625rem;
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  line-height: 1.5rem;
-  text-align: center;
-}
-
-/* One plate per line: the class sets its colours, the shared rule paints them. */
+/* One plate per line: the class sets its colours, .position paints them. */
 .position-goalkeeper {
   --position-bg: var(--color-position-goalkeeper-bg);
   --position-ink: var(--color-position-goalkeeper-ink);
@@ -448,12 +435,16 @@ input[inputmode="numeric"] {
   --position-ink: var(--color-position-defence-ink);
 }
 
-.position-goalkeeper,
-.position-defence,
-.position-midfield,
-.position-attack {
+.position {
+  display: inline-block;
+  min-width: 2.625rem;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
   background: var(--position-bg);
   color: var(--position-ink);
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
 }
 
 .position-midfield {

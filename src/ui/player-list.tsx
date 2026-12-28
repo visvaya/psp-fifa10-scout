@@ -300,9 +300,9 @@ const TableRow = memo(function TableRow({
             dispatch({ type: "player-opened", id: player.id });
           }}
         >
+          <RowMarks player={player} watched={watched} />
           <PortraitSlot player={player} />
           <span className="who-name">{player.name}</span>
-          <RowMarks player={player} watched={watched} />
         </button>
       </th>
       {columns.slice(1).map((column) => (

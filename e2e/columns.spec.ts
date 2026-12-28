@@ -15,6 +15,7 @@ import {
   openSection,
   phoneSort,
   PHONE,
+  expectSidewaysScroll,
   pinnedWidth,
   playerCard,
   scrollLeftOf,
@@ -261,8 +262,12 @@ test.describe("phone pinned columns", () => {
       value: { pinnedColumns: ["overall", "positionCode"] },
     });
     await page.getByRole("button", { name: "Kolumny", exact: true }).click();
-    // Name plus both pins passes 80 % of the width here: the older OVR pin is dropped.
-    await expect(page.locator(".player-rows-header .column-label.pinned")).toHaveText(["Poz."]);
+    // Both fit beside the name at 390 px; at 320 px they pass 80 % of the width with it, so the older
+    // OVR pin is dropped.
+    const pinnedHeads = page.locator(".player-rows-header .column-label.pinned");
+    await expect(pinnedHeads).toHaveText(["OVR", "Poz."]);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect(pinnedHeads).toHaveText(["Poz."]);
     const row = page.locator(".player-row").first();
     const pinned = row.locator(".player-row-cell.pinned");
     await expect(pinned).toHaveCount(1);
@@ -278,7 +283,7 @@ test.describe("phone pinned columns", () => {
     // The pins come back with the stored preferences.
     await page.reload();
     await expectCount(page, "62 zawodników");
-    await expect(page.locator(".player-rows-header .column-label.pinned")).toHaveText(["Poz."]);
+    await expect(pinnedHeads).toHaveText(["Poz."]);
   });
 });
 
@@ -331,7 +336,7 @@ test.describe("phone table layout", () => {
     const rating = row.locator(".player-row-cell").first();
     await expect.poll(async () => 390 - (await drawnBox(rating)).x).toBeLessThan(80);
     await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling");
-    await expect(page.locator(".phone-list")).toHaveAttribute("data-more");
+    await expectSidewaysScroll(page);
     expect((await drawnBox(row)).height).toBeCloseTo(58, 0);
     const name = row.locator(".player-row-text");
     expect(await widthOf(name)).toBeCloseTo(await pinnedWidth(page), 0);

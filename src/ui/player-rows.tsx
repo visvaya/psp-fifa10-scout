@@ -1,7 +1,7 @@
 // The filtered players on phones: the table's rows scrolling sideways under a pinned first column with
 // the marks, the face, the name and the line under it.
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
+import type { CSSProperties, Dispatch, JSX, RefObject, UIEvent } from "react";
 import { fitPins } from "../logic/column-pins.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
@@ -24,7 +24,6 @@ import { pinnedClass, RowsHeader } from "./phone-header.tsx";
 import { positionPlateRem, rootFontPx } from "./rem.ts";
 import { TEXT } from "./text.ts";
 import { useRows } from "./use-rows.ts";
-import { NBSP } from "./typeset.ts";
 
 declare module "react" {
   // CSS custom properties in the style type: the phone layout passes its computed widths to list.css.
@@ -36,16 +35,14 @@ declare module "react" {
 const NO_PINS: readonly SortKey[] = [];
 
 /**
- * The phone table in rem: the pinned first column (at most 236 px; narrowed to 60 % of a narrow list),
+ * The phone table in rem: the pinned first column (184 px; narrowed to 60 % of a narrow list),
  * a rating's width, a label's width per character and the padding of a label or a value.
  */
 const PHONE = {
-  nameRem: 14.75,
+  nameRem: 11.5,
   nameShare: 0.6,
   ratingRem: 2.625,
   paddingRem: 0.5,
-  /** The fade at the right edge while columns follow (--space-5 in base.css). */
-  fadeRem: 1.25,
 } as const;
 
 /**
@@ -55,12 +52,22 @@ const PHONE = {
 const phoneColumnRem = (labelRem: number, valueRem: number): number =>
   Math.max(PHONE.ratingRem, labelRem + PHONE.paddingRem, valueRem + PHONE.paddingRem);
 
-/** Each label's width in rem, in the labels' font (bold, --font-size-sm). */
+/**
+ * Each label's width in rem, in the labels' font (bold, --font-size-sm): on two lines where it has
+ * several words, split where the longer line is shortest.
+ */
 const measureLabels = (labels: readonly string[]): readonly number[] => {
   const root = getComputedStyle(document.documentElement);
   const sizeRem = Number.parseFloat(root.getPropertyValue("--font-size-sm")) || 1;
   const font = `600 ${String(sizeRem * rootFontPx())}px ${getComputedStyle(document.body).fontFamily}`;
-  return labels.map((label) => widestTextRem([label], font));
+  return labels.map((label) => {
+    const words = label.split(" ");
+    return Math.min(
+      ...words.map((_, at) =>
+        widestTextRem([words.slice(0, at).join(" "), words.slice(at).join(" ")], font),
+      ),
+    );
+  });
 };
 
 /**
@@ -103,39 +110,6 @@ const phoneLayout = (widths: readonly number[]): CSSProperties => {
 };
 
 /**
- * The club after its separator, in parts the ellipsis replaces whole: the separator with the image and
- * the first word, then each further word after a non-breaking space, so the line never ends in a space
- * before the ellipsis.
- */
-const WholeWords = ({
-  text,
-  separator,
-  image,
-}: {
-  text: string;
-  separator: string;
-  image: ReactNode;
-}) => {
-  const [first = ""] = text.split(" ");
-  return (
-    <>
-      <span className="meta-part">
-        {separator}
-        {image}
-        {first}
-      </span>
-      {/* Keyed by where each word starts: words may repeat ("Landu Landu"). */}
-      {[...text.matchAll(/ (\S+)/gu)].map((match) => (
-        <span key={match.index} className="meta-part">
-          {NBSP}
-          {match[1]}
-        </span>
-      ))}
-    </>
-  );
-};
-
-/**
  * The name, also as "A. Surname" when it has two parts, which list.css shows instead once the full name
  * no longer fits its column (fitNames measures each row, so no length decides it in advance).
  */
@@ -152,8 +126,8 @@ const PhoneName = ({ player }: { player: Player }) =>
   );
 
 /**
- * Where the list scrolls so a focused label shows whole between the pinned heads and the right edge's
- * fade (from its start when it does not fit there). Measured within the header's content, whatever the
+ * Where the list scrolls so a focused label shows whole between the pinned heads and the right edge
+ * (from its start when it does not fit there). Measured within the header's content, whatever the
  * header's own scroll. A pinned head stays where it is.
  */
 const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): number => {
@@ -168,35 +142,19 @@ const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): n
     [...header.querySelectorAll(".player-rows-grid > .pinned")].at(-1) ??
     header.querySelector(".player-rows-grid > :first-child");
   const covered = head ? head.getBoundingClientRect().right - headerBox.left : 0;
-  const edge = header.clientWidth - PHONE.fadeRem * rem;
+  const edge = header.clientWidth;
   const fits = (scroll: number) => left - scroll >= covered && right - scroll <= edge;
   if (fits(from)) return from;
-  const showEnd = right - edge;
+  // Whole pixels: WebKit drops the fraction of a scroll, which would leave the label's end cut.
+  const showEnd = Math.ceil(right - edge);
   if (showEnd > from && fits(showEnd)) return showEnd;
   // A label wider than the room beside the pinned heads shows from its start, a padding right of them.
   return left - PHONE.paddingRem * rem - covered;
 };
 
 /**
- * Tells list.css, on the frame of the list and its labels, how far the list has scrolled sideways,
- * whether columns lie beyond its right edge and how wide its scrollbar is.
- */
-const followScroll = (list: HTMLElement, frame: HTMLElement): void => {
-  const { clientWidth, offsetWidth } = list;
-  // From where the labels end rather than from the scroll width: Chromium can stop short of the scroll
-  // width by the scrollbar's width. A pixel's leeway for rounding.
-  const edge = list.getBoundingClientRect().left + clientWidth;
-  const cut = [...frame.querySelectorAll(".player-rows-grid > .column-label")]
-    .map((label) => label.getBoundingClientRect())
-    .find((box) => box.right > edge + 1);
-  frame.style.setProperty("--phone-scrollbar", `${String(offsetWidth - clientWidth)}px`);
-  frame.toggleAttribute("data-more", cut !== undefined);
-  fitRows(frame);
-};
-
-/**
- * The line under the name (position, age, club, owner, 2026-11-05): the line's ellipsis replaces the age,
- * and the club's words, whole, never leaving a space before it. What has a column shows there instead.
+ * The line under the name (position, age, club, owner, 2026-11-05): a part that does not fit leaves the
+ * line whole, the club's name first, then its crest. What has a column shows there instead.
  */
 const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortKey[] }) => {
   const [position, age, club] = [
@@ -205,22 +163,16 @@ const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortK
     !columns.includes("clubName"),
   ];
   if (!(position || age || club)) return null;
-  // The first part opens the line and needs no separator.
+  // The spaces keep the parts apart where the line is read as text.
   return (
     <span className="player-row-meta">
-      {position ? <PositionName code={player.positionCode} name={player.positionName} /> : null}
-      {age ? (
-        <span className="meta-part">
-          {position ? TEXT.rowMetaPartSeparator : ""}
-          {TEXT.years(player.age)}
-        </span>
-      ) : null}
+      {position ? <PositionName code={player.positionCode} name={player.positionName} /> : null}{" "}
+      {age ? <span>{TEXT.years(player.age)}</span> : null}{" "}
       {club ? (
-        <WholeWords
-          text={clubText(player)}
-          separator={position || age ? TEXT.rowMetaPartSeparator : ""}
-          image={<GameImage image={crestOf(player.clubId)} />}
-        />
+        <>
+          <GameImage image={crestOf(player.clubId)} />
+          <span className="meta-club">{clubText(player)}</span>
+        </>
       ) : null}
     </span>
   );
@@ -283,17 +235,17 @@ export const PhoneRow = memo(function PhoneRow(
 });
 
 /**
- * The frame and the rows for followScroll, which also runs as the screen, the text size and the columns
- * change, as they move the edges as much as scrolling does.
+ * The frame and the rows, whose names and lines are fitted again as the screen, the text size and the
+ * columns change.
  */
-const useFollowedEdges = (scrollRef: RefObject<HTMLElement | null>) => {
+const useRefittedRows = (scrollRef: RefObject<HTMLElement | null>) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
     const [frame, list, rows] = [frameRef.current, scrollRef.current, rowsRef.current];
     if (frame === null || list === null || rows === null) return undefined;
     const observer = new ResizeObserver(() => {
-      followScroll(list, frame);
+      fitRows(frame);
     });
     observer.observe(list);
     observer.observe(rows);
@@ -394,7 +346,7 @@ const usePhoneView = (props: ListProps) => {
   );
   const listWidth = useListWidth(scrollRef, (props.pinnedColumns ?? NO_PINS).length > 0);
   const { columns, labels, layout, pinLeft } = usePhoneColumns(props, listWidth);
-  const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
+  const { frameRef, rowsRef } = useRefittedRows(scrollRef);
   useFittedRows(frameRef);
   const focusLabel = useCallback(
     (label: HTMLElement) => {
@@ -403,12 +355,7 @@ const usePhoneView = (props: ListProps) => {
     [scrollRef, headerRef],
   );
   const onScroll = (event: UIEvent<HTMLElement>) => {
-    followListScroll(
-      event.currentTarget,
-      headerRef.current,
-      frameRef.current,
-      props.onScrollOffset,
-    );
+    followListScroll(event.currentTarget, headerRef.current, props.onScrollOffset);
   };
   return {
     headerRef,
@@ -421,15 +368,13 @@ const usePhoneView = (props: ListProps) => {
   };
 };
 
-/** Follows the list's sideways scroll with the labels and the edge marks. */
+/** Follows the list's sideways scroll with the labels. */
 const followListScroll = (
   list: HTMLElement,
   header: HTMLElement | null,
-  frame: HTMLElement | null,
   onScrollOffset: (offset: number) => void,
 ): void => {
   if (header !== null) header.scrollTo({ left: list.scrollLeft, behavior: "instant" });
-  if (frame !== null) followScroll(list, frame);
   onScrollOffset(list.scrollTop);
 };
 
