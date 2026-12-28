@@ -71,6 +71,20 @@ const resetFilters = (dispatch: Dispatch<ScoutAction>): void => {
   dispatch({ type: "filters-reset" });
 };
 
+/** Takes back the last change without the panel; the last step removes the button, so the focus moves on. */
+const UndoButton = ({ steps, dispatch }: { steps: number; dispatch: Dispatch<ScoutAction> }) => (
+  <button
+    type="button"
+    className="link-button"
+    onClick={() => {
+      if (steps === 1) document.getElementById(RESULTS_TITLE_ID)?.focus();
+      dispatch({ type: "undo" });
+    }}
+  >
+    {TEXT.undo}
+  </button>
+);
+
 export const NoMatches = ({ dispatch }: { dispatch: Dispatch<ScoutAction> }) => (
   <MessageBox kind="neutral" icon="filter" id="players-list" tabIndex={-1}>
     <p>{TEXT.noMatches}</p>
@@ -148,6 +162,9 @@ const ResultsBar = (
 ): JSX.Element => (
   <div className="results-bar">
     <ResultCount count={props.count} />
+    {props.state.undo.length > 0 && !props.filtersOpen ? (
+      <UndoButton steps={props.state.undo.length} dispatch={props.dispatch} />
+    ) : null}
     {props.wide && props.active > 0 ? (
       <button
         type="button"

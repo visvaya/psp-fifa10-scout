@@ -1,5 +1,5 @@
 // The interface's icons: Phosphor Icons 2.1.1 (MIT), bold weight, as path data in a 256 view box. Only
-// the icons the interface uses now; later steps add more.
+// the icons the interface uses.
 import type { JSX } from "react";
 
 // The icons the player card step added.

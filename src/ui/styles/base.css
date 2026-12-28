@@ -356,12 +356,12 @@ input[inputmode="numeric"] {
   vertical-align: -0.125em;
 }
 
-.star {
+.stars svg {
   width: 1em;
   height: 1em;
 }
 
-.star path {
+.stars path {
   fill: none;
   stroke: var(--color-muted);
   stroke-width: 1.5;

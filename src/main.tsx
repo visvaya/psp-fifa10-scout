@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { activeRegistration } from "./ui/app-update.ts";
 import { App } from "./ui/app.tsx";
+import { dropStaleLayer } from "./ui/use-back-close.ts";
 import "./ui/fonts.css";
 import "./ui/styles/base.css";
 import "./ui/styles/shell.css";
@@ -28,6 +29,8 @@ const registering =
           activeRegistration(registration, navigator.serviceWorker.ready),
         )
     : null;
+
+dropStaleLayer();
 
 createRoot(container).render(
   <StrictMode>

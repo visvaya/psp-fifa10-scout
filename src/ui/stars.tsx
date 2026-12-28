@@ -13,7 +13,7 @@ type Fill = "full" | "half" | "empty";
 
 /** One star, filled, half filled or outlined: the shapes tell them apart. */
 const Star = ({ fill }: { fill: Fill }) => (
-  <svg className={`star star-${fill}`} viewBox="0 0 24 24" focusable="false">
+  <svg className={`star-${fill}`} viewBox="0 0 24 24" focusable="false">
     <path d={STAR_PATH} />
     {fill === "half" ? <path className="star-half-fill" d={HALF_PATH} /> : null}
   </svg>

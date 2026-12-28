@@ -214,7 +214,7 @@ test("browser back: closes the panel twice in a row, and a button removes its en
   await expect(filterPanel(page)).toHaveCount(0);
 });
 
-test("browser back: closes the panel again after a reload while it was open", async ({ page }) => {
+test("browser back: leaves no dead step after a reload with the panel open", async ({ page }) => {
   await loadDatabase(page);
   await openFilters(page);
   await expect.poll(async () => panelOpen(page)).toBe(true);
@@ -222,9 +222,8 @@ test("browser back: closes the panel again after a reload while it was open", as
   await expect(filterPanel(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Filtry/u })).toBeVisible();
   await expectCount(page, "62\u00a0zawodników");
-  // The page stays after the stale entry; a new open and back still closes the panel.
-  await page.goBack();
-  await expectCount(page, "62\u00a0zawodników");
+  // The panel's entry goes with it, so back would leave the page; a new open and back closes the panel.
+  await expect.poll(() => page.evaluate(() => "layerOpen" in Object(history.state))).toBe(false);
   await openAndGoBack(page);
 });
 

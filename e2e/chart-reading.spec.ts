@@ -47,6 +47,12 @@ test.describe("chart reading", () => {
     );
     await expect(reading).toHaveAttribute("aria-valuenow", "44");
     await expectNoAxeViolations(page);
+    // A click inside the dialog leaves it open, one outside closes it and leaves the card.
+    await chart.getByRole("heading", { level: 2 }).click();
+    await expect(chart).toBeVisible();
+    await page.mouse.click(8, 400);
+    await expect(chart).toHaveCount(0);
+    await expect(playerCard(page, "Paweł Brożek")).toBeVisible();
   });
 
   // The compact chart on the card reads at an age by the same slider, by pointer and keys.

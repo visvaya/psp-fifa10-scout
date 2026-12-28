@@ -43,6 +43,23 @@ test.describe("undo", () => {
     await expect(undo).toBeDisabled();
   });
 
+  // Owner, 2026-11-05: the way back stands by the results; clearing the filters does not ask, so it must.
+  test("takes a cleared filter back beside the results, without the panel", async ({ page }) => {
+    await loadDatabase(page);
+    const undo = page.locator(".results-bar").getByRole("button", { name: "Cofnij" });
+    await expect(undo).toHaveCount(0);
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("messi");
+    await expectCount(page, "1 zawodnik");
+    await page.getByRole("button", { name: "Wyczyść filtry" }).click();
+    await expectCount(page, "62 zawodników");
+    await undo.click();
+    await expectCount(page, "1 zawodnik");
+    await undo.click();
+    await expectCount(page, "62 zawodników");
+    await expect(undo).toHaveCount(0);
+    await expect(page.locator("#results-title")).toBeFocused();
+  });
+
   // A removed chip takes its button along, so the focus goes to what stands in its place.
   test("keeps the keyboard focus in the bar as the filters are removed", async ({ page }) => {
     await loadDatabase(page);

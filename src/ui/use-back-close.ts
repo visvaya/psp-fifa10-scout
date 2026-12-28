@@ -2,6 +2,12 @@
 // layer pushes one history entry; closing it any other way removes that entry with history.back().
 import { useEffect, useRef } from "react";
 
+/** A reload with a layer open leaves its entry behind, and the next back would do nothing: it goes. */
+export const dropStaleLayer = (): void => {
+  const state: unknown = history.state;
+  if (typeof state === "object" && state !== null && "layerOpen" in state) history.back();
+};
+
 /**
  * useBackClose(open, close): while `open`, a popstate dispatches `close`; closing by a button or any
  * other change of `open` gives the pushed history entry back.

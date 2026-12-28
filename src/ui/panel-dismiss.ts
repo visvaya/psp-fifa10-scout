@@ -68,7 +68,8 @@ export const usePanelDismiss = (
 /**
  * Places a small panel under its button, or above it when only there it fits, within the viewport:
  * sideways at least `rem` from its edges, and no taller than the free room on the chosen side (it
- * scrolls inside). Re-placed on resize and scroll; the panel ref is for the element it places.
+ * scrolls inside). Re-placed on resize, on scroll and when its button changes size; the panel ref is
+ * for the element it places.
  */
 export const usePanelPlace = <T extends HTMLElement>(
   open: boolean,
@@ -95,9 +96,13 @@ export const usePanelPlace = <T extends HTMLElement>(
       shown.style.maxHeight = `${String(maxHeight)}px`;
     };
     place();
+    // A choice in the panel can lengthen its button and wrap the row.
+    const resized = new ResizeObserver(place);
+    if (button.current !== null) resized.observe(button.current);
     window.addEventListener("resize", place);
     document.addEventListener("scroll", place, true);
     return () => {
+      resized.disconnect();
       window.removeEventListener("resize", place);
       document.removeEventListener("scroll", place, true);
     };

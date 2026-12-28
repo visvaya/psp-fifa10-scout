@@ -15,7 +15,6 @@ import type { Player } from "../logic/players.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import { CardSections } from "./card-folded.tsx";
 import { BestPeakFacts, ScoreStrip } from "./card-sections.tsx";
-import { CardActions } from "./watchlist-section.tsx";
 import type { CardSectionId } from "./card-sections.tsx";
 import { DevelopmentChart } from "./curve-chart.tsx";
 import { FieldHelp } from "./field-help.tsx";
@@ -29,7 +28,7 @@ import {
 } from "./game-image.tsx";
 import type { ImageName } from "./game-image.tsx";
 import { Icon } from "./icon.tsx";
-import { NoteSection } from "./note-section.tsx";
+import { ActionsAndNote } from "./note-section.tsx";
 import { clubText } from "./player-list.tsx";
 import { PositionName } from "./position-name.tsx";
 import type { PositionNames } from "./position-name.tsx";
@@ -197,12 +196,9 @@ interface PlayerCardProps {
 interface CardBodyProps extends PlayerCardProps {
   readonly wide: boolean;
   readonly chart: CurveChart | null;
-  readonly noteOpen: boolean;
-  readonly noteFor: number | null;
   readonly offerDeal: { readonly context: OfferContext; readonly currency: CurrencyCode } | null;
   readonly openSections: ReadonlySet<CardSectionId>;
   readonly onToggleSection: (id: CardSectionId, open: boolean) => void;
-  readonly onAddNote: () => void;
 }
 
 const CardBody = (props: CardBodyProps): JSX.Element => {
@@ -218,23 +214,13 @@ const CardBody = (props: CardBodyProps): JSX.Element => {
       />
       <ScoreStrip player={player} showPotential={showPotential} />
       <BestPeakFacts player={player} showPotential={showPotential} names={names} />
-      <CardActions
-        playerId={player.id}
+      <ActionsAndNote
+        key={`note-${String(player.id)}`}
+        player={player}
         watched={props.watched}
-        showNoteButton={!props.noteOpen}
-        onAddNote={props.onAddNote}
+        note={props.note}
         dispatch={dispatch}
       />
-      {props.noteOpen ? (
-        <NoteSection
-          key={player.id}
-          playerId={player.id}
-          playerName={player.name}
-          note={props.note}
-          focus={props.noteFor === player.id}
-          dispatch={dispatch}
-        />
-      ) : null}
       {props.chart === null ? null : (
         <DevelopmentChart key={player.id} name={player.name} chart={props.chart} />
       )}
@@ -266,7 +252,6 @@ export const PlayerCard = (props: PlayerCardProps): JSX.Element => {
   const [openSections, setOpenSections] = useState<ReadonlySet<CardSectionId>>(
     () => new Set(["contract"]),
   );
-  const [noteFor, setNoteFor] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   useBackClose(!wide, onClose);
   useEscapeClose(onClose);
@@ -304,14 +289,9 @@ export const PlayerCard = (props: PlayerCardProps): JSX.Element => {
             {...props}
             wide={wide}
             chart={chart}
-            noteOpen={props.note !== undefined || noteFor === player.id}
-            noteFor={noteFor}
             offerDeal={offerDeal}
             openSections={openSections}
             onToggleSection={onToggleSection}
-            onAddNote={() => {
-              setNoteFor(player.id);
-            }}
           />
         </div>
       </div>

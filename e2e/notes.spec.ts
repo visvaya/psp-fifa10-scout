@@ -9,6 +9,7 @@ import {
   openView,
   PHONE,
   playerCard,
+  sequentially,
   test,
   viewButton,
   viewRegion,
@@ -97,6 +98,45 @@ test.describe("notes on players", () => {
     await expect(note).toHaveValue("");
     await expect(note).toBeFocused();
     await expectStored(page, "notes", { value: [] });
+  });
+});
+
+test.describe("a stored note", () => {
+  test.use(WIDE);
+
+  test("does not take the focus when its card opens again", async ({ page }) => {
+    await loadDatabase(page);
+    const rows = page.locator("tbody button.who");
+    await rows.nth(0).click();
+    await addNote(playerCard(page));
+    await rows.nth(1).click();
+    await rows.nth(0).click();
+    await expect(playerCard(page).getByRole("button", { name: "Dodaj notatkę" })).toBeVisible();
+    await expect(playerCard(page).getByRole("textbox", NOTE_FIELD)).toHaveCount(0);
+  });
+
+  // Emptied, it leaves the store; its field must not leave from under the keyboard.
+  test("keeps its field and the focus when emptied or cleared", async ({ page }) => {
+    await loadDatabase(page);
+    const card = await openBrozek(page);
+    const note = await addNote(card);
+    await sequentially([false, true], async (byButton) => {
+      await note.fill(NOTE);
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+      await openBrozek(page);
+      await expect(note).toHaveValue(NOTE);
+      if (byButton) {
+        await card.getByRole("button", { name: "Wyczyść: Twoja notatka" }).click();
+        await card.getByRole("button", { name: "Wyczyść", exact: true }).click();
+      } else {
+        await note.fill("");
+      }
+      await expectStored(page, "notes", { value: [] });
+      await expect(note).toBeFocused();
+    });
+    await page.keyboard.type("Nowa");
+    await expect(note).toHaveValue("Nowa");
   });
 });
 

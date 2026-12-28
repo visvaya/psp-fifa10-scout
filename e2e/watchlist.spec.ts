@@ -70,6 +70,31 @@ test.describe("own watchlist", () => {
   });
 });
 
+test.describe("own watchlist, the star that removes", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  // The rating's outlined stars once shared its class and left it almost blank.
+  test("is filled in the wish list view", async ({ page }) => {
+    await loadDatabase(page);
+    const card = await openBrozek(page);
+    await card.getByRole("button", { name: "Dodaj do listy" }).click();
+    await page.keyboard.press("Escape");
+    await openView(page, "Lista życzeń");
+    const star = page
+      .getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" })
+      .locator("path");
+    const accent = await page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--color-accent)";
+      document.body.append(probe);
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    });
+    await expect(star).toHaveCSS("fill", accent);
+  });
+});
+
 test.describe("own watchlist, focus and store", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

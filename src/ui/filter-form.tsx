@@ -3,7 +3,6 @@ import type { Dispatch, JSX } from "react";
 import type { CurrencyCode } from "../data/career-save.ts";
 import { LIST_COLUMNS } from "../logic/columns.ts";
 import { boundsOf } from "../logic/field-bounds.ts";
-
 import type { FlagKey, ListKey, RangeKey } from "../logic/filter-players.ts";
 import { activeFilters } from "../logic/filter-changes.ts";
 import { SEASON_STAT_KEYS } from "../logic/season-stats.ts";
