@@ -69,6 +69,9 @@ export interface ScoutSort {
   readonly direction: SortDirection;
 }
 
+/** The screens of the app: the start files, the player list, the notes, the wish lists and the club. */
+export type ScoutView = "start" | "list" | "notes" | "watchlist" | "club";
+
 export interface Preferences extends SigningPreference {
   readonly filters: ScoutFilters;
   readonly sort: ScoutSort;
@@ -115,7 +118,7 @@ export interface ScoutState extends Preferences, SigningState {
   readonly error: ScoutError | null;
   /** The app keeps a career save the players shown do not use (load-memory.ts). */
   readonly unusedSave: boolean;
-  readonly view: "start" | "list";
+  readonly view: ScoutView;
   readonly openPlayerId: number | null;
   /** The names of each game language read so far. */
   readonly languages: GameLanguages;
@@ -132,6 +135,17 @@ export interface ScoutState extends Preferences, SigningState {
   /** The repair of the loaded career's stuck season: the picked player and its building, save or failure. */
   readonly repair: RepairState;
 }
+
+/**
+ * The view that can show with these players and career: without players only the start view, the club
+ * only with a career, and the list stands in for the club when a load takes the career away.
+ */
+type ViewState = Pick<ScoutState, "players" | "myTeamId" | "career">;
+const settledView = (view: ScoutView, state: ViewState): ScoutView => {
+  if (state.players === null) return "start";
+  if (view === "club" && (state.myTeamId === null || state.career === null)) return "list";
+  return view;
+};
 
 /** Null goes back to the career's currency. */
 type CurrencyAction = { readonly type: "currency-chosen"; readonly currency: CurrencyCode | null };
@@ -352,7 +366,10 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
         openPlayerId: null,
         repair: null,
       };
-      return withChangedMoneyFilters(state, loaded);
+      return withChangedMoneyFilters(state, {
+        ...loaded,
+        view: settledView(loaded.view, loaded),
+      });
     }
     // Stryker disable next-line StringLiteral: the case falls through to default, so its label changes nothing.
     case "load-failed":
@@ -417,7 +434,7 @@ const changes = (
     case "language-chosen":
       return { ...state, gameLanguage: action.language };
     case "view-changed":
-      return { ...state, view: action.view };
+      return { ...state, view: settledView(action.view, state), openPlayerId: null };
     case "filters-changed":
       return {
         ...state,

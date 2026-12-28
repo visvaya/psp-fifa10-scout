@@ -15,6 +15,7 @@ import {
   headerWidths,
   loadCareer,
   loadDatabase,
+  openView,
   pickGame,
   test,
   openSection,
@@ -387,7 +388,7 @@ test.describe("game language", () => {
     await expect(language).toHaveValue("pol_pl");
     await expectNoAxeViolations(page);
     await language.selectOption({ label: "Angielskie z bazy fifa.db" });
-    await page.getByRole("button", { name: "Lista zawodników" }).click();
+    await openView(page, "Zawodnicy");
     await expect(page.getByRole("checkbox", { name: "GK", exact: true })).toBeVisible();
     await openSection(page, "Klub");
     await expect(page.getByRole("checkbox", { name: "Poland" })).toBeVisible();

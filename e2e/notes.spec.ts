@@ -5,8 +5,12 @@ import {
   expectNoHorizontalOverflow,
   expectStored,
   loadDatabase,
+  openView,
   PHONE,
   test,
+  viewButton,
+  viewRegion,
+  WIDE,
   writeStored,
 } from "./support.ts";
 
@@ -94,11 +98,11 @@ test.describe("notes view", () => {
   // a player in the database opens his card, one missing shows the stored name.
   test("lists the notes and opens a player's card from them", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Notatki" }).click();
-    const notes = page.getByRole("dialog", { name: "Notatki" });
+    await openView(page, "Notatki");
+    const notes = viewRegion(page, "Notatki");
     await expect(notes.getByText(/^Nie masz jeszcze notatek/u)).toBeVisible();
     await expectNoAxeViolations(page);
-    await notes.getByRole("button", { name: "Zamknij" }).click();
+    await openView(page, "Zawodnicy");
 
     const stored = { schemaVersion: 1, value: missing.slice(0, 1) };
     await page.evaluate(writeStored, ["notes", stored] as const);
@@ -106,8 +110,8 @@ test.describe("notes view", () => {
     const card = await openBrozek(page);
     await card.getByRole("textbox", NOTE_FIELD).fill(NOTE);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Notatki" }).click();
-    const items = notes.getByRole("listitem");
+    await openView(page, "Notatki");
+    const items = viewRegion(page, "Notatki").getByRole("listitem");
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText("Paweł Brożek");
     // The note goes on below its first line, so the line ends with an ellipsis.
@@ -132,12 +136,16 @@ test.describe("notes view", () => {
     await opened.getByRole("textbox", NOTE_FIELD).fill("");
     await page.keyboard.press("Escape");
     await expect(opened).toBeHidden();
-    await expect(notes.getByRole("button", { name: "Zamknij" })).toBeFocused();
+    const notesTitle = viewRegion(page, "Notatki").getByRole("heading", {
+      name: "Notatki",
+      level: 2,
+    });
+    await expect(notesTitle).toBeFocused();
   });
 });
 
 test.describe("notes view, removing", () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  test.use({ ...WIDE });
 
   // A note of a player the database lacks cannot open his card, so the view removes it, after a
   // question; the focus moves on to the next note, or to the empty view.
@@ -145,8 +153,8 @@ test.describe("notes view, removing", () => {
     await loadDatabase(page);
     await page.evaluate(writeStored, ["notes", { schemaVersion: 1, value: missing }] as const);
     await page.reload();
-    await page.getByRole("button", { name: "Notatki" }).click();
-    const notes = page.getByRole("dialog", { name: "Notatki" });
+    await openView(page, "Notatki");
+    const notes = viewRegion(page, "Notatki");
     const removeNowak = notes.getByRole("button", { name: "Usuń notatkę: Jan Nowak" });
     await removeNowak.click();
     await expect(notes.getByText("Usunąć notatkę: Jan Nowak?")).toBeVisible();
@@ -189,9 +197,7 @@ test.describe("notes view, removing", () => {
 test.describe("notes on a phone", () => {
   test.use(PHONE);
 
-  test("opens the notes beside the filters and fits the note field in the card", async ({
-    page,
-  }) => {
+  test("opens the notes from the tab bar and fits the note field in the card", async ({ page }) => {
     await loadDatabase(page);
     await page.getByRole("button", { name: "Filtry" }).tap();
     const filters = page.getByRole("dialog", { name: "Filtry" });
@@ -209,11 +215,10 @@ test.describe("notes on a phone", () => {
 
     await page.evaluate(writeStored, ["notes", { schemaVersion: 1, value: missing }] as const);
     await page.reload();
-    const button = page.getByRole("button", { name: "Notatki" });
+    const button = viewButton(page, "Notatki");
     await expect(button).toBeInViewport();
     await button.tap();
-    const notes = page.getByRole("dialog", { name: "Notatki" });
-    const items = notes.getByRole("listitem");
+    const items = viewRegion(page, "Notatki").getByRole("listitem");
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText("Jan Nowak");
     await expect(items.nth(1)).toContainText("Zawodnik nr 990002");

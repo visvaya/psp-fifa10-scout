@@ -1,0 +1,232 @@
+/* Old browser (index.html): the check in the page sets data-unsupported-browser on <html>. Flat selectors, since
+   a browser this old may not read nested CSS. The page shows its description and drops what promises an app. */
+.old-browser {
+  display: none;
+  margin: 0;
+  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px))
+    calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+  font-weight: 600;
+}
+
+[data-unsupported-browser] .old-browser {
+  display: block;
+}
+
+[data-unsupported-browser] .loading-note,
+[data-unsupported-browser] .skeleton {
+  display: none;
+}
+
+/* Start screen */
+.start {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-7) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+
+/* Positioned, so the visually hidden file input stays inside the step, not laid out against the page. */
+.step {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.file-label {
+  justify-self: start;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The hidden file input keeps the focus; its label shows it. */
+:focus-visible + .file-label {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:disabled + .file-label {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.loaded {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Loading placeholders (index.html before the app, the list while the stored game loads). */
+.skeleton {
+  border-radius: var(--radius-md);
+  background: var(--color-line);
+  animation: skeleton-pulse var(--skeleton-pulse-duration) ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: var(--skeleton-dim-opacity);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+.skeleton-heading {
+  height: var(--font-size-xl);
+  width: 40%;
+}
+
+.skeleton-step {
+  height: 8rem;
+  margin-top: var(--space-5);
+}
+
+.skeleton-line {
+  flex: 1;
+  height: var(--font-size-md);
+}
+
+.skeleton-rating {
+  width: var(--rating-width);
+  height: var(--font-size-lg);
+}
+
+.restoring {
+  overflow-y: auto;
+}
+
+.restoring .status {
+  padding: var(--space-4);
+}
+
+/* The load phase and the preparing note, at the top of the main area. */
+.status {
+  display: block;
+  margin-top: var(--space-4);
+  font-weight: 600;
+}
+
+.start-files > .button {
+  margin-top: var(--space-4);
+}
+
+.status:empty {
+  display: none;
+}
+
+/* An installed app needs no instructions on how to install it. */
+@media (display-mode: standalone) {
+  .install-help {
+    display: none;
+  }
+}
+
+/* The description of the tool (index.html), under the file steps. */
+.about {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
+  border-top: 1px solid var(--color-line);
+}
+
+.about h3 {
+  margin-top: var(--space-3);
+}
+
+.about p,
+.about ul {
+  margin: 0;
+}
+
+.about ul {
+  padding-left: var(--space-5);
+}
+
+.about figure {
+  margin: 0;
+}
+
+.about img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.about .phone-shot {
+  max-width: 16rem;
+}
+
+.about figcaption {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.about details {
+  border-bottom: 1px solid var(--color-line);
+  padding: var(--space-2) 0;
+}
+
+.about summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.about details p {
+  margin-top: var(--space-2);
+}
+
+/* The repair of a looped season, under the save's step: long names and paths wrap on a narrow phone. */
+.save-repair {
+  overflow-wrap: anywhere;
+}
+
+.save-repair > p {
+  margin: 0;
+}
+
+.save-repair h4,
+.save-repair h5 {
+  font-size: var(--font-size-md);
+}
+
+.save-repair h5 {
+  margin-top: var(--space-2);
+}
+
+.save-repair ol {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.save-repair summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.save-repair dl {
+  margin: var(--space-2) 0 0;
+}
+
+.save-repair dt {
+  font-weight: 600;
+}
+
+.save-repair dd {
+  margin: var(--space-1) 0 var(--space-2);
+}

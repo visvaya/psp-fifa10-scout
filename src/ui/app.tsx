@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 import type { Dispatch, JSX } from "react";
 import {
   abbreviationIn,
@@ -9,14 +9,20 @@ import {
 } from "../logic/game-names.ts";
 import { shownCurrency } from "../logic/currency.ts";
 import { inClub } from "../logic/filter-players.ts";
+import type { CareerSummary } from "../logic/load-scout.ts";
 import type { OfferContext } from "../logic/offer.ts";
 import type { Player } from "../logic/players.ts";
 import type { ProfileMode } from "../logic/player-rating.ts";
 import { initialScoutState, scoutReducer } from "../logic/scout-state.ts";
 import { needsSignedList, profileModeOf, shownPlayers } from "../logic/signed-list.ts";
 import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
-import { BarDialogs } from "./bar-dialogs.tsx";
+import { ClubView } from "./club-view.tsx";
+import { Icon } from "./icon.tsx";
+import { useListScroll } from "./list-scroll.ts";
+import type { ListScroll } from "./list-scroll.ts";
 import { ListView } from "./list-view.tsx";
+import { Navigation } from "./navigation.tsx";
+import { NotesView } from "./notes-view.tsx";
 import { PlayerCard } from "./player-card.tsx";
 import type { PositionNames } from "./position-name.tsx";
 import { StartScreen } from "./start-screen.tsx";
@@ -27,6 +33,7 @@ import type { UpdatableRegistration } from "./app-update.ts";
 import { Logo } from "./logo.tsx";
 import { UpdatePrompt } from "./update-prompt.tsx";
 import { useMediaQuery, WIDE_QUERY } from "./use-media-query.ts";
+import { WatchlistView } from "./watchlist-view.tsx";
 import { useScoutFiles } from "./use-scout-files.ts";
 import { GameImages } from "./game-image.tsx";
 
@@ -129,20 +136,14 @@ const useStoredState = (state: ScoutState, files: ReturnType<typeof useScoutFile
 };
 
 /**
- * The title, a check for a new version once a worker is registered, and once there are players the
- * notes (on a phone they sit by the filters, list-view.tsx) and a switch between the list and the files.
+ * The title, a check for a new version once a worker is registered, and on a wide screen the navigation
+ * once the players are loaded.
  */
 const TopBar = (props: {
-  state: ScoutState;
-  /** The players once loaded. */
-  list: { readonly players: readonly Player[] } | null;
-  wide: boolean;
   update: ReturnType<typeof useAppUpdate>;
-  /** Position abbreviations in the chosen language. */
-  positionName: (code: number) => string;
-  dispatch: Dispatch<ScoutAction>;
-}) => {
-  const { state, list, wide, update, dispatch } = props;
+  navigation: JSX.Element | null;
+}): JSX.Element => {
+  const { update, navigation } = props;
   return (
     <header className="topbar">
       <div className="brand">
@@ -161,28 +162,10 @@ const TopBar = (props: {
           disabled={!canCheck(update.status)}
           onClick={update.check}
         >
-          <span aria-hidden="true">{UPDATE_TEXT.checkMark}</span>
+          <Icon name="undo" size={20} />
         </button>
       ) : null}
-      {list === null || !wide ? null : (
-        <BarDialogs
-          state={state}
-          players={list.players}
-          positionName={props.positionName}
-          dispatch={dispatch}
-        />
-      )}
-      {list === null ? null : (
-        <button
-          type="button"
-          className="button"
-          onClick={() => {
-            dispatch({ type: "view-changed", view: state.view === "list" ? "start" : "list" });
-          }}
-        >
-          {state.view === "list" ? TEXT.showFiles : TEXT.showList}
-        </button>
-      )}
+      {navigation}
     </header>
   );
 };
@@ -240,6 +223,151 @@ const OpenCard = (props: {
   );
 };
 
+type GameList = NonNullable<ReturnType<typeof useGameNames>["list"]>;
+type ScoutFiles = ReturnType<typeof useScoutFiles>;
+
+/** The start screen: the files and their description. */
+const StartView = (props: {
+  state: ScoutState;
+  language: string | null;
+  files: ScoutFiles;
+  offline: boolean;
+  dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => (
+  <StartScreen
+    state={props.state}
+    ready={props.files.ready}
+    language={props.language}
+    onGame={props.files.pickGame}
+    onSave={props.files.pickSave}
+    onForgetSave={props.files.forgetSave}
+    onDownloadSave={props.files.downloadSave}
+    onRepair={props.files.requestRepair}
+    onLocale={props.files.pickLocale}
+    dispatch={props.dispatch}
+    offline={props.offline}
+  />
+);
+
+/** The main area: the current view, with the start screen when files are shown or none can yet. */
+const GameView = (props: {
+  state: ScoutState;
+  list: GameList | null;
+  positionNames: PositionNames;
+  language: string | null;
+  files: ScoutFiles;
+  offline: boolean;
+  wide: boolean;
+  scroll: ListScroll;
+  club: { readonly myTeamId: number; readonly career: CareerSummary } | null;
+  dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => {
+  const { state, list, positionNames, language, files, offline, wide, scroll, club, dispatch } =
+    props;
+  if (state.view === "list" && list !== null)
+    return (
+      <ListView
+        state={state}
+        players={list.players}
+        collator={list.collator}
+        positionName={positionNames.short}
+        wide={wide}
+        scroll={scroll}
+        dispatch={dispatch}
+      />
+    );
+  if (state.view === "notes" && list !== null)
+    return <NotesView notes={state.notes} players={list.players} dispatch={dispatch} />;
+  if (state.view === "watchlist" && list !== null)
+    return (
+      <WatchlistView
+        watchlist={state.watchlist}
+        players={list.players}
+        career={club !== null}
+        dispatch={dispatch}
+      />
+    );
+  if (state.view === "club" && list !== null && club !== null)
+    return (
+      <ClubView
+        // Today's players, whatever profile the list shows; no game language changes a player's name.
+        players={state.players ?? list.players}
+        myTeamId={club.myTeamId}
+        career={club.career}
+        showPotential={state.showPotential}
+        positionName={positionNames.short}
+        dispatch={dispatch}
+      />
+    );
+  return (
+    <StartView
+      state={state}
+      language={language}
+      files={files}
+      offline={offline}
+      dispatch={dispatch}
+    />
+  );
+};
+
+/** The page frame: the bar, the notices, the current view and on a phone the tab bar. */
+const AppFrame = (props: {
+  state: ScoutState;
+  dispatch: Dispatch<ScoutAction>;
+  update: ReturnType<typeof useAppUpdate>;
+  files: ScoutFiles;
+  list: GameList | null;
+  positionNames: PositionNames;
+  language: string | null;
+  wide: boolean;
+  scroll: ListScroll;
+  club: { readonly myTeamId: number; readonly career: CareerSummary } | null;
+  navigation: JSX.Element | null;
+}): JSX.Element => (
+  <GameImages pack={props.state.graphics} approximate={props.state.approximatePortraits === true}>
+    <div className="app">
+      <TopBar update={props.update} navigation={props.wide ? props.navigation : null} />
+      <UpdatePrompt
+        status={props.update.status}
+        install={props.update.install}
+        dismiss={props.update.dismiss}
+      />
+      <StorageNotice failed={props.files.storageFailed} />
+      <main className="main">
+        <GameView
+          state={props.state}
+          list={props.list}
+          positionNames={props.positionNames}
+          language={props.language}
+          files={props.files}
+          offline={!props.update.unregistered}
+          wide={props.wide}
+          scroll={props.scroll}
+          club={props.club}
+          dispatch={props.dispatch}
+        />
+      </main>
+      {props.wide ? null : props.navigation}
+      <OpenCard
+        state={props.state}
+        players={props.list?.players}
+        names={props.positionNames}
+        dispatch={props.dispatch}
+      />
+    </div>
+  </GameImages>
+);
+
+/** Moves the keyboard to the new view's heading, not on the first render. */
+const useViewHeadingFocus = (view: ScoutState["view"]): void => {
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (previousView.current === view) return;
+    previousView.current = view;
+    document.querySelector<HTMLElement>("main .view-heading")?.focus();
+  }, [view]);
+};
+
 /** registering: the service worker's registration, null where none is made (main.tsx). */
 export const App = (props: { registering: Promise<UpdatableRegistration> | null }): JSX.Element => {
   const [state, dispatch] = useReducer(scoutReducer, initialScoutState);
@@ -247,50 +375,32 @@ export const App = (props: { registering: Promise<UpdatableRegistration> | null 
   const wide = useMediaQuery(WIDE_QUERY);
   const { language, list, positionNames } = useGameNames(state);
   const update = useAppUpdate(props.registering);
+  const listScroll = useListScroll();
   useStoredState(state, files);
   useSignedList(state, files.requestSigned);
+  useViewHeadingFocus(state.view);
+  const club =
+    state.myTeamId !== null && state.career !== null
+      ? { myTeamId: state.myTeamId, career: state.career }
+      : null;
+  const navigation =
+    list === null ? null : (
+      <Navigation view={state.view} career={club !== null} wide={wide} dispatch={dispatch} />
+    );
 
   return (
-    <GameImages pack={state.graphics} approximate={state.approximatePortraits === true}>
-      <div className="app">
-        <TopBar
-          state={state}
-          list={list}
-          wide={wide}
-          update={update}
-          positionName={positionNames.short}
-          dispatch={dispatch}
-        />
-        <UpdatePrompt status={update.status} install={update.install} dismiss={update.dismiss} />
-        <StorageNotice failed={files.storageFailed} />
-        <main className="main">
-          {state.view === "list" && list !== null ? (
-            <ListView
-              state={state}
-              players={list.players}
-              collator={list.collator}
-              positionName={positionNames.short}
-              wide={wide}
-              dispatch={dispatch}
-            />
-          ) : (
-            <StartScreen
-              state={state}
-              ready={files.ready}
-              language={language}
-              onGame={files.pickGame}
-              onSave={files.pickSave}
-              onForgetSave={files.forgetSave}
-              onDownloadSave={files.downloadSave}
-              onRepair={files.requestRepair}
-              onLocale={files.pickLocale}
-              dispatch={dispatch}
-              offline={!update.unregistered}
-            />
-          )}
-        </main>
-        <OpenCard state={state} players={list?.players} names={positionNames} dispatch={dispatch} />
-      </div>
-    </GameImages>
+    <AppFrame
+      state={state}
+      dispatch={dispatch}
+      update={update}
+      files={files}
+      list={list}
+      positionNames={positionNames}
+      language={language}
+      wide={wide}
+      scroll={listScroll}
+      club={club}
+      navigation={navigation}
+    />
   );
 };

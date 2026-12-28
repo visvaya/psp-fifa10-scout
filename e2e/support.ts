@@ -47,6 +47,9 @@ export const test = base.extend<{ securityPolicy: undefined }>({
 /** The phone the phone specs use. */
 export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true } as const;
 
+/** The desktop the wide-screen specs use. */
+export const WIDE = { viewport: { width: 1280, height: 800 } } as const;
+
 /** Picks a game file once the input is enabled: setInputFiles also fills a disabled input, and a pick
  * made before the app opens its worker is lost (a user cannot pick there). */
 export const pickGame = async (page: Page, files: Parameters<Locator["setInputFiles"]>[0]) => {
@@ -226,6 +229,21 @@ export const firstCellOf = async (page: Page, heading: string) => {
   expect(index).toBeGreaterThan(0);
   return page.locator("tbody tr[aria-rowindex]").first().locator("th, td").nth(index);
 };
+
+/** A view's button in the navigation: the green bar on wide, the tab bar on a phone. */
+export const viewButton = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Główna" }).getByRole("button", { name, exact: true });
+
+/** Presses a view in the navigation and waits for it to be the current one. */
+export const openView = async (page: Page, name: string) => {
+  const button = viewButton(page, name);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-current", "page");
+};
+
+/** A view's region, named by its heading. */
+export const viewRegion = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
 
 /** Phone: opens the filter dialog and returns it. */
 export const openFilters = async (page: Page) => {

@@ -11,24 +11,21 @@ import {
   columnLabel,
   columnText,
   ROW_HEIGHT_REM,
-  rootFontPx,
   ShortlistStar,
   ShortlistWords,
-  useBestPeakRoom,
-  useImageRoom,
   useRows,
-  widestTextRem,
 } from "./player-list.tsx";
 import type { ListMarks, ListProps } from "./player-list.tsx";
 import { fitRows } from "./fit-rows.ts";
 import { crestOf, GameImage, PortraitSlot } from "./game-image.tsx";
 import { PositionName } from "./position-name.tsx";
-import { positionPlateRem } from "./rem.ts";
+import { useBestPeakRoom, useImageRoom, widestTextRem } from "./player-list-widths.ts";
+import { positionPlateRem, rootFontPx } from "./rem.ts";
 import { TEXT } from "./text.ts";
 import { NBSP } from "./typeset.ts";
 
 declare module "react" {
-  // CSS custom properties in the style type: the phone layout passes its computed widths to styles.css.
+  // CSS custom properties in the style type: the phone layout passes its computed widths to list.css.
   interface CSSProperties {
     [property: `--${string}`]: string | undefined;
   }
@@ -46,7 +43,7 @@ const PHONE = {
   fullColumns: 2,
   ratingRem: 2.25,
   paddingRem: 0.5,
-  /** The fade at the right edge while columns follow (--space-5 in styles.css). */
+  /** The fade at the right edge while columns follow (--space-5 in base.css). */
   fadeRem: 1.25,
 } as const;
 /**
@@ -56,7 +53,7 @@ const PHONE = {
 const phoneColumnRem = (labelRem: number, valueRem: number): number =>
   Math.max(PHONE.ratingRem, labelRem + PHONE.paddingRem, valueRem + PHONE.paddingRem);
 
-/** A label with each sort mark after it, as styles.css draws TEXT.sortMark once it is sorted. */
+/** A label with each sort mark after it, as list.css draws TEXT.sortMark once it is sorted. */
 const withSortMarks = (label: string): string[] =>
   Object.values(TEXT.sortMark).map((mark) => `${label} ${mark}`);
 
@@ -100,7 +97,7 @@ const useValueRems = (
 
 /**
  * The phone rows' grid, shared by the header so each label stands over its column: the values for the
- * rules in styles.css.
+ * rules in list.css.
  */
 const phoneLayout = (labelRems: readonly number[], valueRems: readonly number[]): CSSProperties => {
   const widths = labelRems.map((labelRem, index) =>
@@ -125,7 +122,7 @@ const phoneLayout = (labelRems: readonly number[], valueRems: readonly number[])
 
 /**
  * Labels over the phone rows' numbers, which sort by their column as the wide table's headings do; the
- * mark of the sorted one comes from styles.css, its direction is in the button's name.
+ * mark of the sorted one comes from list.css, its direction is in the button's name.
  */
 const RowsHeader = (props: {
   ref: RefObject<HTMLDivElement | null>;
@@ -228,7 +225,7 @@ const LabelButton = (props: {
 };
 
 /**
- * The name, also as "A. Surname" when it has two parts, which styles.css shows instead once the full name
+ * The name, also as "A. Surname" when it has two parts, which list.css shows instead once the full name
  * no longer fits its column (fitNames measures each row, so no length decides it in advance); the
  * portrait before it only where the row asks for it.
  */
@@ -283,7 +280,7 @@ const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): n
 };
 
 /**
- * Tells styles.css, on the frame of the list and its labels, how far the list has scrolled sideways,
+ * Tells list.css, on the frame of the list and its labels, how far the list has scrolled sideways,
  * whether columns lie beyond its right edge and how wide its scrollbar is.
  */
 const followScroll = (list: HTMLElement, frame: HTMLElement): void => {
@@ -430,6 +427,16 @@ const showFocusedLabel = (
   header.scrollTo({ left: list.scrollLeft, behavior: "instant" });
 };
 
+const usePhoneRows = (props: Pick<ListProps, "players" | "initialOffset">) =>
+  useRows(props.players.length, ROW_HEIGHT_REM.list, props.initialOffset);
+
+const useFittedRows = (frameRef: RefObject<HTMLDivElement | null>): void => {
+  // Rows come and go as the list scrolls down: each new one fits its name too.
+  useLayoutEffect(() => {
+    if (frameRef.current !== null) fitRows(frameRef.current);
+  });
+};
+
 export const PlayerCards = (
   /** alwaysPortraits: "Zawsze pokazuj portrety", portraits beside further columns too. */
   props: ListProps & { readonly alwaysPortraits: boolean },
@@ -437,12 +444,9 @@ export const PlayerCards = (
   const { players, ratingCode, sort, watchedIds, alwaysPortraits, dispatch } = props;
   const { columns, labels, layout } = usePhoneColumns(props);
   const headerRef = useRef<HTMLDivElement>(null);
-  const { scrollRef, items, before, after } = useRows(players.length, ROW_HEIGHT_REM.list);
+  const { scrollRef, items, before, after } = usePhoneRows(props);
   const { frameRef, rowsRef } = useFollowedEdges(scrollRef);
-  // Rows come and go as the list scrolls down: each new one fits its name too.
-  useLayoutEffect(() => {
-    if (frameRef.current !== null) fitRows(frameRef.current);
-  });
+  useFittedRows(frameRef);
   return (
     <div ref={frameRef} className="phone-list">
       <RowsHeader
@@ -464,6 +468,7 @@ export const PlayerCards = (
           // The labels follow the columns sideways; the kept name narrows as they go.
           if (headerRef.current !== null) headerRef.current.scrollLeft = list.scrollLeft;
           if (frameRef.current !== null) followScroll(list, frameRef.current);
+          props.onScrollOffset(list.scrollTop);
         }}
       >
         <ol

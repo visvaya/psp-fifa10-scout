@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { JSX, ReactNode, RefObject } from "react";
 import { helpPanelPlace } from "./help-place.ts";
-import { rootFontPx } from "./player-list.tsx";
+import { rootFontPx } from "./rem.ts";
 import { HELP_TEXT, WARNING_TEXT } from "./text-help.ts";
 
 /** Where the panel goes beside its button: 1rem from the viewport's sides, 0.25rem from the button. */
@@ -80,7 +80,7 @@ const PanelButton = (props: {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
-  // Measured while still hidden (styles.css keeps a panel without data-placed invisible), then shown.
+  // Measured while still hidden (base.css keeps a panel without data-placed invisible), then shown.
   const follow = useCallback(() => {
     const shown = panel.current;
     if (button.current === null || shown === null) return;

@@ -1,5 +1,5 @@
-// The club dialog (roadmap 98), opened from the top bar beside the notes with a career: the formations
-// of the game's database ranked by the best eleven the user's squad can field in each, and that eleven.
+// The club view (roadmap 98), shown with a career: the formations of the game's database ranked by the
+// best eleven the user's squad can field in each, and that eleven.
 import { useMemo, useState } from "react";
 import type { Dispatch, JSX } from "react";
 import { chosenFormation, fitOf, rankFormations, substitutesOf } from "../logic/best-eleven.ts";
@@ -10,7 +10,6 @@ import type { ScoutAction } from "../logic/scout-state.ts";
 import { AttributeValue } from "./attribute-value.tsx";
 import { HelpHeading } from "./field-help.tsx";
 import { RadioField } from "./filter-form.tsx";
-import { BarDialogButton } from "./modal-dialog.tsx";
 import { CLUB_TEXT } from "./text-club.ts";
 import { REDUCED_MOTION_QUERY } from "./use-media-query.ts";
 
@@ -110,9 +109,6 @@ const ELEVEN_TITLE_ID = "eleven-title";
 const showEleven = (): void => {
   const heading = document.getElementById(ELEVEN_TITLE_ID);
   if (heading === null) return;
-  // The dialog's sticky header covers the top of its scroll: measured now, as it wraps on narrow screens.
-  const header = heading.closest("dialog")?.querySelector(".dialog-header");
-  heading.style.scrollMarginTop = `${String(header?.getBoundingClientRect().height ?? 0)}px`;
   const reduced = globalThis.matchMedia(REDUCED_MOTION_QUERY).matches;
   heading.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
 };
@@ -123,22 +119,24 @@ const ElevenList = (props: {
   names: ReadonlyMap<number, string>;
   positionName: (code: number) => string;
   dispatch: Dispatch<ScoutAction>;
-}) => (
-  <section aria-labelledby={ELEVEN_TITLE_ID}>
-    <h3 id={ELEVEN_TITLE_ID}>{CLUB_TEXT.eleven(props.formation.name)}</h3>
-    <ol className="eleven-list">
-      {[...props.formation.slots]
-        .sort((one, other) => byGameOrder(one.code, other.code))
-        .map(({ code, playerId, value }, index) => (
-          // A formation can hold a code twice (two centre-backs as one code): the place keys the slot.
-          // oxlint-disable-next-line react/no-array-index-key -- slots have no id but their place
-          <li key={index}>
-            <SlotPlayer {...props} slot={{ code, playerId, value }} />
+}) => {
+  const slots = [...props.formation.slots].sort((one, other) => byGameOrder(one.code, other.code));
+  return (
+    <section aria-labelledby={ELEVEN_TITLE_ID}>
+      <h3 id={ELEVEN_TITLE_ID}>{CLUB_TEXT.eleven(props.formation.name)}</h3>
+      <ol className="eleven-list">
+        {slots.map((slot) => (
+          // A formation can hold a code twice (two centre-backs as one code): its place keys the slot.
+          <li
+            key={`${String(slot.code)}-${String(slot.playerId ?? "none")}-${String(slots.indexOf(slot))}`}
+          >
+            <SlotPlayer {...props} slot={slot} />
           </li>
         ))}
-    </ol>
-  </section>
-);
+      </ol>
+    </section>
+  );
+};
 
 /** A slot's position, its player (his card on a press) and his value there; "brak zawodnika" empty. */
 const SlotPlayer = (props: {
@@ -209,7 +207,54 @@ const ChosenEleven = (props: {
   </>
 );
 
-/** @internal Tested alone: the dialog shows it only after a click. */
+/** The club's formations and the chosen eleven, under the view's title. */
+const ClubBoard = (props: {
+  readonly kind: ValueKind;
+  readonly onKind: (kind: ValueKind) => void;
+  readonly showPotential: boolean;
+  readonly formation: RankedFormation | undefined;
+  readonly ranked: readonly RankedFormation[];
+  readonly squad: readonly SquadMember[];
+  readonly names: ReadonlyMap<number, string>;
+  readonly onChoose: (picked: RankedFormation) => void;
+  readonly positionName: (code: number) => string;
+  readonly dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => (
+  <section aria-labelledby="formations-title">
+    <HelpHeading
+      id="formations-title"
+      title={CLUB_TEXT.formations}
+      help={CLUB_TEXT.formationsHelp}
+    />
+    {props.showPotential ? (
+      <RadioField
+        legend={CLUB_TEXT.valueLegend}
+        name="club-values"
+        options={VALUES}
+        labels={CLUB_TEXT.values}
+        value={props.kind}
+        onChange={props.onKind}
+      />
+    ) : null}
+    {props.formation === undefined ? null : (
+      <ChosenEleven
+        formation={props.formation}
+        squad={props.squad}
+        names={props.names}
+        positionName={props.positionName}
+        dispatch={props.dispatch}
+      />
+    )}
+    <FormationTable
+      ranked={props.ranked}
+      chosen={props.formation}
+      onChoose={props.onChoose}
+      positionName={props.positionName}
+    />
+  </section>
+);
+
+/** The club view: its formations and the chosen eleven. */
 export const ClubView = (props: ClubProps): JSX.Element => {
   const { players, myTeamId, career, showPotential } = props;
   const [kind, setKind] = useState<ValueKind>("now");
@@ -234,46 +279,25 @@ export const ClubView = (props: ClubProps): JSX.Element => {
     chosen ?? ranked.find((each) => each.current)?.codes ?? null,
   );
   return (
-    <section aria-labelledby="formations-title">
-      <HelpHeading
-        id="formations-title"
-        title={CLUB_TEXT.formations}
-        help={CLUB_TEXT.formationsHelp}
-      />
-      {showPotential ? (
-        <RadioField
-          legend={CLUB_TEXT.valueLegend}
-          name="club-values"
-          options={VALUES}
-          labels={CLUB_TEXT.values}
-          value={kind}
-          onChange={setKind}
-        />
-      ) : null}
-      {formation === undefined ? null : (
-        <ChosenEleven
-          {...{ formation, squad, names }}
-          positionName={props.positionName}
-          dispatch={props.dispatch}
-        />
-      )}
-      <FormationTable
+    <section className="view" aria-labelledby="club-view-title">
+      <h2 id="club-view-title" className="view-heading" tabIndex={-1}>
+        {CLUB_TEXT.title}
+      </h2>
+      <ClubBoard
+        kind={kind}
+        onKind={setKind}
+        showPotential={showPotential}
+        formation={formation}
         ranked={ranked}
-        chosen={formation}
+        squad={squad}
+        names={names}
         onChoose={(picked) => {
           setChosen(picked.codes);
           showEleven();
         }}
         positionName={props.positionName}
+        dispatch={props.dispatch}
       />
     </section>
   );
 };
-
-/** The club dialog's button; with a career whose database has formations only. */
-export const ClubButton = (props: ClubProps): JSX.Element | null =>
-  props.career.formations.length === 0 ? null : (
-    <BarDialogButton title={CLUB_TEXT.title}>
-      <ClubView {...props} />
-    </BarDialogButton>
-  );

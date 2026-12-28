@@ -284,7 +284,9 @@ export const StartScreen = (props: StartScreenProps): JSX.Element => {
   return (
     <div className="start">
       <section className="start-files" aria-labelledby="start-title">
-        <h2 id="start-title">{TEXT.startHeading}</h2>
+        <h2 id="start-title" className="view-heading" tabIndex={-1}>
+          {TEXT.startHeading}
+        </h2>
         <p className="muted">
           {players === null ? `${TEXT.noData} ${TEXT.startIntro}` : TEXT.startIntro}
         </p>

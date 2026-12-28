@@ -73,7 +73,7 @@ export const ModalDialog = ({
         if (event.detail > 0 && startedOutside && isOutside(event)) onClose();
       }}
     >
-      {/* Not a <header>: a dialog opened from the top bar would put a banner inside its banner. */}
+      {/* Not a <header>: a dialog over the page would put a banner inside its banner. */}
       <div className="dialog-header">
         <h2 id={titleId}>{title}</h2>
         <button type="button" className="button" onClick={onClose}>
@@ -124,10 +124,3 @@ export const DialogButton = (props: {
     </>
   );
 };
-
-/** A plain top-bar button named like the dialog it opens, such as the notes or the wish lists. */
-export const BarDialogButton = (props: { title: string; children: ReactNode }): JSX.Element => (
-  <DialogButton label={props.title} title={props.title} className="notes" buttonClassName="button">
-    {props.children}
-  </DialogButton>
-);

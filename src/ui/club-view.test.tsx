@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TEST_CAREER, testPlayer } from "../logic/test-support/player-fixtures.ts";
-import { ClubView } from "./club-dialog.tsx";
+import { ClubView } from "./club-view.tsx";
 
 /** A player of club 5 with `overall` at every code but `best` at `code`. */
 const squadPlayer = (id: number, name: string, code: number, best: number) =>
@@ -44,7 +44,22 @@ const render = (formationCodes: readonly number[]) =>
     />,
   );
 
-describe("the club dialog", () => {
+describe("the club view", () => {
+  it("ranks the formations by OVR today while the list shows a profile", () => {
+    const html = renderToStaticMarkup(
+      <ClubView
+        players={[squadPlayer(1, "Bramkarz", 0, 61)]}
+        myTeamId={5}
+        career={{ ...TEST_CAREER, formationCodes: [0], formations: [[0]] }}
+        showPotential={false}
+        positionName={(code) => `P${String(code)}`}
+        dispatch={() => undefined}
+      />,
+    );
+    expect(html).toContain("61,0");
+    expect(html).not.toContain("77,0");
+  });
+
   it("ranks the formations by their best eleven, the club's marked, with the difference to it", () => {
     const html = render([0, 5, 5]);
     // [0, 5, 30] is "1-1" (a defender, a forward): 80, 75, 72; the club's [0, 5, 5] is "2": 80, 75, 40.

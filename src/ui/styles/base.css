@@ -1,0 +1,717 @@
+/* The design's tokens: green bar, white sheets, dense table. Components use tokens only. */
+:root {
+  color-scheme: light dark;
+
+  --color-bg: #eff3ee;
+  --color-surface: #ffffff;
+  --color-ink: #14211a;
+  --color-muted: #526058;
+  --color-line: #c3cec5;
+  /* A set filter and the current tab. */
+  --color-selected: #dcebe0;
+  /* Behind a portrait only: the game's dark navy, on which its pale silhouette reads (owner, 2026-11-14). */
+  --color-portrait-bg: #1c2a4c;
+  --color-bar: #125c36;
+  --color-bar-hover: #0c4a2a;
+  /* The navigation's current item in the bar: white over the green. */
+  --color-bar-active-bg: #ffffff;
+  --color-bar-active-ink: #14211a;
+  --color-accent: #14633a;
+  --color-accent-fill: #14633a;
+  --color-accent-ink: #ffffff;
+  --color-danger: #990000;
+  /* The game shortlist's star, apart from the own list's star in the accent colour. */
+  --color-game-list: #6b2fa0;
+  --color-band-high: var(--color-accent-fill);
+  --color-band-high-ink: #ffffff;
+  --color-band-good: #9ad39a;
+  --color-band-average: #f1d65c;
+  --color-band-low: #f3a964;
+  --color-band-ink: #14211a;
+  /* Position lines in the game's colours (ClubPlayerList.apt), as background and text plates. */
+  --color-position-goalkeeper-bg: #f8ecc4;
+  --color-position-goalkeeper-ink: #6b4d00;
+  --color-position-defence-bg: #e0e5fb;
+  --color-position-defence-ink: #000099;
+  --color-position-midfield-bg: #d9f0d9;
+  --color-position-midfield-ink: #006400;
+  --color-position-attack-bg: #fbdfdd;
+  --color-position-attack-ink: #990000;
+
+  --font-family: "Sofia Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.9375rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.625rem;
+  --font-size-brand: 1.5625rem;
+  --line-height: 1.25rem;
+  --line-height-sm: 1.125rem;
+  --line-height-lg: 1.5rem;
+  --line-height-xl: 2rem;
+  --line-height-brand: 1.625rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-7: 1.75rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --focus-ring: 3px solid var(--color-accent);
+  --touch-target: 2.75rem;
+  /* The "?" and the eye beside a field's name: 34 px wide (WCAG 2.5.8 asks for 24), so the eye sits close to the "?". */
+  --touch-target-narrow: 2.125rem;
+  --topbar-height: 3.5rem;
+  --filter-panel-width: 18rem;
+  --rating-width: 2.25rem;
+  /* The game's crests and logos before a name; its flags are as wide, at 3:2 (game-image.tsx). */
+  --game-image-size: 1.25em;
+  /* A portrait's slot before a name in the list: 85 by 75 like the game's, as high as the row allows. */
+  --portrait-slot-width: 2em;
+  --portrait-slot-height: 1.75em;
+  /* The portrait at the top of the card (85 by 75 in the game) and the kits beside the club. */
+  --portrait-card-height: 5.5rem;
+  --kit-size: 2.25rem;
+  /* A filter section's marker; the unseen copy that places the section's "?" takes the same width. */
+  --section-marker-width: 1.25em;
+  --skeleton-pulse-duration: 1.2s;
+  --skeleton-dim-opacity: 0.4;
+}
+
+/* A phone gets the smaller page title. */
+@media (width < 60rem) {
+  :root {
+    --font-size-xl: 1.375rem;
+    --line-height-xl: 1.75rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1512;
+    --color-surface: #18201b;
+    --color-ink: #e6ebe4;
+    --color-muted: #a9b3ac;
+    --color-line: #3a463f;
+    --color-selected: #21402f;
+    --color-portrait-bg: #1c2a4c;
+    --color-accent: #6ccf93;
+    --color-accent-fill: #1d7043;
+    --color-danger: #ffaca5;
+    --color-game-list: #c9a2ff;
+    --color-position-goalkeeper-bg: #3d3213;
+    --color-position-goalkeeper-ink: #f2d27a;
+    --color-position-defence-bg: #262c55;
+    --color-position-defence-ink: #b9c2ff;
+    --color-position-midfield-bg: #1d3b22;
+    --color-position-midfield-ink: #93dc97;
+    --color-position-attack-bg: #4a2021;
+    --color-position-attack-ink: #ffaca5;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  margin: 0;
+}
+
+/* No lone short word on a heading's or a label's last line (docs: ui-text.md); help reads as prose. */
+h1,
+h2,
+h3,
+h4,
+h5,
+legend,
+summary,
+.button {
+  text-wrap: balance;
+}
+
+.help,
+.error {
+  text-wrap: pretty;
+}
+
+h1,
+h2 {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-xl);
+}
+
+h3 {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The full name of a shortened phone row stays for screen readers, as its short form is hidden from them. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button,
+.chip,
+select,
+textarea,
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[inputmode="numeric"] {
+  min-height: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+/* iOS zooms the page into a field whose font is below 16 px, so fields keep 1rem on phones. */
+@media (width < 60rem) {
+  select,
+  textarea,
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[inputmode="numeric"],
+  input {
+    font-size: 1rem;
+  }
+}
+
+.button {
+  cursor: pointer;
+}
+
+.button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.button.primary {
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
+  color: var(--color-accent-ink);
+}
+
+.muted,
+.help {
+  color: var(--color-muted);
+}
+
+.help p {
+  margin: var(--space-1) 0;
+}
+
+.error {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* New version prompt and storage notice */
+.update-prompt,
+.storage-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.update-prompt:empty,
+.storage-notice:empty {
+  display: none;
+}
+
+.update-prompt p,
+.storage-notice p {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.sort-button,
+.link-button {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.sort-button {
+  font-weight: 600;
+}
+
+.sort-mark {
+  display: inline-block;
+  width: 1em;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+}
+
+.link-button {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.shortlist-mark,
+.shortlisted {
+  color: var(--color-game-list);
+}
+
+.watch-mark,
+.watched {
+  color: var(--color-accent);
+}
+
+.shortlist-mark,
+.watch-mark {
+  margin-right: var(--space-1);
+}
+
+/* The game's own images, decorative, in line with the name after them. */
+/* An inline block, so the empty box that holds an image's place has its size too. Its middle sits at
+   the middle of a capital letter: "middle" puts it at half the x-height, 2 px under the text's middle
+   (owner, 2026-11-14, roadmap 121), and stays for browsers without the cap unit (@supports below). */
+.game-image {
+  --game-image-height: var(--game-image-size);
+  display: inline-block;
+  width: var(--game-image-size);
+  height: var(--game-image-height);
+  margin-right: var(--space-1);
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+/* In a block of its own: a var() the browser cannot compute would not fall back to "middle". */
+@supports (vertical-align: 1cap) {
+  .game-image {
+    vertical-align: calc(0.5cap - var(--game-image-height) / 2);
+  }
+}
+
+/*
+ * 3:2 as the game shows its 2:1 flag textures (its flag placeholder is 72 by 48), squeezed; two thirds
+ * of a crest's height, as larger shows the textures' pixels (owner, 2026-11-13).
+ */
+.game-image.flag {
+  --game-image-height: calc(var(--game-image-size) * 2 / 3);
+  object-fit: fill;
+}
+
+.game-image.kit {
+  --game-image-height: var(--kit-size);
+  width: var(--kit-size);
+  margin-left: var(--space-2);
+  margin-right: 0;
+}
+
+/* A portrait fills its slot or its box on the card. */
+.game-image.portrait {
+  width: 100%;
+  height: 100%;
+  margin-right: 0;
+  vertical-align: top;
+}
+
+/* A cell without a value: its dash quieter than the values around it. */
+.missing-value {
+  color: var(--color-muted);
+}
+
+/* Five stars as the game shows them: filled, or outlined when empty. The shapes tell them apart, and
+   the outline keeps the muted text's contrast. */
+.stars {
+  display: inline-flex;
+  gap: var(--space-1);
+  vertical-align: -0.125em;
+}
+
+.star {
+  width: 1em;
+  height: 1em;
+}
+
+.star path {
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* The own list's mark, an outlined star in the list's colour, sized and placed like a text star. */
+.watch-mark .star {
+  vertical-align: -0.125em;
+}
+
+.watch-mark .star path {
+  stroke: var(--color-accent);
+}
+
+.star-full path,
+.star-half .star-half-fill {
+  fill: var(--color-accent);
+  stroke: var(--color-accent);
+}
+
+/* Forced colours drop the fill, so full, half and empty stars look alike: the value shows as text. */
+@media (forced-colors: active) {
+  .stars {
+    display: none;
+  }
+
+  .stars-value {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+}
+
+/* Ratings: the number always shows; the band colour only adds to it. */
+.rating {
+  display: inline-block;
+  min-width: var(--rating-width);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-band-ink);
+  font-weight: 600;
+  text-align: center;
+}
+
+.position {
+  display: inline-block;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* One plate per line: the class sets its colours, the shared rule paints them. */
+.position-goalkeeper {
+  --position-bg: var(--color-position-goalkeeper-bg);
+  --position-ink: var(--color-position-goalkeeper-ink);
+}
+
+.position-defence {
+  --position-bg: var(--color-position-defence-bg);
+  --position-ink: var(--color-position-defence-ink);
+}
+
+.position-goalkeeper,
+.position-defence,
+.position-midfield,
+.position-attack {
+  background: var(--position-bg);
+  color: var(--position-ink);
+}
+
+.position-midfield {
+  --position-bg: var(--color-position-midfield-bg);
+  --position-ink: var(--color-position-midfield-ink);
+}
+
+.position-attack {
+  --position-bg: var(--color-position-attack-bg);
+  --position-ink: var(--color-position-attack-ink);
+}
+
+.rating-high {
+  background: var(--color-band-high);
+  color: var(--color-band-high-ink);
+}
+
+.rating-good {
+  background: var(--color-band-good);
+}
+
+.rating-average {
+  background: var(--color-band-average);
+}
+
+.rating-low {
+  background: var(--color-band-low);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field > span,
+.field > legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+/* A field's name with its clear button at the end of the line. */
+.field-legend {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+/* Small marks right after the name: the explanation's "?", the column's eye and the clear button. Each a
+   touch target (the "?" and the eye in a field's name narrower, below); side margins and the block margins take back its extra size, so the name's line keeps
+   its height when a mark appears. After the "?" or the eye the next mark starts at its edge, so two never
+   overlap (the "?" is followed by its hidden panel). */
+.field-help,
+.field-clear,
+.column-eye {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  margin-block: calc((var(--space-5) - var(--touch-target)) / 2);
+  margin-inline: calc((var(--space-5) - var(--touch-target)) / 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.field-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 0;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.field-help:hover,
+.field-help[aria-expanded="true"] {
+  color: var(--color-ink);
+}
+
+/* The "!" before a value whose note asks for attention, in the warning colour also while open. */
+.field-help.field-warning {
+  color: var(--color-danger);
+}
+
+/* The explanation, placed beside its "?" by field-help.tsx (fixed, in the top layer as a popover). */
+.field-help-panel {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(24rem, 100% - 2 * var(--space-4));
+  max-height: calc(100% - 2 * var(--space-4));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 var(--space-1) var(--space-3) rgb(0 0 0 / 0.25);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 400;
+  text-align: start;
+  text-wrap: pretty;
+}
+
+/* Unseen until field-help.tsx has measured and placed it, so it never shows a frame off its place. */
+.field-help-panel:not([data-placed]) {
+  visibility: hidden;
+}
+
+/* A heading with its "?" beside it. */
+.heading-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.field-clear {
+  font: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: 400;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.field-clear:hover,
+.field-clear:focus-visible {
+  opacity: 1;
+}
+
+.field.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A view other than the list: its heading and content scroll in the main area. */
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.view > .view-heading {
+  margin-bottom: var(--space-3);
+}
+
+/* Dialogs */
+.dialog {
+  width: min(40rem, 100% - 2 * var(--space-4));
+  /* A dialog opened from a fact's value (the card's curve) does not take the value's alignment or nowrap. */
+  text-align: start;
+  white-space: normal;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  /* A swipe past the dialog's end stays in it. */
+  overscroll-behavior: contain;
+}
+
+/* While a dialog is open nothing behind it scrolls or bounces: the page, the list and the filter panel
+   (iOS Safari otherwise moves them under the backdrop). */
+:root:has(.dialog[open]),
+:root:has(.dialog[open]) :is(body, .scroll, .filter-panel) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.dialog.sheet {
+  width: 100%;
+  max-width: 100%;
+  /* Clear of the side cut-outs in landscape. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+}
+
+.dialog-header {
+  position: sticky;
+  top: 0;
+  /* Above the body's own layers (a half-transparent clear button forms one), which scroll under it. */
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+/* A full-screen dialog keeps clear of the status bar and the home indicator. */
+.dialog.sheet .dialog-header {
+  padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+}
+
+.dialog.sheet .dialog-body {
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+}
+
+/* The filter panel's bottom bar keeps clear of the home indicator itself; the body adds no second gap,
+   or the panel would scroll on past the bar. */
+.dialog.sheet .dialog-body:has(.reset-filters) {
+  padding-bottom: var(--space-4);
+}
+
+/* The title keeps "Zamknij" beside it while both fit; on a narrow screen with enlarged text the button
+   goes under it rather than pushing the dialog sideways. */
+.dialog-header h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
+}
+
+/* A container for the narrow layout below. */
+.dialog-body {
+  container-type: inline-size;
+  padding: var(--space-4);
+}
+
+/* Narrower than 14rem only with enlarged text on a narrow phone: a fact's value goes under its label
+   rather than beside it, and a curve's words, stars or a "?" on the next line, instead of pushing the dialog
+   sideways. */
+@container (width < 14rem) {
+  .facts > div {
+    flex-wrap: wrap;
+  }
+
+  .facts dd {
+    margin-inline-start: auto;
+  }
+
+  /* A label, heading or button word longer than the line, such as "międzynarodowa", breaks: hyphenated
+     where the browser can. */
+  .facts dt,
+  .dialog-body h3,
+  .dialog-body .button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .curve-row,
+  .check-help,
+  .heading-help {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .facts .stars {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

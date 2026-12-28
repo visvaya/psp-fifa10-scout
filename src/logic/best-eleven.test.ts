@@ -216,7 +216,7 @@ describe("rankFormations", () => {
   });
 });
 
-// Owner, 2026-11-14 (roadmap 129): the club dialog lists the squad players the eleven leaves out.
+// Owner, 2026-11-14 (roadmap 129): the club view lists the squad players the eleven leaves out.
 describe("substitutesOf", () => {
   it("gives each player outside the eleven the slot he would fill best, the strongest first", () => {
     const squad = [

@@ -9,8 +9,10 @@ import {
   loadCareer,
   loadDatabase,
   PHONE,
+  openView,
   readStored,
   test,
+  viewRegion,
   writeStored,
 } from "./support.ts";
 
@@ -124,22 +126,22 @@ test.describe("own watchlist in the table", () => {
   });
 });
 
-/** Opens the dialog with the wish lists from the top bar. */
+/** Opens the wish list view from the navigation. */
 const openWishLists = async (page: Page) => {
-  await page.getByRole("button", { name: "Lista życzeń", exact: true }).click();
-  return page.getByRole("dialog", { name: "Lista życzeń" });
+  await openView(page, "Lista życzeń");
+  return viewRegion(page, "Lista życzeń");
 };
 
-test.describe("wish list dialog", () => {
+test.describe("wish list view", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  // Without a career save only the own list is known, so the dialog has no switch.
+  // Without a career save only the own list is known, so the view has no switch.
   test("lists the own list and opens a player's card from it", async ({ page }) => {
     await loadDatabase(page);
     let lists = await openWishLists(page);
     await expect(lists).toContainText("Twoja lista w narzędziu jest pusta.");
     await expect(lists.getByRole("radio")).toHaveCount(0);
-    await lists.getByRole("button", { name: "Zamknij" }).click();
+    await openView(page, "Zawodnicy");
     const card = await openBrozek(page);
     await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
     await page.keyboard.press("Escape");
@@ -152,7 +154,7 @@ test.describe("wish list dialog", () => {
   });
 });
 
-test.describe("wish list dialog on a phone", () => {
+test.describe("wish list view on a phone", () => {
   test.use(PHONE);
 
   // The synthetic career has Messi on the game's shortlist and nobody on the own list.

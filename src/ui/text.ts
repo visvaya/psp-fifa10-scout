@@ -204,7 +204,6 @@ export const TEXT = {
   appTitleSmall: "PSP FIFA 10",
   appTitleLarge: "Scout",
   showFiles: "Pliki",
-  showList: "Lista zawodników",
   startHeading: "Wczytaj pliki",
   startIntro: "Pliki zostają na tym urządzeniu. Nic nie jest wysyłane.",
   gameStep: pl`1. Plik gry`,

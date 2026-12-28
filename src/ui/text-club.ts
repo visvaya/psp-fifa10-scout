@@ -1,4 +1,4 @@
-// The texts of the club dialog (roadmap 98): the formations ranked by their best eleven, a part of the
+// The texts of the club view (roadmap 98): the formations ranked by their best eleven, a part of the
 // UI texts beside text.ts.
 import { formatRating } from "./text.ts";
 import { pl } from "./typeset.ts";

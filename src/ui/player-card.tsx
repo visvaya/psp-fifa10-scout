@@ -23,7 +23,7 @@ import { AttributeValue } from "./attribute-value.tsx";
 import { ModalDialog } from "./modal-dialog.tsx";
 import { PositionName, ratingChoiceName } from "./position-name.tsx";
 import type { PositionNames } from "./position-name.tsx";
-import { clubText, MissingValue, RESULTS_TITLE_ID } from "./player-list.tsx";
+import { clubText, MissingValue } from "./player-list.tsx";
 import {
   crestOf,
   flagOf,
@@ -321,16 +321,14 @@ const basics = (
 ];
 
 /**
- * Where the card returns focus: the player's button in a dialog still open under it (the notes), else
- * that dialog itself (his note was emptied, so his row left it), else his row or the results' title.
+ * Where the card returns focus: the player's button in the view under it, else that view's heading (his
+ * note was emptied, so his row left the notes view).
  */
 const cardOpener = (playerId: number): HTMLElement | null => {
   const button = `[data-player-id="${String(playerId)}"]`;
   return (
-    document.querySelector<HTMLElement>(`dialog[open] ${button}`) ??
-    document.querySelector<HTMLElement>("dialog[open] button") ??
     document.querySelector<HTMLElement>(button) ??
-    document.getElementById(RESULTS_TITLE_ID)
+    document.querySelector<HTMLElement>("main .view-heading")
   );
 };
 

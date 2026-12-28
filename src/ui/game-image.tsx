@@ -155,7 +155,7 @@ export const PortraitSlot = ({ player }: { player: Player }) => {
 
 /**
  * The pack entries an image may come from, the first one the pack has, and how it is drawn: a flag
- * at 3:2 as the game shows it, a portrait or a kit in its own size (styles.css), the rest square.
+ * at 3:2 as the game shows it, a portrait or a kit in its own size (base.css), the rest square.
  */
 export interface ImageName {
   readonly names: readonly string[];

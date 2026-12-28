@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-/** Wide layout (table and side panel) from this width; matches --layout-wide in styles.css. */
+/** Wide layout (table and side panel) from this width; matches the stylesheets' 60rem breakpoint. */
 export const WIDE_QUERY = "(min-width: 60rem)";
 
 /** The user asks for less motion: scrolls jump instead of gliding. */

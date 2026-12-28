@@ -1,5 +1,5 @@
-// All the user's notes on players, newest change first, opened from the top bar. A player of the loaded
-// database opens his card over the list; one the database lacks shows his stored name or id, and his
+// All the user's notes on players, newest change first, in the notes view. A player of the loaded
+// database opens his card over the view; one the database lacks shows his stored name or id, and his
 // note can be removed here, after a question, since no card of his opens.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, JSX } from "react";
@@ -8,7 +8,6 @@ import type { PlayerNote } from "../logic/player-notes.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import { ConfirmQuestion } from "./confirm-question.tsx";
-import { BarDialogButton } from "./modal-dialog.tsx";
 import { NOTES_TEXT } from "./text-notes.ts";
 
 /** A player the database lacks: his name and a button that removes his note after a question. */
@@ -112,7 +111,7 @@ const NotesList = (props: {
               <button
                 type="button"
                 className="link-button"
-                // Where the card returns focus (player-card.tsx): this dialog comes before the list's rows.
+                // Where the card returns focus (player-card.tsx): this view comes before the list's rows.
                 data-player-id={note.playerId}
                 onClick={() => {
                   dispatch({ type: "player-opened", id: note.playerId });
@@ -132,12 +131,15 @@ const NotesList = (props: {
   );
 };
 
-export const NotesButton = (props: {
+export const NotesView = (props: {
   notes: readonly PlayerNote[];
   players: readonly Player[];
   dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => (
-  <BarDialogButton title={NOTES_TEXT.title}>
+  <section className="view" aria-labelledby="notes-view-title">
+    <h2 id="notes-view-title" className="view-heading" tabIndex={-1}>
+      {NOTES_TEXT.title}
+    </h2>
     <NotesList {...props} />
-  </BarDialogButton>
+  </section>
 );
