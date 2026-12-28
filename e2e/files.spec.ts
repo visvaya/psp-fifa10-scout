@@ -115,7 +115,7 @@ test.describe("with a loaded game", () => {
     await expect(confirm).toBeFocused();
     await page.getByLabel("Wybierz DATA.BIN i PARAM.SFO").setInputFiles([...SYNTHETIC_SAVE_PATHS]);
     await expect(confirm).toHaveCount(0);
-    await expect(removeButton(page)).toBeVisible();
+    await expect(removeButton(page)).toBeFocused();
   });
 
   test("shows the four cards in two columns and the main action", async ({ page }) => {

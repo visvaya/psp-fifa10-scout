@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   expect,
   firstPhoneRow,
+  layerInHistory,
   loadCareer,
   loadDatabase,
   openCardEnlarged,
@@ -328,7 +329,7 @@ test.describe("the open card on a phone", () => {
   });
 });
 
-/** From now on the second player opens right after a layer's step back is asked for, before it arrives. */
+/** The next time a layer steps back, the second player opens before the step arrives. */
 const openSecondBeforeStepBack = () => {
   const back = history.back.bind(history);
   window.addEventListener(
@@ -339,27 +340,44 @@ const openSecondBeforeStepBack = () => {
     true,
   );
   history.back = () => {
+    history.back = back;
     back();
     document.querySelectorAll<HTMLElement>(".phone-list [data-player-id]")[1]?.click();
   };
 };
 
+const cardBack = (page: Page) => playerCard(page).getByRole("button", { name: "Zawodnicy" });
+
+/**
+ * Opens the second card while the first one's step back is on its way, then closes it this way. A step back too many
+ * would leave the tool: the caller checks that the list still shows.
+ */
+const closeSecondCard = async (page: Page, close: () => Promise<unknown>) => {
+  await loadDatabase(page);
+  await page.locator(".phone-list [data-player-id]").first().tap();
+  const heading = playerCard(page).getByRole("heading", { level: 2 });
+  const first = await heading.innerText();
+  await page.evaluate(openSecondBeforeStepBack);
+  await cardBack(page).tap();
+  await expect(page.locator("body")).toHaveAttribute("data-went-back", "");
+  await expect(heading).toBeVisible();
+  await expect(heading).not.toHaveText(first);
+  await expect.poll(async () => layerInHistory(page)).toBe(true);
+  await close();
+  await expect(heading).toHaveCount(0);
+  await expect.poll(async () => layerInHistory(page)).toBe(false);
+};
+
 test.describe("two cards in a row on a phone", () => {
   test.use(PHONE);
 
-  // Closing a card takes its history entry back a moment later: a card opened by then stays.
-  test("keeps a card opened right after another one was closed", async ({ page }) => {
-    await loadDatabase(page);
-    await page.locator(".phone-list [data-player-id]").first().tap();
-    const heading = playerCard(page).getByRole("heading", { level: 2 });
-    const first = await heading.innerText();
-    await page.evaluate(openSecondBeforeStepBack);
-    await playerCard(page).getByRole("button", { name: "Zawodnicy" }).tap();
-    await expect(page.locator("body")).toHaveAttribute("data-went-back", "");
-    await expect(heading).toBeVisible();
-    await expect(heading).not.toHaveText(first);
-    // The user's own back still closes it.
-    await page.goBack();
-    await expect(heading).toHaveCount(0);
+  test("the browser's back closes a card opened right after another one", async ({ page }) => {
+    await closeSecondCard(page, () => page.goBack());
+    await expect(page.locator(".phone-list")).toBeVisible();
+  });
+
+  test("the button closes a card opened right after another one", async ({ page }) => {
+    await closeSecondCard(page, () => cardBack(page).tap());
+    await expect(page.locator(".phone-list")).toBeVisible();
   });
 });

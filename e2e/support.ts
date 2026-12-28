@@ -455,3 +455,12 @@ export const fadeStart = async (page: Page): Promise<number> =>
     const fade = Number.parseFloat(getComputedStyle(list, "::after").width);
     return header.getBoundingClientRect().left + header.clientWidth - fade;
   });
+
+/** Whether the page stands at a full-screen layer's own history entry. */
+export const layerInHistory = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const state: unknown = history.state;
+    return typeof state === "object" && state !== null && "layerOpen" in state
+      ? Reflect.get(state, "layerOpen") === true
+      : false;
+  });

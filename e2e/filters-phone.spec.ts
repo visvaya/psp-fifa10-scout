@@ -7,6 +7,7 @@ import {
   expectCount,
   expectNoHorizontalOverflow,
   filterPanel,
+  layerInHistory,
   loadDatabase,
   openColumns,
   openFilters,
@@ -18,18 +19,10 @@ test.use(PHONE);
 
 const filterRow = (page: Page) => page.locator(".filter-row");
 
-const panelOpen = (page: Page): Promise<boolean> =>
-  page.evaluate(() => {
-    const state: unknown = history.state;
-    return typeof state === "object" && state !== null && "layerOpen" in state
-      ? Reflect.get(state, "layerOpen") === true
-      : false;
-  });
-
 /** Opens the panel, then the browser's back closes it and the list stays. */
 const openAndGoBack = async (page: Page) => {
   await openFilters(page);
-  await expect.poll(async () => panelOpen(page)).toBe(true);
+  await expect.poll(async () => layerInHistory(page)).toBe(true);
   await page.goBack();
   await expect(filterPanel(page)).toHaveCount(0);
   await expectCount(page, "62\u00a0zawodników");
@@ -192,10 +185,10 @@ test("phone panel: a focused field stays above the dock in landscape and with en
 /** One closing button takes its pushed history entry back with history.back(). */
 const closeButtonRemovesEntry = async (page: Page, close: string) => {
   const dialog = await openFilters(page);
-  await expect.poll(async () => panelOpen(page)).toBe(true);
+  await expect.poll(async () => layerInHistory(page)).toBe(true);
   await dialog.getByRole("button", { name: close }).click();
   await expect(filterPanel(page)).toHaveCount(0);
-  await expect.poll(async () => panelOpen(page)).toBe(false);
+  await expect.poll(async () => layerInHistory(page)).toBe(false);
   await expectCount(page, "62\u00a0zawodników");
 };
 
@@ -217,7 +210,7 @@ test("browser back: closes the panel twice in a row, and a button removes its en
 test("browser back: leaves no dead step after a reload with the panel open", async ({ page }) => {
   await loadDatabase(page);
   await openFilters(page);
-  await expect.poll(async () => panelOpen(page)).toBe(true);
+  await expect.poll(async () => layerInHistory(page)).toBe(true);
   await page.reload();
   await expect(filterPanel(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Filtry/u })).toBeVisible();

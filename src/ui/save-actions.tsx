@@ -20,9 +20,11 @@ const ForgetSave = (props: {
   const button = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
   useEffect(() => {
-    if (!asking && cancelled.current) button.current?.focus();
+    // Another save took the question away, and the focus with it.
+    const dropped = asked !== null && document.activeElement === document.body;
+    if (!asking && (cancelled.current || dropped)) button.current?.focus();
     cancelled.current = false;
-  }, [asking]);
+  }, [asking, asked]);
   if (!asking)
     return (
       <button

@@ -8,16 +8,22 @@ export const dropStaleLayer = (): void => {
   if (typeof state === "object" && state !== null && "layerOpen" in state) history.back();
 };
 
-const stopHere = (event: Event): void => {
+/** A closed layer's step back is on its way: until its popstate the history still stands at that layer. */
+let steppingBack = false;
+/** The entry of a layer opened meanwhile, pushed once the step back has arrived. */
+let waitingPush: (() => void) | null = null;
+
+/** The tool's own step back arrives: no open layer may take it for the user's. */
+const steppedBack = (event: Event): void => {
   event.stopImmediatePropagation();
+  steppingBack = false;
+  waitingPush?.();
+  waitingPush = null;
 };
 
-/**
- * Gives a closed layer's entry back. The step back arrives later, maybe with another layer open by then:
- * its popstate stops here, before that layer takes it for the user's.
- */
 const giveEntryBack = (): void => {
-  window.addEventListener("popstate", stopHere, { capture: true, once: true });
+  steppingBack = true;
+  window.addEventListener("popstate", steppedBack, { capture: true, once: true });
   history.back();
 };
 
@@ -37,8 +43,12 @@ export const useBackClose = (open: boolean, close: () => void): void => {
     if (!open) return undefined;
     // Opened again before the entry went back (also a strict-mode rerun): the entry still serves.
     window.clearTimeout(leaving.current);
-    if (!pushed.current) history.pushState({ ...history.state, layerOpen: true }, "");
-    pushed.current = true;
+    const push = () => {
+      if (!pushed.current) history.pushState({ ...history.state, layerOpen: true }, "");
+      pushed.current = true;
+    };
+    if (steppingBack) waitingPush = push;
+    else push();
     const onPop = () => {
       if (!pushed.current) return;
       pushed.current = false;
@@ -47,6 +57,7 @@ export const useBackClose = (open: boolean, close: () => void): void => {
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
+      if (waitingPush === push) waitingPush = null;
       leaving.current = window.setTimeout(() => {
         if (!pushed.current) return;
         pushed.current = false;
