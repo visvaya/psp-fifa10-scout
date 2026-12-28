@@ -241,6 +241,15 @@ export const openView = async (page: Page, name: string) => {
   await expect(button).toHaveAttribute("aria-current", "page");
 };
 
+/** Phone: loads the database, stores a record and opens one view, returning that view's region. */
+export const openStoredView = async (page: Page, view: string, key: string, value: unknown) => {
+  await loadDatabase(page);
+  await page.evaluate(writeStored, [key, value] as const);
+  await page.reload();
+  await viewButton(page, view).tap();
+  return viewRegion(page, view);
+};
+
 /** A view's region, named by its heading. */
 export const viewRegion = (page: Page, name: string) =>
   page.getByRole("region", { name, exact: true });

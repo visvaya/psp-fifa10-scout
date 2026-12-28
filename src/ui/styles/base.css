@@ -7,6 +7,9 @@
   --color-ink: #14211a;
   --color-muted: #526058;
   --color-line: #c3cec5;
+  --color-line-row: #e1e8e2;
+  /* The row whose card is open, with its 4 px accent bar. */
+  --color-row-open: #e9eeea;
   /* A set filter and the current tab. */
   --color-selected: #dcebe0;
   /* Behind a portrait only: the game's dark navy, on which its pale silhouette reads (owner, 2026-11-14). */
@@ -95,6 +98,8 @@
     --color-ink: #e6ebe4;
     --color-muted: #a9b3ac;
     --color-line: #3a463f;
+    --color-line-row: #28322c;
+    --color-row-open: #223029;
     --color-selected: #21402f;
     --color-portrait-bg: #1c2a4c;
     --color-accent: #6ccf93;

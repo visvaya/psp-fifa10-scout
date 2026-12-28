@@ -8,11 +8,28 @@ import type { PlayerNote } from "../logic/player-notes.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import { ConfirmQuestion } from "./confirm-question.tsx";
+import { useFocusAfterRemoval } from "./use-focus-after-removal.ts";
+import { Face } from "./player-face.tsx";
 import { NOTES_TEXT } from "./text-notes.ts";
+import { Icon } from "./icon.tsx";
 
-/** A player the database lacks: his name and a button that removes his note after a question. */
-const MissingPlayer = (props: { name: string; onRemove: () => void }): JSX.Element => {
-  const { name, onRemove } = props;
+/** The note's first line and when it last changed. */
+const NoteBody = ({ note }: { readonly note: PlayerNote }): JSX.Element => (
+  <>
+    <div className="note-line">{NOTES_TEXT.preview(notePreview(note.text))}</div>
+    <time className="note-date" dateTime={note.changedAt}>
+      {NOTES_TEXT.changed(note.changedAt)}
+    </time>
+  </>
+);
+
+/** A player the database lacks: his stored name and a button that removes his note after a question. */
+const MissingPlayer = (props: {
+  readonly note: PlayerNote;
+  readonly name: string;
+  readonly onRemove: () => void;
+}): JSX.Element => {
+  const { note, name, onRemove } = props;
   const [asking, setAsking] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   // "Anuluj" gives the focus back to the remove button, which comes back with the answer.
@@ -23,67 +40,78 @@ const MissingPlayer = (props: { name: string; onRemove: () => void }): JSX.Eleme
   }, [asking]);
   return (
     <>
-      <strong>{name}</strong>
-      {asking ? (
-        <div className="note-remove">
-          <ConfirmQuestion
-            question={NOTES_TEXT.removeQuestion(name)}
-            confirmLabel={NOTES_TEXT.remove}
-            onAnswer={(confirmed) => {
-              if (confirmed) {
-                onRemove();
-              } else {
-                cancelled.current = true;
-                setAsking(false);
-              }
-            }}
-          />
-        </div>
-      ) : (
+      <span className="face" aria-hidden="true" />
+      <div className="item-main">
+        <strong className="who">{name}</strong>
+        <NoteBody note={note} />
+        {asking ? (
+          <div className="note-remove">
+            <ConfirmQuestion
+              question={NOTES_TEXT.removeQuestion(name)}
+              confirmLabel={NOTES_TEXT.remove}
+              onAnswer={(confirmed) => {
+                if (confirmed) {
+                  onRemove();
+                } else {
+                  cancelled.current = true;
+                  setAsking(false);
+                }
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+      {asking ? null : (
         <button
           ref={remove}
           type="button"
-          className="button"
+          className="icon"
           aria-label={NOTES_TEXT.removeLabel(name)}
           onClick={() => {
             setAsking(true);
           }}
         >
-          {NOTES_TEXT.remove}
+          <Icon name="trash" size={20} />
         </button>
       )}
     </>
   );
 };
 
-/**
- * After a note is removed, the focus goes to the control of the note that took its place, else of the
- * one before it, else to the empty view.
- */
-const useFocusAfterRemoval = () => {
-  const list = useRef<HTMLUListElement>(null);
-  const empty = useRef<HTMLParagraphElement>(null);
-  const removedAt = useRef<number | null>(null);
-  // After every render: the removal has rendered once the notes changed.
-  useEffect(() => {
-    const index = removedAt.current;
-    if (index === null) return;
-    removedAt.current = null;
-    const items = list.current?.children ?? [];
-    const item = items[index] ?? items[index - 1];
-    (item?.querySelector("button") ?? empty.current)?.focus();
-  });
-  return { list, empty, removedAt };
-};
+/** A player of the loaded database: his face, name and note; his name opens his card. */
+const KnownPlayer = (props: {
+  readonly note: PlayerNote;
+  readonly player: Player;
+  readonly dispatch: Dispatch<ScoutAction>;
+}): JSX.Element => (
+  <>
+    <Face player={props.player} />
+    <div className="item-main">
+      <button
+        type="button"
+        className="who"
+        // Where the card returns focus (player-card.tsx): this view comes before the list's rows.
+        data-player-id={props.note.playerId}
+        onClick={() => {
+          props.dispatch({ type: "player-opened", id: props.note.playerId });
+        }}
+      >
+        {props.player.name}
+      </button>
+      <NoteBody note={props.note} />
+    </div>
+  </>
+);
 
 const NotesList = (props: {
-  notes: readonly PlayerNote[];
-  players: readonly Player[];
-  dispatch: Dispatch<ScoutAction>;
+  readonly notes: readonly PlayerNote[];
+  readonly players: readonly Player[];
+  readonly openPlayerId: number | null;
+  readonly dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
-  const { notes, players, dispatch } = props;
+  const { notes, players, openPlayerId, dispatch } = props;
   const names = useMemo(
-    () => new Map(players.map((player) => [player.id, player.name] as const)),
+    () => new Map(players.map((player) => [player.id, player] as const)),
     [players],
   );
   const { list, empty, removedAt } = useFocusAfterRemoval();
@@ -94,36 +122,27 @@ const NotesList = (props: {
       </p>
     );
   return (
-    <ul ref={list} className="notes-list">
+    <ul ref={list} className="paper">
       {notesNewestFirst(notes).map((note, index) => {
-        const name = names.get(note.playerId);
+        const player = names.get(note.playerId);
+        const name = note.name ?? NOTES_TEXT.unknownPlayer(note.playerId);
         return (
-          <li key={note.playerId}>
-            {name === undefined ? (
+          <li
+            key={note.playerId}
+            className={note.playerId === openPlayerId ? "item item-open" : "item"}
+          >
+            {player === undefined ? (
               <MissingPlayer
-                name={note.name ?? NOTES_TEXT.unknownPlayer(note.playerId)}
+                note={note}
+                name={name}
                 onRemove={() => {
                   removedAt.current = index;
                   dispatch({ type: "note-removed", id: note.playerId });
                 }}
               />
             ) : (
-              <button
-                type="button"
-                className="link-button"
-                // Where the card returns focus (player-card.tsx): this view comes before the list's rows.
-                data-player-id={note.playerId}
-                onClick={() => {
-                  dispatch({ type: "player-opened", id: note.playerId });
-                }}
-              >
-                {name}
-              </button>
+              <KnownPlayer note={note} player={player} dispatch={dispatch} />
             )}
-            <span className="note-line">{NOTES_TEXT.preview(notePreview(note.text))}</span>
-            <time className="note-date" dateTime={note.changedAt}>
-              {NOTES_TEXT.changed(note.changedAt)}
-            </time>
           </li>
         );
       })}
@@ -132,14 +151,20 @@ const NotesList = (props: {
 };
 
 export const NotesView = (props: {
-  notes: readonly PlayerNote[];
-  players: readonly Player[];
-  dispatch: Dispatch<ScoutAction>;
+  readonly notes: readonly PlayerNote[];
+  readonly players: readonly Player[];
+  readonly openPlayerId?: number | null;
+  readonly dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => (
   <section className="view" aria-labelledby="notes-view-title">
     <h2 id="notes-view-title" className="view-heading" tabIndex={-1}>
       {NOTES_TEXT.title}
     </h2>
-    <NotesList {...props} />
+    <NotesList
+      notes={props.notes}
+      players={props.players}
+      openPlayerId={props.openPlayerId ?? null}
+      dispatch={props.dispatch}
+    />
   </section>
 );

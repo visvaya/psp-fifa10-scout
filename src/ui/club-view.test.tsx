@@ -54,7 +54,9 @@ describe("the club view", () => {
   it("lists the best formation's eleven when the club's is not among them, outsiders left out", () => {
     const html = render([0, 3, 30]);
     expect(html).toContain("Jedenastka: 1-1");
-    expect(html).toMatch(/P0<\/span>.*Bramkarz.*P5<\/span>.*Obrońca.*P30<\/span>.*Napastnik/u);
+    expect(html).toMatch(
+      /Bramkarz.*<small>P0<\/small>.*Obrońca.*<small>P5<\/small>.*Napastnik.*<small>P30<\/small>/u,
+    );
     expect(html).not.toContain("Obcy");
     // The outfield positions under each name tell apart formations of one name.
     expect(html).toContain('<span class="formation-codes">P5 P30</span>');
@@ -84,7 +86,7 @@ describe("the club view", () => {
       />,
     );
     expect(html).toContain('<span class="formation-codes">P3 P7</span>');
-    expect(html).toMatch(/P0<\/span>.*P3<\/span>.*P7<\/span>/u);
+    expect(html).toMatch(/<small>P0<\/small>.*P3 brak zawodnika.*P7 brak zawodnika/u);
   });
 
   // Owner, 2026-11-14 (roadmap 129): the squad players the eleven leaves out, under it.
@@ -99,8 +101,29 @@ describe("the club view", () => {
         dispatch={() => undefined}
       />,
     );
-    expect(html).toMatch(/Jedenastka.*Napastnik.*Zmiennicy.*Obrońca.*<table/u);
+    expect(html).toMatch(/Jedenastka.*Napastnik.*<table.*Zmiennicy.*Obrońca/u);
     expect(html).not.toContain("Obcy");
     expect(render([0, 5, 30])).toContain("Cały skład mieści się w");
+  });
+});
+
+describe("the club view's pitch and switch", () => {
+  it("marks the open player on the pitch and offers the value switch with the potential", () => {
+    const html = renderToStaticMarkup(
+      <ClubView
+        players={PLAYERS}
+        myTeamId={5}
+        career={{ ...TEST_CAREER, formationCodes: [0, 5, 30], formations: [[0, 5, 30]] }}
+        showPotential
+        openPlayerId={1}
+        positionName={(code) => `P${String(code)}`}
+        dispatch={() => undefined}
+      />,
+    );
+    expect(html).toContain('<legend class="visually-hidden">Licz według</legend>');
+    expect(html).toMatch(/aria-pressed="true">OVR dziś<\/button>/u);
+    expect(html).toContain('class="pitch-open"');
+    // Places come from the pure function: the goalkeeper at the bottom centre.
+    expect(html).toContain('style="left:50%;top:88%"');
   });
 });

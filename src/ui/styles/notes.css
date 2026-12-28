@@ -9,25 +9,163 @@
   margin-bottom: var(--space-4);
 }
 
-/* The notes view: per note the player, the note's first line and the date of its last change. */
-.notes-list {
-  display: grid;
-  gap: var(--space-3);
+/* A white sheet: a view's rows or a panel with a table or a list. */
+.paper {
   margin: 0;
   padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
   list-style: none;
+  overflow: hidden;
 }
 
-.notes-list > li {
+/* A row of notes, the wish list and the substitutes: face, name and details, values and a button. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-line-row);
+}
+
+.item.item-open {
+  background: var(--color-row-open);
+  box-shadow: inset 4px 0 0 var(--color-accent);
+}
+
+.item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.face {
+  display: block;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-portrait-bg);
+  overflow: hidden;
+}
+
+.item .face {
+  width: 3rem;
+  height: 2.6875rem;
+}
+
+.face .portrait-slot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
+}
+
+.item .who {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item button.who::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.item .icon {
+  position: relative;
+  z-index: 1;
   display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.item-sub {
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
-  justify-items: start;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  white-space: nowrap;
+}
+
+.item-sub .cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-badges {
+  display: grid;
+  flex: none;
+  gap: 2px;
+}
+
+/* A segmented switch: buttons in a soft track, the chosen one raised on white. */
+.seg {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-selected);
+}
+
+.view > .seg {
+  max-width: 22rem;
+  margin-bottom: var(--space-4);
+}
+
+/* The values at a row's end stay near its name on a wide screen. */
+.view > .paper {
+  max-width: 60rem;
+}
+
+.seg button {
+  flex: 1;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--color-surface);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .note-remove {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .note-remove > p {
@@ -41,7 +179,15 @@
 }
 
 .note-date {
+  display: block;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-sm);
+}
+
+@media (forced-colors: active) {
+  .item.item-open {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

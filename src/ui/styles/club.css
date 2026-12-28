@@ -1,50 +1,249 @@
-/* The club view (roadmap 98): the formations by their best eleven, then the chosen one's eleven. */
-.formation-table {
-  border-collapse: collapse;
-  width: 100%;
+/* The club view: the eleven on a pitch, the formation table and the substitutes beside it. */
+.club-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
-.formation-table th,
-.formation-table td {
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--color-line);
-  text-align: start;
-  font-variant-numeric: tabular-nums;
+.club-top .seg {
+  flex: 1 1 100%;
+  margin-left: auto;
 }
 
-.formation-table td {
-  text-align: end;
-}
-
-/* The outfield positions under a formation's name, which tell apart formations of one name. */
-.formation-codes {
-  display: block;
-  color: var(--color-muted);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-sm);
-  font-weight: 400;
-}
-
-.formation-table .link-button[aria-pressed="true"] {
-  font-weight: 700;
-}
-
-.eleven-list {
+.club-board,
+.club-side {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-4);
+}
+
+.club-board > * {
+  min-width: 0;
+}
+
+.club-board h3 {
+  margin-bottom: var(--space-2);
+}
+
+@media (min-width: 60rem) {
+  .pitch .cut {
+    font-size: 1rem;
+  }
+
+  .club-top .seg {
+    flex: 0 0 18rem;
+  }
+
+  .club-board {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+/* The pitch: green, its white lines in non-scaling SVG strokes, the players placed in percentages. */
+.pitch {
+  position: relative;
+  height: 42rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-bar);
+  color: var(--color-accent-ink);
+  overflow: hidden;
+}
+
+.pitch > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pitch ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.eleven-list > li {
+.pitch li {
+  position: absolute;
+  width: 8rem;
+  max-width: 19%;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.pitch button {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pitch .face {
+  width: 3.125rem;
+  height: 2.75rem;
+  box-shadow: 0 0 0 2px var(--color-accent-ink);
+}
+
+.pitch .rating {
+  margin-top: -9px;
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+  box-shadow: 0 0 0 2px var(--color-accent-ink);
+}
+
+.pitch .cut {
+  width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pitch-open .face {
+  box-shadow: 0 0 0 4px var(--color-accent-ink);
+}
+
+.pitch-open .cut {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* With enlarged text the pitch is a plain ordered list. */
+.pitch-plain {
+  height: auto;
+  background: none;
+  color: inherit;
+}
+
+.pitch-plain > svg {
+  display: none;
+}
+
+.pitch-plain li {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: var(--space-2) 0;
+  text-align: left;
+  transform: none;
+}
+
+.pitch-plain ol {
+  display: grid;
   gap: var(--space-2);
 }
 
-.eleven-position {
-  min-width: 3em;
+.pitch-plain button {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.pitch-plain .face {
+  box-shadow: none;
+}
+
+.pitch-plain .rating {
+  margin: 0;
+}
+
+.pitch-plain .cut {
+  width: auto;
+}
+
+.pitch-plain .pitch-open .face {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+/* The side panels' headings sit over the table or the list in the sheet. */
+.club-panel > :first-child {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.club-panel h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.club-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+/* The formations ranked: name and positions at the left, average and difference at the right. */
+.forms {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.forms th,
+.forms td {
+  height: 2.75rem;
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--color-line-row);
+  text-align: right;
+}
+
+.forms th:first-child {
+  padding-left: var(--space-4);
+  text-align: left;
+}
+
+.forms thead th {
   color: var(--color-muted);
+  font-size: var(--font-size-sm);
+}
+
+.formation-codes {
+  display: block;
+  padding-bottom: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+}
+
+.forms .sort-button {
+  width: 100%;
+  min-height: var(--touch-target);
+}
+
+.forms tr.on > * {
+  background: var(--color-row-open);
+}
+
+.forms tr > :last-child {
+  padding-right: var(--space-4);
+}
+
+@media (forced-colors: active) {
+  .pitch {
+    border: 1px solid CanvasText;
+  }
+
+  .pitch > svg path {
+    stroke: CanvasText;
+    stroke-opacity: 1;
+  }
+
+  .pitch .face {
+    outline: 2px solid CanvasText;
+  }
 }

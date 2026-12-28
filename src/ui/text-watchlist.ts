@@ -10,8 +10,7 @@ export const WATCHLIST_TEXT = {
   viewTitle: pl`Lista życzeń`,
   /** The legend of the switch between the lists, shown with a career save. */
   switchLegend: pl`Pokaż listę`,
+  removeLabel: (name: string): string => `Usuń z twojej listy: ${name}`,
   emptyTool: pl`Twoja lista w narzędziu jest pusta. Zawodnika dodasz na jego karcie.`,
-  emptyGame: pl`Twoja lista życzeń w grze jest pusta.`,
-  /** Under a player's name: his position and OVR. */
-  line: (position: string, overall: number): string => `${position} · OVR ${overall}`,
+  emptyGame: pl`Twoja lista życzeń w grze jest pusta. Dodaj zawodników do listy w grze i wczytaj zapis kariery.`,
 } as const;

@@ -250,6 +250,25 @@ const StartView = (props: {
   />
 );
 
+/** The notes or the wish list: both list players, with the open one marked. */
+const rowsView = (
+  state: ScoutState,
+  players: readonly Player[],
+  dispatch: Dispatch<ScoutAction>,
+): JSX.Element => {
+  const shared = { players, openPlayerId: state.openPlayerId, dispatch };
+  return state.view === "notes" ? (
+    <NotesView notes={state.notes} {...shared} />
+  ) : (
+    <WatchlistView
+      watchlist={state.watchlist}
+      career={state.career !== null}
+      showPotential={state.showPotential}
+      {...shared}
+    />
+  );
+};
+
 /** The main area: the current view, with the start screen when files are shown or none can yet. */
 const GameView = (props: {
   state: ScoutState;
@@ -277,17 +296,8 @@ const GameView = (props: {
         dispatch={dispatch}
       />
     );
-  if (state.view === "notes" && list !== null)
-    return <NotesView notes={state.notes} players={list.players} dispatch={dispatch} />;
-  if (state.view === "watchlist" && list !== null)
-    return (
-      <WatchlistView
-        watchlist={state.watchlist}
-        players={list.players}
-        career={state.career !== null}
-        dispatch={dispatch}
-      />
-    );
+  if ((state.view === "notes" || state.view === "watchlist") && list !== null)
+    return rowsView(state, list.players, dispatch);
   if (state.view === "club" && list !== null && club !== null)
     return (
       <ClubView
@@ -296,6 +306,7 @@ const GameView = (props: {
         myTeamId={club.myTeamId}
         career={club.career}
         showPotential={state.showPotential}
+        openPlayerId={state.openPlayerId}
         positionName={positionNames.short}
         dispatch={dispatch}
       />

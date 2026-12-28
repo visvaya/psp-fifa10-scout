@@ -9,8 +9,10 @@ import {
   loadCareer,
   loadDatabase,
   PHONE,
+  openStoredView,
   openView,
   readStored,
+  showPotential,
   test,
   viewRegion,
   writeStored,
@@ -141,16 +143,54 @@ test.describe("wish list view", () => {
     let lists = await openWishLists(page);
     await expect(lists).toContainText("Twoja lista w narzędziu jest pusta.");
     await expect(lists.getByRole("radio")).toHaveCount(0);
+    await expect(lists.getByRole("group", { name: "Pokaż listę" })).toHaveCount(0);
     await openView(page, "Zawodnicy");
     const card = await openBrozek(page);
     await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
     await page.keyboard.press("Escape");
 
     lists = await openWishLists(page);
-    await expect(lists.getByText(/ · OVR \d+$/u)).toHaveCount(1);
+    const row = lists.getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Paweł Brożek");
+    await expect(row.locator(".face")).toHaveCount(1);
+    await expect(row.locator(".position")).toHaveText(/\S+/u);
+    await expect(row).toContainText("26 lat");
+    await expect(row).toContainText("Wisła Kraków");
+    await expect(row.locator(".rating")).toHaveCount(1);
+    await expect(row.locator(".rating")).toHaveText(/^\d+$/u);
+    await expect(
+      lists.getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
-    await lists.getByRole("button", { name: "Paweł Brożek" }).click();
-    await expect(page.getByRole("dialog", { name: "Paweł Brożek" })).toBeVisible();
+
+    const opener = lists.getByRole("button", { name: "Paweł Brożek", exact: true });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "Paweł Brożek" });
+    await expect(dialog).toBeVisible();
+    await expect(row).toHaveClass(/item-open/u);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+    await expect(row).not.toHaveClass(/item-open/u);
+  });
+
+  // The remove button is an icon at the end of the row, named for screen readers; removing the last player
+  // moves the focus to the empty view.
+  test("removes a player from the own list with its icon button", async ({ page }) => {
+    await loadDatabase(page);
+    const card = await openBrozek(page);
+    await card.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await page.keyboard.press("Escape");
+    const lists = await openWishLists(page);
+    await expect(lists.getByRole("listitem")).toContainText("Paweł Brożek");
+    await expectNoAxeViolations(page);
+    await lists.getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" }).click();
+    await expect(lists.getByRole("listitem")).toHaveCount(0);
+    const empty = lists.getByText("Twoja lista w narzędziu jest pusta");
+    await expect(empty).toBeVisible();
+    await expect(empty).toBeFocused();
+    await expectStored(page, "watchlist", { schemaVersion: 2, value: [] });
   });
 });
 
@@ -161,10 +201,49 @@ test.describe("wish list view on a phone", () => {
   test("switches to the game's shortlist with a career", async ({ page }) => {
     await loadCareer(page);
     const lists = await openWishLists(page);
-    await expect(lists.getByRole("radio", { name: "w narzędziu" })).toBeChecked();
+    const tool = lists.getByRole("button", { name: "w narzędziu" });
+    const game = lists.getByRole("button", { name: "w grze" });
+    await expect(tool).toHaveAttribute("aria-pressed", "true");
+    await expect(game).toHaveAttribute("aria-pressed", "false");
     await expect(lists).toContainText("Twoja lista w narzędziu jest pusta.");
-    await lists.getByRole("radio", { name: "w grze" }).check();
-    await expect(lists.getByRole("button", { name: "Lionel Messi" })).toBeVisible();
+    await game.click();
+    await expect(game).toHaveAttribute("aria-pressed", "true");
+    await expect(tool).toHaveAttribute("aria-pressed", "false");
+    const row = lists.getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("button", { name: "Lionel Messi" })).toBeVisible();
+    await expect(row.locator(".face")).toHaveCount(1);
+    await expect(row.locator(".position")).toHaveText(/\S+/u);
+    await expect(row.locator(".rating")).toHaveCount(1);
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+  });
+
+  // With the potential shown the row has the peak beside the OVR.
+  test("shows the peak beside the OVR when the potential is shown", async ({ page }) => {
+    await loadCareer(page);
+    await showPotential(page);
+    const lists = await openWishLists(page);
+    await lists.getByRole("button", { name: "w grze" }).click();
+    const row = lists.getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Lionel Messi");
+    await expect(row.locator(".rating")).toHaveCount(2);
+    await expect(row).toContainText("Szczyt OVR");
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+  });
+
+  test("fits a long player name and his row at 320 px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    const lists = await openStoredView(page, "Lista życzeń", "watchlist", {
+      schemaVersion: 2,
+      value: [{ playerId: 1008, addedAt: "2026-11-05T10:00:00.000Z" }],
+    });
+    const row = lists.getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Bardzo-Długie-Nazwisko-Testowe");
+    await expect(row.locator(".rating")).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
   });

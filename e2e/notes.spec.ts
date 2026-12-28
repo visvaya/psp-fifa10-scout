@@ -5,6 +5,7 @@ import {
   expectNoHorizontalOverflow,
   expectStored,
   loadDatabase,
+  openStoredView,
   openView,
   PHONE,
   test,
@@ -114,11 +115,13 @@ test.describe("notes view", () => {
     const items = viewRegion(page, "Notatki").getByRole("listitem");
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText("Paweł Brożek");
+    await expect(items.nth(0).locator(".face")).toHaveCount(1);
+    await expect(items.nth(0).locator("time")).toHaveText(/^zmieniona /u);
     // The note goes on below its first line, so the line ends with an ellipsis.
     await expect(items.nth(0)).toContainText("Szybki, lewa noga…");
     await expect(items.nth(0)).not.toContainText("Do obserwacji");
-    await expect(items.nth(0)).not.toContainText("Do obserwacji");
     await expect(items.nth(1)).toContainText("Jan Nowak");
+    await expect(items.nth(1).locator(".face")).toHaveCount(1);
     await expect(items.nth(1).getByRole("button", { name: "Jan Nowak", exact: true })).toHaveCount(
       0,
     );
@@ -128,9 +131,11 @@ test.describe("notes view", () => {
     await name.click();
     const opened = page.getByRole("dialog", { name: "Paweł Brożek" });
     await expect(opened.getByRole("textbox", NOTE_FIELD)).toHaveValue(NOTE);
+    await expect(items.nth(0)).toHaveClass(/item-open/u);
     await page.keyboard.press("Escape");
     await expect(opened).toBeHidden();
     await expect(name).toBeFocused();
+    await expect(items.nth(0)).not.toHaveClass(/item-open/u);
     // Emptied, the note leaves the view under the card: the focus goes back into the view.
     await name.click();
     await opened.getByRole("textbox", NOTE_FIELD).fill("");
@@ -222,6 +227,29 @@ test.describe("notes on a phone", () => {
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText("Jan Nowak");
     await expect(items.nth(1)).toContainText("Zawodnik nr 990002");
+    await expectNoHorizontalOverflow(page);
+    await expectNoAxeViolations(page);
+  });
+
+  test("fits a long stored name and note at 320 px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    const longName = "Bardzo-Długie-Nazwisko-Zawodnika-Bez-Bazy";
+    const notes = [
+      {
+        playerId: 990_003,
+        text: "Bardzo-długie-słowo-bez-spacji-w-notatce-do-sprawdzenia",
+        name: longName,
+        changedAt: "2026-11-01T10:00:00.000Z",
+      },
+    ];
+    const notesView = await openStoredView(page, "Notatki", "notes", {
+      schemaVersion: 1,
+      value: notes,
+    });
+    const row = notesView.getByRole("listitem");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(longName);
+    await expect(row).toContainText("Bardzo-długie-słowo-bez-spacji");
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
   });

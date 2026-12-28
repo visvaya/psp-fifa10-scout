@@ -74,6 +74,9 @@
 .main {
   flex: 1;
   min-height: 0;
+  /* Enlarged text can leave less room than the list needs: then this area scrolls, above the tabs. */
+  overflow: auto;
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
 }
