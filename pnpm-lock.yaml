@@ -15,6 +15,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/sofia-sans':
+        specifier: 5.3.1
+        version: 5.3.1
       '@noble/ciphers':
         specifier: 2.5.0
         version: 2.5.0
@@ -412,6 +415,9 @@ packages:
 
   '@epic-web/invariant@1.0.0':
     resolution: {integrity: sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA==}
+
+  '@fontsource-variable/sofia-sans@5.3.1':
+    resolution: {integrity: sha512-qjgEQNQ1HWPF43WRbzQ76zElXdy1wOmQTOE/yVR1Ako+O+NFp0cVZcEW6yUqsrSkrmkYHgniJI/ijTKZw9uQsQ==}
 
   '@inquirer/ansi@2.0.10':
     resolution: {integrity: sha512-dwrc+1aqVZpHNkNDswXGtn1typ+Pxpo5FHZRyBw1le7onEJUkPUkYOY1FIFC1LvFMYUqqLuWBwElhAmencL7MQ==}
@@ -3103,6 +3109,8 @@ snapshots:
     optional: true
 
   '@epic-web/invariant@1.0.0': {}
+
+  '@fontsource-variable/sofia-sans@5.3.1': {}
 
   '@inquirer/ansi@2.0.10': {}
 
