@@ -14,7 +14,6 @@ import {
   ListScroller,
   ROW_HEIGHT_REM,
   RowMarks,
-  useRows,
 } from "./player-list.tsx";
 import type { ListMarks, ListProps } from "./player-list.tsx";
 import { fitRows } from "./fit-rows.ts";
@@ -24,6 +23,7 @@ import { useBestPeakRoom, useImageRoom, widestTextRem } from "./player-list-widt
 import { pinnedClass, RowsHeader } from "./phone-header.tsx";
 import { positionPlateRem, rootFontPx } from "./rem.ts";
 import { TEXT } from "./text.ts";
+import { useRows } from "./use-rows.ts";
 import { NBSP } from "./typeset.ts";
 
 declare module "react" {
@@ -460,11 +460,11 @@ export const PlayerCards = (
           className="player-rows"
           style={{ ...layout, paddingTop: before, paddingBottom: after }}
         >
-          {items.map((item) => {
-            const player = players[item.index];
+          {items.map((index) => {
+            const player = players[index];
             if (player === undefined) return null;
             return (
-              <li key={player.id} aria-setsize={players.length} aria-posinset={item.index + 1}>
+              <li key={player.id} aria-setsize={players.length} aria-posinset={index + 1}>
                 <PhoneRow
                   player={player}
                   watched={watchedIds.has(player.id)}

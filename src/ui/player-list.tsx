@@ -1,7 +1,6 @@
 // The filtered players, virtualized with fixed row heights: the sortable desktop table. The phone rows
 // (player-rows.tsx) share its columns, values, marks and virtual rows.
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useCallback, useEffect, useRef } from "react";
+import { memo, useCallback, useRef } from "react";
 import type { Dispatch, JSX, ReactNode, RefObject, UIEvent } from "react";
 import { flagValue, isFlagKey, isRangeKey, rangeValue } from "../logic/filter-players.ts";
 import { isAttributeName } from "../logic/attributes.ts";
@@ -16,7 +15,7 @@ import { columnAlign } from "./column-align.ts";
 import { columnImage, GameImage, PortraitSlot } from "./game-image.tsx";
 import { Icon } from "./icon.tsx";
 import { PositionName } from "./position-name.tsx";
-import { rootFontPx } from "./rem.ts";
+import { useRows } from "./use-rows.ts";
 import { FLAG_LABELS, formatNumber, formatRating, RANGE_LABELS, TEXT } from "./text.ts";
 import { ATTRIBUTE_LABELS } from "./text-attributes.ts";
 import { COLUMN_TEXT } from "./text-columns.ts";
@@ -79,29 +78,6 @@ export interface ListProps {
   readonly onScrollOffset: (offset: number) => void;
   readonly dispatch: Dispatch<ScoutAction>;
 }
-
-const OVERSCAN_ROWS = 12;
-
-export const useRows = (count: number, rowHeightRem: number, initialOffset: number) => {
-  const scrollRef = useRef<HTMLElement>(null);
-  const rowHeight = rowHeightRem * rootFontPx();
-  // oxlint-disable-next-line react/incompatible-library -- no React Compiler in this build
-  const virtualizer = useVirtualizer({
-    count,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
-    overscan: OVERSCAN_ROWS,
-    initialOffset,
-  });
-  // The virtualizer keeps its sizes; a new root font size (larger text) must lay the rows out again.
-  useEffect(() => {
-    virtualizer.measure();
-  }, [virtualizer, rowHeight]);
-  const items = virtualizer.getVirtualItems();
-  const before = items[0]?.start ?? 0;
-  const after = virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0);
-  return { scrollRef, items, before, after };
-};
 
 /** The results' heading: it takes the focus a closed card cannot give back to a player no longer listed. */
 export const RESULTS_TITLE_ID = "results-title";
@@ -384,14 +360,14 @@ const TableBody = (props: {
   return (
     <tbody>
       <Spacer height={rows.before} columns={columns.length} />
-      {rows.items.map((item) => {
-        const player = players[item.index];
+      {rows.items.map((index) => {
+        const player = players[index];
         return player === undefined ? null : (
           <TableRow
             key={player.id}
             player={player}
             watched={watchedIds.has(player.id)}
-            index={item.index}
+            index={index}
             columns={columns}
             ratingCode={ratingCode}
             open={openPlayerId === player.id}
