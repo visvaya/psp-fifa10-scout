@@ -76,16 +76,22 @@ export const mergeGameNames = (known: GameNames, over: Partial<GameNames>): Game
   positionNames: { ...known.positionNames, ...over.positionNames },
 });
 
-/** Each loaded language laid over the known one of its code, the other known languages kept. */
-export const mergeGameLanguages = (known: GameLanguages, loaded: GameLanguages): GameLanguages => ({
-  ...known,
-  ...Object.fromEntries(
-    Object.entries(loaded).map(([code, names]) => {
-      const before = known[code];
-      return [code, before === undefined ? names : mergeGameNames(before, names)];
-    }),
-  ),
-});
+/**
+ * The loaded languages in place of the known ones, the other known ones kept. The language of an
+ * attached file is laid over the known one, because the file can lack names the disc has.
+ */
+export const mergeGameLanguages = (
+  known: GameLanguages,
+  loaded: GameLanguages,
+  attached: string | null,
+): GameLanguages => {
+  const languages = { ...known, ...loaded };
+  if (attached === null) return languages;
+  const [before, names] = [known[attached], loaded[attached]];
+  return before === undefined || names === undefined
+    ? languages
+    : { ...languages, [attached]: mergeGameNames(before, names) };
+};
 
 /** A position's abbreviation in the game language, else the game's English name. */
 export const abbreviationIn = (names: GameNames | null, code: number): string =>

@@ -151,7 +151,7 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
   let loading = false;
   const current = () => files;
   const shownId = () => files.shown?.requestId ?? 0;
-  const tellUnusedSave = (answered = false) => {
+  const tellUnusedSave = (answered: boolean) => {
     dispatch({ type: "unused-save", held: holdsUnusedSave(files), answered });
   };
 
@@ -176,7 +176,7 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
     ({ files } = ended);
     if (message.type === "done") storeLoaded(withStore, before, current, message.result.gameDb);
     else if (ended.again !== null && load(ended.again)) return;
-    tellUnusedSave(Object.hasOwn(before.picked, "save"));
+    tellUnusedSave(false);
     dispatch(actionOf(message));
   };
 

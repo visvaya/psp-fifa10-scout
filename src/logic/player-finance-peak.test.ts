@@ -4,6 +4,7 @@ import { parseCareerSave } from "../data/career-save.ts";
 import type { CareerSave } from "../data/career-save.ts";
 import { buildPlayers } from "./players.ts";
 import type { Player } from "./players.ts";
+import { SCOUT_CONFIG } from "./config.ts";
 import { CURVE_COLUMNS } from "./overall-rating.ts";
 import { attributes, floatBits, playerRow, table } from "./test-support/player-fixtures.ts";
 import { roundMoney, roundPrice } from "./test-support/money.ts";
@@ -28,11 +29,11 @@ const DB = parseEaDb(
   buildScoutDb([
     table(
       "players",
-      [3, 7, 10, 11].map((playerid) =>
+      [3, 7, 10, 11, 12].map((playerid) =>
         playerRow({
           playerid,
           ...PLAYER_FIELDS,
-          // Players 10 and 11 retire after the season of their peak.
+          // Players 10 to 12 retire after the season of their peak.
           retirementage: playerid >= 10 ? 30 : 35,
         }),
       ),
@@ -47,6 +48,13 @@ const DB = parseEaDb(
         jerseynumber: 11,
         position: 33,
         yearcontractvalidtil: 2012,
+      },
+      {
+        teamid: SCOUT_CONFIG.freeAgentTeamId,
+        playerid: 12,
+        jerseynumber: 12,
+        position: 33,
+        yearcontractvalidtil: 2009,
       },
     ]),
     table(
@@ -90,7 +98,7 @@ const inputAt = (player: Player | undefined, contractYearsLeft: number, prestige
 /** The club 241's prestige: its league's 19 and its international 19. */
 const CLUB_PRESTIGE = 38;
 
-describe("a club player at the peak in his last season", () => {
+describe("a player at the peak in his last season", () => {
   it("has no price and no free-transfer wage factor", () => {
     const player = atPeak(10);
     expect(player?.retiring).toBe(true);
@@ -109,6 +117,16 @@ describe("a club player at the peak in his last season", () => {
       wageEuro: 1234,
       wage: roundMoney(1234),
       storedWage: true,
+    });
+  });
+
+  it("keeps the price 0 and the free-transfer wage of a free agent", () => {
+    const player = atPeak(12);
+    const prestige = 2 * Math.floor((player?.overall ?? 0) / 5);
+    expect(player).toMatchObject({
+      retiring: true,
+      price: 0,
+      wageEuro: wageInEuro(inputAt(player, 0, prestige), true),
     });
   });
 

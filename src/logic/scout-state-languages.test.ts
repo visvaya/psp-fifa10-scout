@@ -50,4 +50,13 @@ describe("laying an attached language over the known names", () => {
       positionNames: { 0: "Bramkarz" },
     });
   });
+
+  it("replaces the names with those of another game's disc", () => {
+    const known = scoutReducer(loading(), {
+      type: "languages-restored",
+      languages: { pol_pl: KNOWN, eng_us: KNOWN },
+    });
+    const loaded = scoutReducer(known, succeeded({ pol_pl: ATTACHED }, null));
+    expect(loaded.languages).toEqual({ pol_pl: ATTACHED, eng_us: KNOWN });
+  });
 });

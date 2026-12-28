@@ -174,8 +174,8 @@ type PickAction =
   | {
       readonly type: "unused-save";
       readonly held: boolean;
-      /** A save was taken or forgotten, answering a complaint that one of its files is missing. */
-      readonly answered?: boolean;
+      /** A save was just taken or forgotten, which answers the complaint that one of its files is missing. */
+      readonly answered: boolean;
     };
 
 export type ScoutAction =
@@ -304,12 +304,8 @@ const isPickAction = (action: ScoutAction): action is PickAction =>
 const pickReducer = (state: ScoutState, action: PickAction): ScoutState => {
   if (action.type === "files-incomplete")
     return { ...state, error: { stage: action.stage, kind: "missing-file" } };
-  // A save kept or forgotten answers an earlier complaint that one of its files is missing.
   const { error } = state;
-  const answered =
-    (action.held || action.answered === true) &&
-    error?.stage === "save" &&
-    error.kind === "missing-file";
+  const answered = action.answered && error?.stage === "save" && error.kind === "missing-file";
   return { ...state, unusedSave: action.held, error: answered ? null : error };
 };
 
@@ -349,7 +345,7 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
               filters: withFormationLists(state.filters, action.career?.formationCodes ?? []),
             }),
         gameName: loading.gameName === undefined ? state.gameName : loading.gameName,
-        languages: mergeGameLanguages(state.languages, action.languages),
+        languages: mergeGameLanguages(state.languages, action.languages, action.attachedLanguage),
         ...(action.attachedLanguage === null ? {} : { gameLanguage: action.attachedLanguage }),
         loading: null,
         view: loading.restored ? "list" : state.view,
