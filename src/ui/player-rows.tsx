@@ -23,6 +23,7 @@ import type { ListMarks, ListProps } from "./player-list.tsx";
 import { fitRows } from "./fit-rows.ts";
 import { crestOf, GameImage, PortraitSlot } from "./game-image.tsx";
 import { PositionName } from "./position-name.tsx";
+import { positionPlateRem } from "./rem.ts";
 import { TEXT } from "./text.ts";
 import { NBSP } from "./typeset.ts";
 
@@ -45,8 +46,8 @@ const PHONE = {
   fullColumns: 2,
   ratingRem: 2.25,
   paddingRem: 0.5,
-  /** The fade at the right edge while columns follow (--space-6 in styles.css). */
-  fadeRem: 1.5,
+  /** The fade at the right edge while columns follow (--space-5 in styles.css). */
+  fadeRem: 1.25,
 } as const;
 /**
  * The width of a phone number column in rem: a rating's, its label's whole (owner, 2026-11-05: labels are
@@ -81,18 +82,20 @@ const useValueRems = (
   besideRem: number,
 ): readonly number[] => {
   const imageRoom = useImageRoom();
-  return useMemo(
-    () =>
-      columns.map((column) =>
-        column === "bestPeak" && besideRem > 0
-          ? PHONE.ratingRem + besideRem
-          : imageRoom(column) +
-            widestTextRem(
-              players.flatMap((player) => columnText(player, column, ratingCode) ?? []),
-            ),
-      ),
-    [players, columns, ratingCode, besideRem, imageRoom],
-  );
+  return useMemo(() => {
+    const body = getComputedStyle(document.body);
+    const positionFont = `700 ${body.fontSize} ${body.fontFamily}`;
+    const platePad = positionPlateRem();
+    return columns.map((column) => {
+      if (column === "bestPeak" && besideRem > 0) return PHONE.ratingRem + besideRem;
+      const texts = players.flatMap((player) => columnText(player, column, ratingCode) ?? []);
+      const valueRem =
+        column === "positionCode"
+          ? widestTextRem(texts, positionFont) + platePad
+          : widestTextRem(texts);
+      return imageRoom(column) + valueRem;
+    });
+  }, [players, columns, ratingCode, besideRem, imageRoom]);
 };
 
 /**
@@ -109,7 +112,7 @@ const phoneLayout = (labelRems: readonly number[], valueRems: readonly number[])
   const least = `min(${String(PHONE.nameMinRem)}rem, ${String(PHONE.nameMaxCqw)}cqw)`;
   // The list's width (cqw: its container) less the first columns, their gaps and the right padding, or
   // the fade at the right edge when more columns follow, so the first columns show clear of it.
-  const edge = widths.length > full.length ? "var(--space-6)" : "var(--space-4)";
+  const edge = widths.length > full.length ? "var(--space-5)" : "var(--space-4)";
   const name = `max(${least}, calc(100cqw - ${String(fullRem)}rem - ${String(full.length)} * var(--space-2) - ${edge}))`;
   return {
     "--phone-name-least": least,

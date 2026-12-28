@@ -23,11 +23,12 @@ interface BuildSizes {
 // set on 2026-11-05 about 20 % over the three files then (184 896 bytes in total). JavaScript went from 160
 // to 176 KiB on 2026-12-18: the features since then had used up the room (163 571 bytes), and two library
 // updates, mostly a faster AES in @noble/ciphers 2.5.0, added 3 512.
+// The own font (two files, 58 840 bytes) was accepted as the reason on 2026-12-18.
 const SIZE_BUDGETS: BuildSizes = {
   jsGzipBytes: 176 * 1024,
   cssGzipBytes: 8 * 1024,
   serviceWorkerBytes: 16 * 1024,
-  precacheBytes: 600 * 1024,
+  precacheBytes: 656 * 1024,
   screenshotBytes: 216 * 1024,
 };
 

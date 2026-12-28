@@ -22,6 +22,7 @@ import { columnLabel, PlayerTable, RESULTS_TITLE_ID } from "./player-list.tsx";
 import { PlayerCards } from "./player-rows.tsx";
 import { ratingAbbreviation } from "./position-name.tsx";
 import { TEXT } from "./text.ts";
+import { useFontLoads } from "./use-font-loads.ts";
 
 /** Wait before announcing a count, so typing in the search does not speak at every key. */
 const ANNOUNCE_DELAY_MS = 600;
@@ -248,6 +249,7 @@ const ListResults = ({
   const ratingCode = state.filters.positionRating?.code ?? null;
   const ratingName = ratingCode === null ? null : ratingAbbreviation(ratingCode, positionName);
   const List = wide ? PlayerTable : PlayerCards;
+  const fontLoads = useFontLoads();
   return (
     <section className="results" aria-labelledby={RESULTS_TITLE_ID}>
       <h2 id={RESULTS_TITLE_ID} className="visually-hidden" tabIndex={-1}>
@@ -270,6 +272,7 @@ const ListResults = ({
         <NoMatches dispatch={dispatch} />
       ) : (
         <List
+          key={fontLoads}
           players={visible}
           allPlayers={players}
           sort={sort}

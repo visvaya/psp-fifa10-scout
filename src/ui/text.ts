@@ -201,7 +201,8 @@ export const FILTER_SECTION_LABELS = {
 
 export const TEXT = {
   traitsNote: pl`Cechy pochodzą z bazy gry. Czy wpływają na rozgrywkę w wersji PSP, nie jest potwierdzone.`,
-  appTitle: pl`PSP FIFA 10 Scout`,
+  appTitleSmall: "PSP FIFA 10",
+  appTitleLarge: "Scout",
   showFiles: "Pliki",
   showList: "Lista zawodników",
   startHeading: "Wczytaj pliki",

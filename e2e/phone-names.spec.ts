@@ -132,10 +132,13 @@ test.describe("phone short name forms", () => {
   test.use(PHONE);
 
   // Owner, 2026-11-09: "Nathan Porritt" (14 characters) was cut off by an ellipsis while longer names
-  // got their initial. "Gracz Numer 20" has 14 too and no longer fits the scrolled column; "Gracz
-  // Numer 2" still does and keeps its full form.
+  // got their initial. "Gracz Numer 20" has 14 too and no longer fits the scrolled column beside the own
+  // list's star; "Gracz Numer 2" fits without one and keeps its full form.
   test("gives a name of 14 characters its initial too once it no longer fits", async ({ page }) => {
     await showNamed(page, "Numer 2");
+    await page.locator(".player-row", { hasText: "Gracz Numer 20" }).click();
+    await page.getByRole("button", { name: "Dodaj do twojej listy w narzędziu" }).click();
+    await page.keyboard.press("Escape");
     await page.locator(".scroll").evaluate(scrollToEnd);
     const form = (kind: "full" | "short", name: string) =>
       page.locator(`.player-row-name-${kind}`).getByText(name, { exact: true });

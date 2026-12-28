@@ -24,6 +24,7 @@ import { TEXT } from "./text.ts";
 import { UPDATE_TEXT } from "./text-update.ts";
 import { canCheck, UPDATE_CHECK_ID, useAppUpdate } from "./app-update.ts";
 import type { UpdatableRegistration } from "./app-update.ts";
+import { Logo } from "./logo.tsx";
 import { UpdatePrompt } from "./update-prompt.tsx";
 import { useMediaQuery, WIDE_QUERY } from "./use-media-query.ts";
 import { useScoutFiles } from "./use-scout-files.ts";
@@ -144,7 +145,12 @@ const TopBar = (props: {
   const { state, list, wide, update, dispatch } = props;
   return (
     <header className="topbar">
-      <h1>{TEXT.appTitle}</h1>
+      <div className="brand">
+        <Logo />
+        <h1>
+          <small>{TEXT.appTitleSmall}</small> <b>{TEXT.appTitleLarge}</b>
+        </h1>
+      </div>
       {update.registered ? (
         <button
           type="button"

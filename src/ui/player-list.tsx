@@ -20,9 +20,11 @@ import {
   useHasGameImages,
 } from "./game-image.tsx";
 import { PositionName } from "./position-name.tsx";
+import { gapRem, positionPlateRem, tokenRem } from "./rem.ts";
 import { WatchMark } from "./stars.tsx";
 import { FLAG_LABELS, formatNumber, formatRating, RANGE_LABELS, TEXT } from "./text.ts";
 import { ATTRIBUTE_LABELS } from "./text-attributes.ts";
+import { textMeasure } from "./text-width.ts";
 import { useColumnWidths } from "./use-column-widths.ts";
 import type { WidthSource } from "./use-column-widths.ts";
 
@@ -82,26 +84,15 @@ export interface ListProps {
 export const rootFontPx = (): number =>
   Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
 
-/**
- * The widest of these texts in rem, in the body's font or the given one; every digit as wide as a 0, as
- * the page's tabular digits are (a canvas does not apply them).
- */
+/** The widest of these texts in rem, in the body's font or the given one. */
 export const widestTextRem = (texts: readonly string[], font?: string): number => {
-  const context = document.createElement("canvas").getContext("2d");
-  if (context === null || texts.length === 0) return 0;
   const style = getComputedStyle(document.body);
-  context.font = font ?? `${style.fontSize} ${style.fontFamily}`;
+  const measure = textMeasure(font ?? `${style.fontSize} ${style.fontFamily}`);
+  if (measure === null || texts.length === 0) return 0;
+  // Texts that differ only in their digits are equally wide.
   const shapes = new Set(texts.map((text) => text.replaceAll(/\d/gu, "0")));
-  const widest = Math.max(...[...shapes].map((text) => context.measureText(text).width));
-  return widest / rootFontPx();
+  return Math.max(...[...shapes].map(measure)) / rootFontPx();
 };
-
-/** A size token of styles.css in rem; one in em counts as rem, as the cells use the body's font. */
-const tokenRem = (token: string): number =>
-  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token)) || 0;
-
-/** The small gap between a mark and what it stands beside (--space-1), in rem. */
-const gapRem = (): number => tokenRem("--space-1");
 
 /**
  * The room the game's image takes before a column's values, or the portrait's slot before the name, in
@@ -122,8 +113,9 @@ export const useImageRoom = (): ((column: SortKey) => number) => {
 
 /**
  * The best peak cell's two sub-columns (owner, 2026-11-06: in line in every row, not stepped): its badge,
- * then after a --space-1 gap the position, as wide as the widest of these players' in its bold font. The
- * room beside the badge in rem (0 without positions), and that width for styles.css (--best-peak-name).
+ * then after a --space-1 gap the position plate, as wide as the widest of these players' in its bold font
+ * plus the plate's inline padding. The room beside the badge in rem (0 without positions), and that width
+ * for styles.css (--best-peak-name).
  */
 export const useBestPeakRoom = (
   players: readonly Player[],
@@ -132,11 +124,12 @@ export const useBestPeakRoom = (
     const body = getComputedStyle(document.body);
     const nameRem = widestTextRem(
       players.flatMap((player) => player.bestPeakName ?? []),
-      `600 ${body.fontSize} ${body.fontFamily}`,
+      `700 ${body.fontSize} ${body.fontFamily}`,
     );
+    const plateRem = nameRem > 0 ? nameRem + positionPlateRem() : 0;
     return {
-      besideRem: nameRem > 0 ? gapRem() + nameRem : 0,
-      style: { "--best-peak-name": `${String(nameRem)}rem` },
+      besideRem: plateRem > 0 ? gapRem() + plateRem : 0,
+      style: { "--best-peak-name": `${String(plateRem)}rem` },
     };
   }, [players]);
 
@@ -170,8 +163,8 @@ export interface ListMarks {
 }
 
 /**
- * The stars before the name, where a cut-off name cannot hide them: the game's shortlist filled in green,
- * the own list outlined in its own colour, side by side for a player on both.
+ * The stars before the name, where a cut-off name cannot hide them: the game's shortlist in its own
+ * colour, the own list outlined in the accent colour, side by side for a player on both.
  */
 export const ShortlistStar = ({ player, watched }: ListMarks) => (
   <>
@@ -416,6 +409,7 @@ const useTableWidths = ({
   // The root font size read once, not for every row and column the widths ask about.
   const besidePx = useMemo(() => {
     const rem = rootFontPx();
+    const plateRem = positionPlateRem();
     return (column: SortKey, player: Player) =>
       rem *
       (column === "bestPeak"
@@ -424,7 +418,7 @@ const useTableWidths = ({
           ? (player.shortlisted ? gameRem : 0) +
             (watchedIds.has(player.id) ? ownRem : 0) +
             imageRoom(column)
-          : imageRoom(column));
+          : imageRoom(column) + (column === "positionCode" ? plateRem : 0));
   }, [besideRem, gameRem, ownRem, watchedIds, imageRoom]);
   const widths = useColumnWidths({ ...source, text: widthText, besidePx });
   return { widths, style };

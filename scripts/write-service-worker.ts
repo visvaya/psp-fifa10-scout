@@ -22,6 +22,8 @@ const NOT_PRECACHED_FILES = new Set([
   "_redirects",
   ".assetsignore",
   SERVICE_WORKER_FILE,
+  // The licence notices: served for people, not needed by the app.
+  "licenses.txt",
 ]);
 /**
  * Sample screenshots of the start page (scripts/make-screenshots.ts): they only illustrate the description and

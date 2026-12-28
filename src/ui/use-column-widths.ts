@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
 import { columnWidths } from "./column-widths.ts";
 import type { WidthInput } from "./column-widths.ts";
+import { textMeasure } from "./text-width.ts";
 
 type Metrics = Pick<
   WidthInput<unknown, unknown>,
@@ -25,7 +26,6 @@ const paddingOf = (element: Element): number => {
  * drawn without a rating column has no rating to measure, and gives it no width.
  */
 const readMetrics = (table: HTMLTableElement): Metrics | null => {
-  const context = document.createElement("canvas").getContext("2d");
   const [header, label, mark, cell, rating] = [
     "thead th",
     ".sort-button",
@@ -33,14 +33,12 @@ const readMetrics = (table: HTMLTableElement): Metrics | null => {
     "tbody tr[aria-rowindex] td",
     ".rating",
   ].map((selector) => table.querySelector(selector));
-  if (!context || !header || !label || !mark || !cell) return null;
-  const measure = (font: string) => (text: string) => {
-    context.font = font;
-    return context.measureText(text).width;
-  };
+  if (!header || !label || !mark || !cell) return null;
+  const [measureText, measureLabel] = [textMeasure(fontOf(cell)), textMeasure(fontOf(label))];
+  if (measureText === null || measureLabel === null) return null;
   return {
-    measureText: measure(fontOf(cell)),
-    measureLabel: measure(fontOf(label)),
+    measureText,
+    measureLabel,
     labelExtraPx: paddingOf(header) + mark.getBoundingClientRect().width,
     cellExtraPx: paddingOf(cell),
     ratingPx: rating?.getBoundingClientRect().width ?? 0,

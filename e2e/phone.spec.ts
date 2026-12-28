@@ -341,14 +341,14 @@ test.describe("phone edge fade", () => {
     await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling", "Wytrzymałość");
     const frame = page.locator(".phone-list");
     await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(24);
+    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
     await page.locator(".scroll").evaluate((list) => {
       const edge = list.getBoundingClientRect().left + list.clientWidth;
       const label = list.closest(".phone-list")?.querySelectorAll(".column-label")[3];
       if (label !== undefined) list.scrollBy(label.getBoundingClientRect().right - (edge - 4), 0);
     });
     await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(24);
+    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
     await page.locator(".scroll").evaluate(scrollToEnd);
     await expect(frame).not.toHaveAttribute("data-more");
   });

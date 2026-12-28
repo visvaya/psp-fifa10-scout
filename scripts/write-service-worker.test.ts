@@ -159,6 +159,13 @@ describe("the release written into the worker", () => {
     ).toEqual(["./icon.svg", "./"]);
   });
 
+  it("leaves the third-party notices to the network: they are served for people, not needed by the app", () => {
+    const paths = ["index.html", "licenses.txt", "icon.svg"];
+    expect(
+      precacheOf(paths.map((path) => ({ path, sha256: path }))).map((entry) => entry.url),
+    ).toEqual(["./icon.svg", "./"]);
+  });
+
   it("names its cache after its files, so a changed file is another release", () => {
     const changed = { ...RELEASE_A, [SCRIPT_A]: "console.log('a2')" };
     expect(cacheNameOf(RELEASE_A)).not.toBe(cacheNameOf(changed));

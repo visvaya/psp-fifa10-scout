@@ -44,9 +44,10 @@ const useWhileOpen = (
   useEffect(() => {
     if (!open) return undefined;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // Once the panel is closed, an Escape before React removes this listener belongs to the dialog under it.
+      if (event.key !== "Escape" || panel.current?.matches(":popover-open") !== true) return;
       event.preventDefault();
-      panel.current?.hidePopover();
+      panel.current.hidePopover();
       button.current?.focus();
     };
     const onScroll = () => {

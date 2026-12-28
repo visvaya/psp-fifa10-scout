@@ -1,45 +1,59 @@
-/* A scout's notebook: paper surface, ink text, one pitch-green accent. Components use tokens only. */
+/* The design's tokens: green bar, white sheets, dense table. Components use tokens only. */
 :root {
   color-scheme: light dark;
 
-  --color-bg: #f6f3ea;
-  --color-surface: #fffdf7;
-  --color-ink: #1b2420;
-  --color-muted: #4f5a54;
-  --color-line: #d6d0c0;
+  --color-bg: #eff3ee;
+  --color-surface: #ffffff;
+  --color-ink: #14211a;
+  --color-muted: #526058;
+  --color-line: #c3cec5;
   /* Behind a portrait only: the game's dark navy, on which its pale silhouette reads (owner, 2026-11-14). */
   --color-portrait-bg: #1c2a4c;
-  --color-accent: #1d6b3c;
+  --color-bar: #125c36;
+  --color-bar-hover: #0c4a2a;
+  --color-accent: #14633a;
+  --color-accent-fill: #14633a;
   --color-accent-ink: #ffffff;
-  --color-error: #a3261b;
-  /* The own list's star, apart from the game shortlist's green (accent). */
-  --color-watch: #7b3fb0;
-  --color-band-high: #1d6b3c;
+  --color-danger: #990000;
+  /* The game shortlist's star, apart from the own list's star in the accent colour. */
+  --color-game-list: #6b2fa0;
+  --color-band-high: var(--color-accent-fill);
   --color-band-high-ink: #ffffff;
   --color-band-good: #9ad39a;
   --color-band-average: #f1d65c;
   --color-band-low: #f3a964;
-  --color-band-ink: #1b2420;
-  /* Position lines in the game's colours (ClubPlayerList.apt), darkened where text needs 4.5:1. */
-  --color-position-goalkeeper: #8a6400;
-  --color-position-defence: #000099;
-  --color-position-midfield: #007a00;
-  --color-position-attack: #990000;
+  --color-band-ink: #14211a;
+  /* Position lines in the game's colours (ClubPlayerList.apt), as background and text plates. */
+  --color-position-goalkeeper-bg: #f8ecc4;
+  --color-position-goalkeeper-ink: #6b4d00;
+  --color-position-defence-bg: #e0e5fb;
+  --color-position-defence-ink: #000099;
+  --color-position-midfield-bg: #d9f0d9;
+  --color-position-midfield-ink: #006400;
+  --color-position-attack-bg: #fbdfdd;
+  --color-position-attack-ink: #990000;
 
-  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.25rem;
-  --font-size-xl: 1.5rem;
-  --line-height: 1.45;
+  --font-family: "Sofia Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.9375rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.625rem;
+  --font-size-brand: 1.5625rem;
+  --line-height: 1.25rem;
+  --line-height-sm: 1.125rem;
+  --line-height-lg: 1.5rem;
+  --line-height-xl: 2rem;
+  --line-height-brand: 1.625rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-6: 1.5rem;
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
+  --space-5: 1.25rem;
+  --space-7: 1.75rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
   --focus-ring: 3px solid var(--color-accent);
   --touch-target: 2.75rem;
   /* The "?" and the eye beside a field's name: 34 px wide (WCAG 2.5.8 asks for 24), so the eye sits close to the "?". */
@@ -61,22 +75,34 @@
   --skeleton-dim-opacity: 0.4;
 }
 
+/* A phone gets the smaller page title. */
+@media (width < 60rem) {
+  :root {
+    --font-size-xl: 1.375rem;
+    --line-height-xl: 1.75rem;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #121614;
-    --color-surface: #1a201d;
+    --color-bg: #0f1512;
+    --color-surface: #18201b;
     --color-ink: #e6ebe4;
     --color-muted: #a9b3ac;
-    --color-line: #34403a;
+    --color-line: #3a463f;
     --color-portrait-bg: #1c2a4c;
     --color-accent: #6ccf93;
-    --color-accent-ink: #0c1a11;
-    --color-error: #ff8f84;
-    --color-watch: #c9a2ff;
-    --color-position-goalkeeper: #cc9900;
-    --color-position-defence: #8fa3ff;
-    --color-position-midfield: #33bb33;
-    --color-position-attack: #ff7f7f;
+    --color-accent-fill: #1d7043;
+    --color-danger: #ffaca5;
+    --color-game-list: #c9a2ff;
+    --color-position-goalkeeper-bg: #3d3213;
+    --color-position-goalkeeper-ink: #f2d27a;
+    --color-position-defence-bg: #262c55;
+    --color-position-defence-ink: #b9c2ff;
+    --color-position-midfield-bg: #1d3b22;
+    --color-position-midfield-ink: #93dc97;
+    --color-position-attack-bg: #4a2021;
+    --color-position-attack-ink: #ffaca5;
   }
 }
 
@@ -102,7 +128,6 @@ h3,
 h4,
 h5 {
   margin: 0;
-  line-height: 1.2;
 }
 
 /* No lone short word on a heading's or a label's last line (docs: ui-text.md); help reads as prose. */
@@ -122,16 +147,15 @@ summary,
   text-wrap: pretty;
 }
 
-h1 {
-  font-size: var(--font-size-lg);
-}
-
+h1,
 h2 {
   font-size: var(--font-size-xl);
+  line-height: var(--line-height-xl);
 }
 
 h3 {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
 }
 
 :focus-visible {
@@ -166,12 +190,58 @@ h3 {
   gap: var(--space-2) var(--space-4);
   min-height: var(--topbar-height);
   padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-2);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
+  background: var(--color-bar);
+  color: var(--color-accent-ink);
 }
 
-.topbar h1 {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
   margin-inline-end: auto;
+}
+
+.brand svg {
+  flex: none;
+}
+
+.brand h1 {
+  font-size: var(--font-size-brand);
+  line-height: var(--line-height-brand);
+  font-weight: 800;
+}
+
+.brand h1 small,
+.brand h1 b {
+  display: block;
+}
+
+.brand h1 small {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
+  font-weight: 400;
+}
+
+.brand h1 b {
+  font-weight: 800;
+}
+
+/* White on green, the focus ring too; the bar's dialogs keep the usual buttons. */
+.topbar > .button {
+  --focus-ring: 3px solid var(--color-accent-ink);
+  background: transparent;
+  border-color: var(--color-accent-ink);
+  color: var(--color-accent-ink);
+}
+
+.topbar > .button:hover:not(:disabled) {
+  background: var(--color-bar-hover);
+}
+
+.topbar > .button:disabled {
+  border-style: dashed;
+  color: var(--color-accent-ink);
 }
 
 .main {
@@ -198,6 +268,19 @@ input[inputmode="numeric"] {
   font: inherit;
 }
 
+/* iOS zooms the page into a field whose font is below 16 px, so fields keep 1rem on phones. */
+@media (width < 60rem) {
+  select,
+  textarea,
+  input[type="text"],
+  input[type="search"],
+  input[type="number"],
+  input[inputmode="numeric"],
+  input {
+    font-size: 1rem;
+  }
+}
+
 .button {
   cursor: pointer;
 }
@@ -208,8 +291,8 @@ input[inputmode="numeric"] {
 }
 
 .button.primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--color-accent-fill);
+  border-color: var(--color-accent-fill);
   color: var(--color-accent-ink);
 }
 
@@ -223,7 +306,7 @@ input[inputmode="numeric"] {
 }
 
 .error {
-  color: var(--color-error);
+  color: var(--color-danger);
   font-weight: 600;
 }
 
@@ -277,7 +360,7 @@ input[inputmode="numeric"] {
   width: 100%;
   max-width: 40rem;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-7) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -286,10 +369,10 @@ input[inputmode="numeric"] {
   position: relative;
   display: grid;
   gap: var(--space-2);
-  margin-top: var(--space-6);
+  margin-top: var(--space-5);
   padding: var(--space-4);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
@@ -341,7 +424,7 @@ input[inputmode="numeric"] {
 
 .skeleton-step {
   height: 8rem;
-  margin-top: var(--space-6);
+  margin-top: var(--space-5);
 }
 
 .skeleton-line {
@@ -388,8 +471,8 @@ input[inputmode="numeric"] {
 .about {
   display: grid;
   gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding-top: var(--space-6);
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
   border-top: 1px solid var(--color-line);
 }
 
@@ -403,7 +486,7 @@ input[inputmode="numeric"] {
 }
 
 .about ul {
-  padding-left: var(--space-6);
+  padding-left: var(--space-5);
 }
 
 .about figure {
@@ -426,6 +509,7 @@ input[inputmode="numeric"] {
   margin-top: var(--space-1);
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 .about details {
@@ -459,6 +543,7 @@ input[inputmode="numeric"] {
 
 .filter-panel h2 {
   font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
   margin-bottom: var(--space-3);
 }
 
@@ -529,6 +614,7 @@ input[inputmode="numeric"] {
   padding: 0 0 var(--space-2);
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   cursor: pointer;
 }
 
@@ -536,12 +622,12 @@ input[inputmode="numeric"] {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  border-radius: var(--touch-target);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
 .empty {
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-5) var(--space-4);
 }
 
 .scroll {
@@ -623,6 +709,7 @@ input[inputmode="numeric"] {
   display: inline-block;
   width: 1em;
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 .link-button {
@@ -654,7 +741,7 @@ input[inputmode="numeric"] {
   z-index: 2;
   /* Always this wide and strong until the list reaches its end (owner, 2026-11-05); at rest the name
      column leaves this room, so the columns beside the name show clear of it. */
-  width: var(--space-6);
+  width: var(--space-5);
   background: linear-gradient(to right, transparent, var(--color-bg) var(--space-2));
   pointer-events: none;
 }
@@ -672,6 +759,7 @@ input[inputmode="numeric"] {
   text-align: right;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   font-weight: 600;
   pointer-events: none;
 }
@@ -742,12 +830,12 @@ input[inputmode="numeric"] {
 
 .shortlist-mark,
 .shortlisted {
-  color: var(--color-accent);
+  color: var(--color-game-list);
 }
 
 .watch-mark,
 .watched {
-  color: var(--color-watch);
+  color: var(--color-accent);
 }
 
 .shortlist-mark,
@@ -837,6 +925,7 @@ input[inputmode="numeric"] {
   margin: 0 0 var(--space-3);
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 /* A cell without a value: its dash quieter than the values around it. */
@@ -870,7 +959,7 @@ input[inputmode="numeric"] {
 }
 
 .watch-mark .star path {
-  stroke: var(--color-watch);
+  stroke: var(--color-accent);
 }
 
 .star-full path,
@@ -892,6 +981,14 @@ input[inputmode="numeric"] {
     overflow: visible;
     clip-path: none;
     white-space: normal;
+  }
+
+  .topbar {
+    border: 1px solid CanvasText;
+  }
+
+  .topbar > .button {
+    border: 1px solid ButtonText;
   }
 }
 
@@ -951,6 +1048,7 @@ input[inputmode="numeric"] {
 .player-row-meta {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 /* Labels over the phone rows' numbers, outside the scroller so they stay put vertically; they follow the
@@ -960,6 +1058,7 @@ input[inputmode="numeric"] {
   scrollbar-gutter: stable;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1030,7 +1129,11 @@ input[inputmode="numeric"] {
 }
 
 .position {
-  font-weight: 600;
+  display: inline-block;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  text-align: center;
 }
 
 /* The best peak in two sub-columns alike in every row, so neither the badges nor the positions step:
@@ -1042,21 +1145,25 @@ input[inputmode="numeric"] {
   justify-items: start;
 }
 
-/* One colour per line, alike by nature. jscpd:ignore-start */
+/* One plate per line, alike by nature. jscpd:ignore-start */
 .position-goalkeeper {
-  color: var(--color-position-goalkeeper);
+  background: var(--color-position-goalkeeper-bg);
+  color: var(--color-position-goalkeeper-ink);
 }
 
 .position-defence {
-  color: var(--color-position-defence);
+  background: var(--color-position-defence-bg);
+  color: var(--color-position-defence-ink);
 }
 
 .position-midfield {
-  color: var(--color-position-midfield);
+  background: var(--color-position-midfield-bg);
+  color: var(--color-position-midfield-ink);
 }
 
 .position-attack {
-  color: var(--color-position-attack);
+  background: var(--color-position-attack-bg);
+  color: var(--color-position-attack-ink);
 }
 /* jscpd:ignore-end */
 
@@ -1096,6 +1203,7 @@ input[inputmode="numeric"] {
   border-inline-start: 3px solid var(--color-accent);
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 /* The undo and reset buttons stay in reach at the bottom of a long panel: the negative offset and margins
@@ -1151,8 +1259,8 @@ input[inputmode="numeric"] {
 .column-eye {
   min-width: var(--touch-target);
   min-height: var(--touch-target);
-  margin-block: calc((var(--space-6) - var(--touch-target)) / 2);
-  margin-inline: calc((var(--space-6) - var(--touch-target)) / 2);
+  margin-block: calc((var(--space-5) - var(--touch-target)) / 2);
+  margin-inline: calc((var(--space-5) - var(--touch-target)) / 2);
   padding: 0;
   border: 0;
   background: none;
@@ -1175,7 +1283,7 @@ input[inputmode="numeric"] {
 
 .field-legend :is(.field-help, .column-eye) {
   min-width: var(--touch-target-narrow);
-  margin-inline-start: calc((var(--space-6) - var(--touch-target-narrow)) / 2);
+  margin-inline-start: calc((var(--space-5) - var(--touch-target-narrow)) / 2);
 }
 
 /* The eye starts at the "?"'s edge, without the line's gap. */
@@ -1200,7 +1308,7 @@ input[inputmode="numeric"] {
 
 /* The "!" before a value whose note asks for attention, in the warning colour also while open. */
 .field-help.field-warning {
-  color: var(--color-error);
+  color: var(--color-danger);
 }
 
 /* The explanation, placed beside its "?" by field-help.tsx (fixed, in the top layer as a popover). */
@@ -1219,6 +1327,7 @@ input[inputmode="numeric"] {
   color: var(--color-ink);
   box-shadow: 0 var(--space-1) var(--space-3) rgb(0 0 0 / 0.25);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   font-weight: 400;
   text-align: start;
   text-wrap: pretty;
@@ -1284,7 +1393,7 @@ input[inputmode="numeric"] {
 
 .tie-order > li::before {
   content: counter(tie-rule) ".";
-  min-width: var(--space-6);
+  min-width: var(--space-5);
 }
 
 .tie-order > li > span {
@@ -1487,7 +1596,7 @@ input[inputmode="numeric"] {
   max-height: calc(100dvh - 2 * var(--space-4));
   padding: 0;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   color: var(--color-ink);
   /* A swipe past the dialog's end stays in it. */
@@ -1554,6 +1663,7 @@ input[inputmode="numeric"] {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--font-size-lg);
+  line-height: var(--line-height-lg);
 }
 
 /* A container for the narrow layout below. */
@@ -1638,7 +1748,7 @@ input[inputmode="numeric"] {
 }
 
 .gain-down {
-  color: var(--color-error);
+  color: var(--color-danger);
 }
 
 .gain-none {
@@ -1658,6 +1768,7 @@ input[inputmode="numeric"] {
   flex-basis: 100%;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 /* The card's curve row spans the grid, so it comes right under the row with the development style. */
@@ -1747,6 +1858,7 @@ input[inputmode="numeric"] {
 .note-date {
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
 }
 
 /* A development curve the size of a line of text, after a style's name or in its own card row. */
@@ -1931,7 +2043,7 @@ input[inputmode="numeric"] {
 
 /* The chart's dialog is narrower than the card it opens over, so the card shows around it. */
 .dialog.curve {
-  width: min(28rem, 100% - 2 * var(--space-6));
+  width: min(28rem, 100% - 2 * var(--space-5));
 }
 
 /* Options with a curve: the names share one column, so the curves start at one edge. Without subgrid
@@ -1973,6 +2085,7 @@ input[inputmode="numeric"] {
   display: block;
   color: var(--color-muted);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-sm);
   font-weight: 400;
 }
 
@@ -2002,7 +2115,7 @@ input[inputmode="numeric"] {
 
 /* After his last season: a line where his career ends and the curve past it faded. */
 .curve-chart .retirement {
-  stroke: var(--color-error);
+  stroke: var(--color-danger);
   stroke-width: 1.5;
 }
 
@@ -2032,7 +2145,7 @@ input[inputmode="numeric"] {
 
 .save-repair ol {
   margin: 0;
-  padding-left: var(--space-6);
+  padding-left: var(--space-5);
 }
 
 .save-repair summary {
