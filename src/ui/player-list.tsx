@@ -95,8 +95,9 @@ const marksWords = ({ player, watched }: ListMarks): readonly string[] =>
   );
 
 /**
- * The marks before the face, one above the other: the own list's star in the accent colour and the
- * game's shortlist as a game pad in its colour; each named and with a tooltip.
+ * The marks: the own list's star in the accent colour and the game's shortlist as a game pad in its
+ * colour, each named and with a tooltip. Before the face in the wide table; list.css draws them as
+ * coloured corners on the phone.
  */
 export const RowMarks = ({ player, watched }: ListMarks) => (
   <span className="marks">

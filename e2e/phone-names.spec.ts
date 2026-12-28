@@ -79,6 +79,17 @@ test.describe("phone name forms", () => {
   });
 });
 
+/** How far the star's corner lies from the face's, with a face's empty slot put in the row, in px. */
+const cornerOffFace = (cell: Element): readonly number[] => {
+  const slot = document.createElement("span");
+  slot.className = "portrait-slot";
+  cell.prepend(slot);
+  const face = slot.getBoundingClientRect();
+  const star = cell.querySelector(".mark.star")?.getBoundingClientRect();
+  slot.remove();
+  return star === undefined ? [] : [star.x - face.x, star.y - face.y];
+};
+
 test.describe("phone marks in the pinned column", () => {
   test.use({ ...PHONE, viewport: { width: 800, height: 844 } });
 
@@ -102,6 +113,8 @@ test.describe("phone marks in the pinned column", () => {
     ]);
     expect([star.x, star.y]).toEqual([first.x, first.y]);
     expect([name.x, name.width]).toEqual([nameBefore.x, nameBefore.width]);
+    // On a face the corner starts where the face does.
+    expect(await row.locator(".player-row-text").evaluate(cornerOffFace)).toEqual([0, 0]);
     expect(
       await row
         .locator(".player-row-text")

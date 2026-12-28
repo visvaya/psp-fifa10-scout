@@ -1,12 +1,3 @@
-.has-initial[data-fit="short"] > .player-row-name-full {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* List layout */
 .list-layout {
   position: relative;
@@ -474,16 +465,13 @@
   font-size: var(--font-size-sm);
 }
 
-.player-row-meta > .game-image {
-  margin: 0;
-}
-
 .meta-club {
   flex: 1 1 1.75rem;
 }
 
 /* The marks as coloured corners on the left of the face, or of the row without one (owner, 2026-12-28),
-   with a light edge that parts them from the photo. */
+   with a light edge that parts them from the photo. They are a pixel less round than the face, so none
+   of it shows around them. */
 .player-row-text .marks {
   position: absolute;
   inset: 0 auto 0 0;
@@ -493,7 +481,7 @@
   left: var(--space-2);
   height: 1.9375rem;
   margin-block: auto;
-  border-radius: var(--radius-sm);
+  border-radius: 0.3125rem 0 0 0.3125rem;
   overflow: hidden;
 }
 
@@ -502,7 +490,8 @@
 }
 
 .player-row-text .mark.wish {
-  margin-top: auto;
+  position: absolute;
+  bottom: 0;
   transform: scaleY(-1);
 }
 

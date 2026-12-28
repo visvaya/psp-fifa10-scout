@@ -179,7 +179,7 @@ const MetaLine = ({ player, columns }: { player: Player; columns: readonly SortK
 };
 
 /**
- * One phone row: the pinned first column (marks, face, name and the line under it), then the columns.
+ * One phone row: the pinned first column (face, name, the line under it and the marks), then the columns.
  * @internal Tested alone: the list around it measures the page.
  */
 export const PhoneRow = memo(function PhoneRow(

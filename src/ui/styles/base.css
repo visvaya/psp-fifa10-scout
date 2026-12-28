@@ -208,7 +208,8 @@ h3 {
 }
 
 /* The full name of a shortened phone row stays for screen readers, as its short form is hidden from them. */
-.visually-hidden {
+.visually-hidden,
+.has-initial[data-fit="short"] > .player-row-name-full {
   position: absolute;
   width: 1px;
   height: 1px;
