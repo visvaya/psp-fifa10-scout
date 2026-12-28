@@ -151,8 +151,8 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
   let loading = false;
   const current = () => files;
   const shownId = () => files.shown?.requestId ?? 0;
-  const tellUnusedSave = () => {
-    dispatch({ type: "unused-save", held: holdsUnusedSave(files) });
+  const tellUnusedSave = (answered = false) => {
+    dispatch({ type: "unused-save", held: holdsUnusedSave(files), answered });
   };
 
   /** Loads the session's files, if there is a game; error: why the load before went without a file. */
@@ -176,7 +176,7 @@ const createLoader = (dispatch: Dispatch<ScoutAction>, withStore: (run: StoreRun
     ({ files } = ended);
     if (message.type === "done") storeLoaded(withStore, before, current, message.result.gameDb);
     else if (ended.again !== null && load(ended.again)) return;
-    tellUnusedSave();
+    tellUnusedSave(Object.hasOwn(before.picked, "save"));
     dispatch(actionOf(message));
   };
 
@@ -236,7 +236,7 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
   ) => {
     if (picked === null) return dispatch({ type: "files-incomplete", stage });
     update((files) => keep(files, picked));
-    if (!load()) tellUnusedSave();
+    if (!load()) tellUnusedSave(stage === "save");
   };
 
   return {
@@ -276,7 +276,7 @@ export const createSession = (dispatch: Dispatch<ScoutAction>, onStorageFailed: 
     forgetSave: () => {
       update(withoutSave);
       withStore(async (opened) => opened.saveCareerSave(null));
-      tellUnusedSave();
+      tellUnusedSave(true);
       load();
     },
     /** Hands a file of the save in use back as picked. */
@@ -297,14 +297,14 @@ export const useScoutFiles = (dispatch: Dispatch<ScoutAction>) => {
       setStorageFailed(true);
     }),
   );
-  const [hasStoredGame, setHasStoredGame] = useState<boolean | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     void session
       .open(() => cancelled)
       .then((stored) => {
-        if (stored !== null) setHasStoredGame(stored);
+        if (stored !== null) setReady(true);
       });
     return () => {
       cancelled = true;
@@ -313,7 +313,7 @@ export const useScoutFiles = (dispatch: Dispatch<ScoutAction>) => {
   }, [session]);
 
   return {
-    ready: hasStoredGame !== null,
+    ready,
     storageFailed,
     pickGame: session.pickGame,
     pickSave: session.pickSave,

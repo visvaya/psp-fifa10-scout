@@ -207,10 +207,14 @@ const float32 = (bits: number): number => {
  * His asking price, and the wage stored for him in the user's squad, else his market wage, with the
  * free-transfer factor once his contract has run out.
  */
-const clubMoney = (input: PriceInput, stored: number | undefined): EuroMoney => {
-  const priceEuro = priceInEuro(input);
+const clubMoney = (input: PriceInput, stored: number | undefined, noPrice: boolean): EuroMoney => {
+  const priceEuro = noPrice ? null : priceInEuro(input);
   return stored === undefined
-    ? { priceEuro, wageEuro: wageInEuro(input, input.contractYearsLeft <= 0), storedWage: false }
+    ? {
+        priceEuro,
+        wageEuro: wageInEuro(input, !noPrice && input.contractYearsLeft <= 0),
+        storedWage: false,
+      }
     : { priceEuro, wageEuro: stored, storedWage: true };
 };
 
@@ -289,11 +293,10 @@ export const financeOf = (
     const link = club?.link ?? freeAgentLinks.get(id);
     if (link === undefined) return NO_FINANCE;
     const now = inputIn(0);
+    const wantedYears = atPeak ? wantedYearsOf(row, seasonYear + yearsAhead + 1) : null;
     const input: PriceInput = {
       ...now,
-      contractYearsLeft: atPeak
-        ? wantedYearsOf(row, seasonYear + yearsAhead + 1)
-        : num(link, "yearcontractvalidtil") - seasonYear,
+      contractYearsLeft: wantedYears ?? num(link, "yearcontractvalidtil") - seasonYear,
       // A free agent counts OVR / 5 as both league and team prestige.
       prestige: club?.prestige ?? 2 * Math.floor(now.overall / 5),
     };
@@ -301,6 +304,9 @@ export const financeOf = (
     const prospects = own
       ? NO_VALUES
       : signedProspects(input, userPrestige, { free: club === undefined, afterSigning });
-    return shown(clubMoney(input, own ? storedWages.get(id) : undefined), prospects);
+    return shown(
+      clubMoney(input, own ? storedWages.get(id) : undefined, wantedYears === 0),
+      prospects,
+    );
   };
 };

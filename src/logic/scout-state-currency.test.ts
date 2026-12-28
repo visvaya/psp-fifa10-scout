@@ -27,6 +27,19 @@ const loadedCareer = (from: ScoutState = initialScoutState): ScoutState =>
 const moneyOf = (state: ScoutState) =>
   state.players?.map(({ price, wage }) => ({ price, wage })) ?? [];
 
+/** The state after another career in `currency` loads, request 2. */
+const loadedIn = (from: ScoutState, currency: 0 | 1 | 2): ScoutState =>
+  scoutReducer(scoutReducer(from, { type: "load-started", requestId: 2 }), {
+    type: "load-succeeded",
+    requestId: 2,
+    players: [PLAYER],
+    myTeamId: 5,
+    career: { ...TEST_CAREER, currency },
+    curves: new Map(),
+    languages: {},
+    attachedLanguage: null,
+  });
+
 describe("choosing the currency", () => {
   it("prices the players again from euro and keeps the money filters' amount", () => {
     const filtered = scoutReducer(loadedCareer(), {
@@ -91,6 +104,23 @@ describe("choosing the currency", () => {
   it("keeps the chosen currency on a settings reset, like the language", () => {
     const chosen = scoutReducer(loadedCareer(), { type: "currency-chosen", currency: 1 });
     expect(scoutReducer(chosen, { type: "settings-reset" }).currency).toBe(1);
+  });
+
+  it("converts the money bounds when another career in another currency loads", () => {
+    const filtered = scoutReducer(loadedCareer(), {
+      type: "filters-changed",
+      filters: { ranges: { price: { min: 1_000_000 }, wage: { max: 8600 } } },
+    });
+    const dollars = loadedIn(filtered, 2);
+    expect(dollars.filters.ranges).toEqual({
+      price: { min: 1_410_000 },
+      wage: { max: 12126 },
+    });
+    const chosen = scoutReducer(filtered, { type: "currency-chosen", currency: 2 });
+    expect(loadedIn(chosen, 2).filters.ranges).toEqual({
+      price: { min: 1_410_000 },
+      wage: { max: 12126 },
+    });
   });
 });
 

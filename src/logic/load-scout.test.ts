@@ -19,6 +19,31 @@ import {
 } from "./test-support/scout-db.ts";
 import { playerRow, table } from "./test-support/player-fixtures.ts";
 
+/** A disc image with the two locales, and the full position names in its cgexport directory. */
+const isoWithLocales = (names: ReturnType<typeof buildLocale>) => {
+  const { loc, idx } = buildScoutLocale();
+  const locale = "PSP_GAME/USRDIR/data/gui/locale";
+  return buildIso([
+    {
+      path: "PSP_GAME/PARAM.SFO",
+      bytes: buildParamSfo([{ key: "DISC_ID", value: "ULES01328" }]),
+    },
+    { path: "PSP_GAME/USRDIR/data/cmn/fifa.db", bytes: buildScoutDb() },
+    { path: `${locale}/string.idx`, bytes: idx },
+    { path: `${locale}/pol_pl.loc`, bytes: loc },
+    { path: `${locale}/eng_us.loc`, bytes: loc },
+    { path: `${locale}/cgexport/string.idx`, bytes: names.idx },
+    { path: `${locale}/cgexport/pol_pl.loc`, bytes: names.loc },
+  ]);
+};
+
+/** The full position names; the main directory's texts win over cgexport's. */
+const fullNames = () =>
+  buildLocale([
+    [textKey(1592), "Bramkarz"],
+    [teamKey(10, 0), "Inna nazwa"],
+  ]);
+
 describe("loadScout", () => {
   it("reads a bare fifa.db, reports the phases and returns the players and the database", async () => {
     const phases: LoadPhase[] = [];
@@ -44,25 +69,7 @@ describe("loadScout", () => {
   };
 
   it("reads every language of a disc image for the database's ids", async () => {
-    const { loc, idx } = buildScoutLocale();
-    // The full position names sit in the cgexport directory; the main directory's texts win.
-    const names = buildLocale([
-      [textKey(1592), "Bramkarz"],
-      [teamKey(10, 0), "Inna nazwa"],
-    ]);
-    const locale = "PSP_GAME/USRDIR/data/gui/locale";
-    const iso = buildIso([
-      {
-        path: "PSP_GAME/PARAM.SFO",
-        bytes: buildParamSfo([{ key: "DISC_ID", value: "ULES01328" }]),
-      },
-      { path: "PSP_GAME/USRDIR/data/cmn/fifa.db", bytes: buildScoutDb() },
-      { path: `${locale}/string.idx`, bytes: idx },
-      { path: `${locale}/pol_pl.loc`, bytes: loc },
-      { path: `${locale}/eng_us.loc`, bytes: loc },
-      { path: `${locale}/cgexport/string.idx`, bytes: names.idx },
-      { path: `${locale}/cgexport/pol_pl.loc`, bytes: names.loc },
-    ]);
+    const iso = isoWithLocales(fullNames());
     const result = await loadScout({ game: gameOf(iso) }, () => undefined);
     expect(result.languages).toEqual({
       eng_us: POLISH,
@@ -80,6 +87,26 @@ describe("loadScout", () => {
       () => undefined,
     );
     expect(result.languages).toEqual({ pol_pl: POLISH });
+    expect(result.attachedLanguage).toBe("pol_pl");
+  });
+
+  it("reads the disc image's languages and lays the attached language over them", async () => {
+    const attached = buildLocale([[teamKey(10, 0), "Załączona"]]);
+    const result = await loadScout(
+      {
+        game: gameOf(isoWithLocales(fullNames())),
+        locale: { code: "pol_pl", loc: sourceOf(attached.loc), idx: sourceOf(attached.idx) },
+      },
+      () => undefined,
+    );
+    expect(result.languages).toEqual({
+      eng_us: POLISH,
+      pol_pl: {
+        ...POLISH,
+        teams: { 10: "Załączona" },
+        positionNames: { 0: "Bramkarz" },
+      },
+    });
     expect(result.attachedLanguage).toBe("pol_pl");
   });
 
@@ -324,5 +351,10 @@ describe("pickLocaleFiles", () => {
   it("returns null when one of them is missing", () => {
     expect(pickLocaleFiles([file("pol_pl.loc")])).toBeNull();
     expect(pickLocaleFiles([file("string.idx")])).toBeNull();
+  });
+
+  it("returns null when more than one .loc file is picked", () => {
+    const files = [file("string.idx"), file("pol_pl.loc"), file("eng_us.loc")];
+    expect(pickLocaleFiles(files)).toBeNull();
   });
 });

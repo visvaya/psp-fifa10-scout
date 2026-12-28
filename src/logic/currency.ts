@@ -55,6 +55,27 @@ export const moneyFiltersIn = (
   return { ...filters, ranges: { ...ranges, ...Object.fromEntries(money) } };
 };
 
+/** The state with the money filters of its current filters and undo steps in another currency. */
+const withMoneyFiltersIn = (
+  state: ScoutState,
+  from: CurrencyCode,
+  to: CurrencyCode,
+): ScoutState => {
+  if (from === to) return state;
+  const converted = (filters: ScoutFilters) => moneyFiltersIn(filters, from, to);
+  return {
+    ...state,
+    filters: converted(state.filters),
+    undo: state.undo.map((step) => ({ ...step, filters: converted(step.filters) })),
+  };
+};
+
+/** The state with its money filters converted from `before`'s shown currency, when both are known. */
+export const withChangedMoneyFilters = (before: ScoutState, after: ScoutState): ScoutState => {
+  const [from, to] = [shownCurrency(before), shownCurrency(after)];
+  return from === null || to === null ? after : withMoneyFiltersIn(after, from, to);
+};
+
 /**
  * The chosen currency, null the career's (left unset, so the next career shows its own), with the
  * players and the money bounds of the filters and of the undo steps in it.
@@ -64,10 +85,5 @@ export const currencyChosen = (state: ScoutState, currency: CurrencyCode | null)
   const chosen = currency === null ? rest : { ...rest, currency };
   const [from, to] = [shownCurrency(state), shownCurrency(chosen)];
   if (from === null || to === null) return chosen;
-  const converted = (filters: ScoutFilters) => moneyFiltersIn(filters, from, to);
-  return withShownCurrency(state, {
-    ...chosen,
-    filters: converted(state.filters),
-    undo: state.undo.map((step) => ({ ...step, filters: converted(step.filters) })),
-  });
+  return withShownCurrency(state, withMoneyFiltersIn(chosen, from, to));
 };

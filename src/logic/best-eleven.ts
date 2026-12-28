@@ -15,19 +15,23 @@ export interface SquadMember {
   readonly fitAt: (code: number) => number;
 }
 
+const POSITION_FIT = 12;
+const FOOT_FIT = 1;
 /** The most fitAt gives; times eleven slots it stays under one point of value (TIE_SCALE). */
-const MAX_FIT = 3;
+const MAX_FIT = POSITION_FIT + FOOT_FIT;
 const STARTING_ELEVEN = 11;
 const TIE_SCALE = MAX_FIT * STARTING_ELEVEN + 1;
 
 /**
- * A slot's fit for a player: 2 at his preferred position, 1 on the side of his better foot (the owner's
- * rules for a tied peak, roadmap 53), so a tie puts him where he plays.
+ * A slot's fit for a player: POSITION_FIT at his preferred position, which outweighs a foot match of
+ * every slot of the eleven, and FOOT_FIT on the side of his better foot (the owner's rules for a tied
+ * peak, roadmap 53), so a tie puts him where he plays.
  */
 export const fitOf =
   (player: { readonly positionCode: number; readonly preferredFoot: "left" | "right" }) =>
   (code: number): number =>
-    (code === player.positionCode ? 2 : 0) + (sideOf(code) === player.preferredFoot ? 1 : 0);
+    (code === player.positionCode ? POSITION_FIT : 0) +
+    (sideOf(code) === player.preferredFoot ? FOOT_FIT : 0);
 
 /** A slot of the formation with the player placed there; null when the squad has none left. */
 interface ElevenSlot {

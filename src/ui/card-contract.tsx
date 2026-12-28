@@ -9,13 +9,14 @@ import { FIELD_HELP, HELP_TEXT } from "./text-help.ts";
 
 /**
  * Price and wage, career only: the user's squad shows its stored wage, others an estimate. A loaned
- * player has no price and, unless lent by the user's club or to it, no wage: a dash for each.
+ * player has no price and, unless lent by the user's club or to it, no wage: a dash for each. Both
+ * rows are left out only when both are missing, and the player is not on loan.
  */
 export const money = (
   { price, wage, storedWage, loanedFromId, returnValuesEuro }: Player,
   currency: CurrencyCode | null,
 ): readonly Fact[] =>
-  currency === null || (price === null && loanedFromId === null)
+  currency === null || (price === null && wage === null && loanedFromId === null)
     ? []
     : [
         [

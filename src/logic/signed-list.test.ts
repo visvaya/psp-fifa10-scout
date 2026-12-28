@@ -351,3 +351,31 @@ describe("the profile at the peak", () => {
     }
   });
 });
+
+describe("undo with the profiles", () => {
+  it("drops the list built for both profiles when undo hides the potential", () => {
+    const waiting = peak(switched(loaded(initialScoutState)));
+    const shown = potential(waiting);
+    const builtBoth = built(shown);
+    expect(builtBoth.showPotential).toBe(true);
+    expect(builtBoth.signed).toMatchObject([{ potential: 84 }]);
+    const undone = scoutReducer(builtBoth, { type: "undo" });
+    expect(undone.showPotential).toBe(false);
+    expect(undone.signed).toBeUndefined();
+    expect(needsSignedList(undone)).toBe(true);
+    expect(shownPlayers(undone)?.map((player) => player.potential)).toEqual([BEFORE.potential]);
+  });
+
+  it("drops the list built for the transfer alone when undo shows the potential", () => {
+    const both = peak(potential(switched(loaded(initialScoutState))));
+    const hidden = potential(both, false);
+    const builtAlone = built(hidden);
+    expect(builtAlone.showPotential).toBe(false);
+    expect(builtAlone.signed).toMatchObject([{ potential: 84 }]);
+    const undone = scoutReducer(builtAlone, { type: "undo" });
+    expect(undone.showPotential).toBe(true);
+    expect(undone.signed).toBeUndefined();
+    expect(needsSignedList(undone)).toBe(true);
+    expect(shownPlayers(undone)?.map((player) => player.potential)).toEqual([BEFORE.potential]);
+  });
+});
