@@ -2,6 +2,7 @@
 // the sorted heads and the open row.
 import type { Locator, Page } from "@playwright/test";
 import {
+  chooseColumn,
   drawnBox,
   expect,
   expectCount,
@@ -14,6 +15,7 @@ import {
   phoneSort,
   PHONE,
   pinnedWidth,
+  scrollLeftOf,
   test,
   WIDE,
 } from "./support.ts";
@@ -245,6 +247,43 @@ test.describe("phone pinned columns", () => {
     await page.reload();
     await expectCount(page, "62 zawodników");
     await expect(page.locator(".player-rows-header .column-label.pinned")).toHaveText(["Poz."]);
+  });
+});
+
+test.describe("phone pinned head focus", () => {
+  test.use(PHONE);
+
+  test("keeps a head focused after a pin clear of the pin", async ({ page }) => {
+    await loadCareer(page);
+    const panel = await openColumns(page);
+    await panel.getByRole("button", { name: "Przypnij: OVR", exact: true }).click();
+    await chooseColumn(page, "Poz.");
+    await chooseColumn(page, "Klub");
+    await chooseColumn(page, "Liga");
+    await chooseColumn(page, "Wiek");
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    const header = page.locator(".player-rows-header");
+    const pin = header.locator(".column-label.pinned");
+    const next = header.locator(".column-label:not(.pinned)").first();
+    await expect(pin).toHaveText("OVR");
+    await expect(next).toHaveText("Poz.");
+    await pin.focus();
+    const list = page.locator(".scroll");
+    await list.evaluate((element) => {
+      element.scrollTo(200, 0);
+    });
+    await expect.poll(async () => list.evaluate(scrollLeftOf)).toBeGreaterThan(0);
+    const scrolled = await list.evaluate(scrollLeftOf);
+    await expect.poll(async () => header.evaluate(scrollLeftOf)).toBe(scrolled);
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    await expect
+      .poll(async () => {
+        const [headBox, pinBox] = await Promise.all([next.boundingBox(), pin.boundingBox()]);
+        if (headBox === null || pinBox === null) return Number.NEGATIVE_INFINITY;
+        return headBox.x - (pinBox.x + pinBox.width);
+      })
+      .toBeGreaterThanOrEqual(-1);
   });
 });
 

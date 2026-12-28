@@ -518,3 +518,12 @@
   column-gap: var(--space-1);
   justify-items: start;
 }
+
+/* Forced colours drop the backgrounds and shadows above: the sorted head and the open row keep a mark. */
+@media (forced-colors: active) {
+  [data-sort],
+  .players tbody tr.row-open > th {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

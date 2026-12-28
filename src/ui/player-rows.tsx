@@ -152,25 +152,29 @@ const PhoneName = ({ player }: { player: Player }) =>
   );
 
 /**
- * Where the list scrolls so a focused label shows whole between the pinned first column and the right
- * edge's fade (from its start when it does not fit there). Measured within the header's content, whatever
- * the header's own scroll.
+ * Where the list scrolls so a focused label shows whole between the pinned heads and the right edge's
+ * fade (from its start when it does not fit there). Measured within the header's content, whatever the
+ * header's own scroll. A pinned head stays where it is.
  */
 const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): number => {
+  if (label.classList.contains("pinned")) return from;
   const box = label.getBoundingClientRect();
-  const origin = header.getBoundingClientRect().left - header.scrollLeft;
+  const headerBox = header.getBoundingClientRect();
+  const origin = headerBox.left - header.scrollLeft;
   const rem = rootFontPx();
   const [left, right] = [box.left - origin, box.right - origin];
-  // The pinned first column keeps its width; its right edge in the content sits at scroll plus it.
-  const name = header.querySelector(".player-rows-grid > :first-child")?.getBoundingClientRect();
-  const nameWidth = name?.width ?? 0;
+  // The pinned heads keep their place; the last one's right edge is where the scrolling columns start.
+  const head =
+    [...header.querySelectorAll(".player-rows-grid > .pinned")].at(-1) ??
+    header.querySelector(".player-rows-grid > :first-child");
+  const covered = head ? head.getBoundingClientRect().right - headerBox.left : 0;
   const edge = header.clientWidth - PHONE.fadeRem * rem;
-  const fits = (scroll: number) => left - scroll >= nameWidth && right - scroll <= edge;
+  const fits = (scroll: number) => left - scroll >= covered && right - scroll <= edge;
   if (fits(from)) return from;
   const showEnd = right - edge;
   if (showEnd > from && fits(showEnd)) return showEnd;
-  // A label wider than the room beside the pinned column shows from its start, a padding right of it.
-  return left - PHONE.paddingRem * rem - nameWidth;
+  // A label wider than the room beside the pinned heads shows from its start, a padding right of them.
+  return left - PHONE.paddingRem * rem - covered;
 };
 
 /**
@@ -178,7 +182,7 @@ const scrollShowing = (label: HTMLElement, header: HTMLElement, from: number): n
  * whether columns lie beyond its right edge and how wide its scrollbar is.
  */
 const followScroll = (list: HTMLElement, frame: HTMLElement): void => {
-  const { scrollLeft, clientWidth, offsetWidth } = list;
+  const { clientWidth, offsetWidth } = list;
   // From where the labels end rather than from the scroll width: Chromium can stop short of the scroll
   // width by the scrollbar's width. A pixel's leeway for rounding.
   const edge = list.getBoundingClientRect().left + clientWidth;
@@ -186,7 +190,6 @@ const followScroll = (list: HTMLElement, frame: HTMLElement): void => {
     .map((label) => label.getBoundingClientRect())
     .find((box) => box.right > edge + 1);
   frame.style.setProperty("--phone-scrollbar", `${String(offsetWidth - clientWidth)}px`);
-  frame.toggleAttribute("data-scrolled", scrollLeft > 0);
   frame.toggleAttribute("data-more", cut !== undefined);
   fitRows(frame);
 };

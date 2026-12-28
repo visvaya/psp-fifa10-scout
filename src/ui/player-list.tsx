@@ -11,7 +11,7 @@ import type { ScoutAction, ScoutSort } from "../logic/scout-state.ts";
 import { ratingValueOf } from "../logic/sort-players.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { AttributeValue, GainValue } from "./attribute-value.tsx";
-import { bestElevenText, CHOICE_VALUE_TEXT, type ChoiceKey, isRoleColumn } from "./chip-text.ts";
+import { bestElevenText, CHOICE_VALUE_TEXT, isChoiceKey, isRoleColumn } from "./chip-text.ts";
 import { columnAlign } from "./column-align.ts";
 import { columnImage, GameImage, PortraitSlot } from "./game-image.tsx";
 import { Icon } from "./icon.tsx";
@@ -31,8 +31,6 @@ type TextColumn = keyof typeof TEXT.columns;
 const isTextColumn = (key: string): key is TextColumn => key in TEXT.columns;
 
 const isRangeField = (key: string): key is keyof typeof RANGE_LABELS => key in RANGE_LABELS;
-
-const isChoiceKey = (key: string): key is ChoiceKey => key in CHOICE_VALUE_TEXT;
 
 /**
  * ratingName: the name of the position rating filter's position, in the game language; currency: the

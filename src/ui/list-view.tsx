@@ -1,9 +1,16 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Dispatch, JSX } from "react";
 import { pickerColumns, PHONE_SORTS } from "../logic/column-picker.ts";
 import { effectiveColumns, tableColumns } from "../logic/columns.ts";
 import type { KeyContext } from "../logic/columns.ts";
-import { filterPlayers, peakField, rangedAttributes } from "../logic/filter-players.ts";
+import {
+  filterPlayers,
+  isFlagKey,
+  isRangeKey,
+  peakField,
+  peakFields,
+  rangedAttributes,
+} from "../logic/filter-players.ts";
 import { phoneColumns } from "../logic/phone-columns.ts";
 import type { Player } from "../logic/players.ts";
 import { effectiveFilters } from "../logic/effective-filters.ts";
@@ -155,6 +162,7 @@ const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean
           ratingPeakSet: positionRating?.peak !== undefined,
           ranges,
           sortKey: sort.key,
+          columns,
         });
     const context: KeyContext = {
       showPotential,
@@ -163,7 +171,17 @@ const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean
       afterSigning: afterSigning === true,
     };
     const effective = effectiveColumns(automatic, columns, context);
-    return { columns: effective, automatic, picker: pickerColumns(context) };
+    // A sorted column the user showed stays where they put it; marking it automatic here lets unticking
+    // it store a hidden choice rather than drop the shown one back into the sort's automatic choice.
+    const sortAdds =
+      isRangeKey(sort.key) ||
+      isFlagKey(sort.key) ||
+      (sort.key === "positionPeak" && ratingCode !== null);
+    const choiceAutomatic =
+      !wide && sortAdds && columns?.[sort.key] === "shown" && !automatic.includes(sort.key)
+        ? [...automatic, sort.key]
+        : automatic;
+    return { columns: effective, automatic: choiceAutomatic, picker: pickerColumns(context) };
   }, [
     wide,
     showPotential,
@@ -213,10 +231,7 @@ const useResultsView = (props: {
   readonly wide: boolean;
 }) => {
   const { state, columns, atBest, positionName, wide } = props;
-  const shownColumns = useMemo(
-    () => columns.map((column) => peakField(column, atBest)),
-    [columns, atBest],
-  );
+  const shownColumns = useMemo(() => peakFields(columns, atBest), [columns, atBest]);
   const ratingCode = state.filters.positionRating?.code ?? null;
   const ratingName = ratingCode === null ? null : ratingAbbreviation(ratingCode, positionName);
   const List = wide ? PlayerTable : PlayerCards;
@@ -287,10 +302,12 @@ const useShownList = (props: ListResultsProps) => {
     positionName,
     wide,
   });
-  const label = useCallback(
-    (column: SortKey) => columnLabel(column, ratingName, shownCurrency(state)),
-    [ratingName, state],
+  const pinned = useMemo(
+    () => peakFields(state.pinnedColumns ?? NO_PINS, atBest),
+    [state.pinnedColumns, atBest],
   );
+  const label = (column: SortKey) =>
+    columnLabel(peakField(column, atBest), ratingName, shownCurrency(state));
   const listProps = {
     players: visible,
     allPlayers: players,
@@ -301,24 +318,13 @@ const useShownList = (props: ListResultsProps) => {
     currency: shownCurrency(state),
     watchedIds: watched,
     openPlayerId: state.openPlayerId,
-    pinnedColumns: state.pinnedColumns ?? NO_PINS,
+    pinnedColumns: pinned,
     alwaysPortraits: state.alwaysPortraits === true,
     initialOffset,
     onScrollOffset: rememberScroll,
     dispatch: props.dispatch,
   };
-  return {
-    visible,
-    sort,
-    watched,
-    shownColumns,
-    ratingCode,
-    ratingName,
-    List,
-    fontLoads,
-    label,
-    listProps,
-  };
+  return { visible, sort, List, fontLoads, label, listProps };
 };
 
 /** The filtered and sorted list with its bar above; the filter form opens from it on phones. */

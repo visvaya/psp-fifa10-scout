@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   centre,
   chooseColumn,
@@ -26,6 +26,33 @@ const layoutSettled = async (page: Page) =>
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
   });
+
+/** A phone cell's text without its hidden column label. */
+const cellValue = (cell: Locator): Promise<string> =>
+  cell.evaluate((element) => {
+    const hidden = element.querySelector(".visually-hidden");
+    return [...element.childNodes]
+      .filter((node) => node !== hidden)
+      .map((node) => node.textContent ?? "")
+      .join("");
+  });
+
+/** Sorts the first row by a heading; returns the cell's value under its label and whether it fits. */
+const measuredCell = async (
+  page: Page,
+  row: Locator,
+  heading: string,
+  label: string,
+): Promise<{ readonly text: string; readonly whole: boolean }> => {
+  await page.getByRole("button", { name: new RegExp(`^${heading}`, "u") }).click();
+  const cell = row
+    .locator(".player-row-cell")
+    .filter({ has: page.locator(".visually-hidden", { hasText: label }) });
+  return {
+    text: await cellValue(cell),
+    whole: await cell.evaluate((element) => element.scrollWidth <= element.clientWidth),
+  };
+};
 
 test.describe("phone", () => {
   test.use(PHONE);
@@ -281,16 +308,17 @@ test.describe("career prices on a phone", () => {
     await chooseColumn(page, "Zarobki rynkowe (szacunkowe) (€)");
     await page.getByRole("button", { name: "Kolumny", exact: true }).click();
     const row = page.locator(".player-row").first();
-    const showsWhole = async (heading: string, index: number, amount: RegExp) => {
-      await page.getByRole("button", { name: new RegExp(`^${heading}`, "u") }).click();
-      const cell = row.locator(".player-row-cell").nth(index);
-      await expect(cell).toHaveText(amount);
-      expect(await cell.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-        true,
-      );
-    };
-    await showsWhole("Cena\\s\\(€\\)", 1, /\d\u00a0\d{3}\u00a0\d{3}$/u);
-    await showsWhole("Zarobki rynkowe", 2, /\d\u00a0\d{3}$/u);
+    const price = await measuredCell(page, row, "Cena\\s\\(€\\)", "Cena (€)");
+    expect(price.text).toMatch(/^\d{1,3}\u00a0\d{3}\u00a0\d{3}$/u);
+    expect(price.whole).toBe(true);
+    const wage = await measuredCell(
+      page,
+      row,
+      "Zarobki rynkowe",
+      "Zarobki rynkowe (szacunkowe) (€)",
+    );
+    expect(wage.text).toMatch(/^\d{1,3}\u00a0\d{3}$/u);
+    expect(wage.whole).toBe(true);
   });
 
   // Prices run to nine digits: the fields group them as they are typed and give them the row.

@@ -97,4 +97,22 @@ describe("columnWidths", () => {
       }),
     ).toEqual([11]);
   });
+
+  it("adds the first column's own extra padding only to the first column", () => {
+    expect(
+      columnWidths({
+        ...measures,
+        firstLabelExtraPx: 26,
+        columns: ["name", "age"],
+        rows: [],
+        label: (column) => (column === "name" ? "Zawodnik" : "Wiek"),
+        text: () => null,
+      }),
+    ).toEqual([
+      // "Zawodnik" 8 * 2 + 3 + its extra 26
+      45,
+      // "Wiek" 4 * 2 + 3
+      11,
+    ]);
+  });
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterPlayers, peakField, rangedAttributes, rangedKeys } from "./filter-players.ts";
+import {
+  filterPlayers,
+  peakField,
+  peakFields,
+  rangedAttributes,
+  rangedKeys,
+} from "./filter-players.ts";
 import type { ClubStatus, ListMembership, PlayerFilters } from "./filter-players.ts";
 import { attributes, testPlayer } from "./test-support/player-fixtures.ts";
 
@@ -292,6 +298,19 @@ describe("filterPlayers", () => {
     expect(peakField("bestPeakGain", false)).toBe("peakGain");
     expect(peakField("peakGain", false)).toBe("peakGain");
     expect(peakField("potential", true)).toBe("potential");
+  });
+
+  it("maps a list of columns or pins to the same peak fields", () => {
+    expect(peakFields(["peak", "peakGain", "overall"] as const, true)).toEqual([
+      "bestPeak",
+      "bestPeakGain",
+      "overall",
+    ]);
+    expect(peakFields(["bestPeak", "bestPeakGain", "overall"] as const, false)).toEqual([
+      "peak",
+      "peakGain",
+      "overall",
+    ]);
   });
 
   it("finds the players on loan and those listed for one", () => {

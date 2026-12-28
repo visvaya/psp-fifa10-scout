@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { effectiveColumns, isKeyAvailable, tableColumns } from "./columns.ts";
+import type { ColumnPreference } from "./column-preference.ts";
 import { phoneColumns } from "./phone-columns.ts";
+import type { SortKey } from "./sort-players.ts";
 
 const PHONE = { ratingCode: null, ratingPeakSet: false, ranges: {}, sortKey: "name" } as const;
 const TABLE = {
@@ -126,6 +128,42 @@ describe("effectiveColumns", () => {
       "price",
       "form",
     ]);
+  });
+});
+
+describe("phone columns sorted by one of them", () => {
+  const CAREER_PLAIN = { ...PLAIN, career: true };
+  const sorted = (sortKey: SortKey, columns?: ColumnPreference) =>
+    effectiveColumns(
+      phoneColumns({
+        ...PHONE,
+        showPotential: false,
+        sortKey,
+        ...(columns === undefined ? {} : { columns }),
+      }),
+      columns,
+      CAREER_PLAIN,
+    );
+
+  it("keeps the chosen columns in the same order whichever of them sorts", () => {
+    const chosen = { price: "shown", wage: "shown" } as const;
+    expect(sorted("price", chosen)).toEqual(["overall", "price", "wage"]);
+    expect(sorted("wage", chosen)).toEqual(["overall", "price", "wage"]);
+  });
+
+  it("keeps the column the user ticked after another column sorts", () => {
+    expect(sorted("price", { price: "shown" })).toEqual(["overall", "price"]);
+    expect(sorted("wage", { price: "shown" })).toEqual(["overall", "wage", "price"]);
+  });
+
+  it("adds a sorted column without a choice to the automatic ones, as from Sortuj or restored", () => {
+    expect(sorted("price")).toEqual(["overall", "price"]);
+    expect(sorted("price", {})).toEqual(["overall", "price"]);
+    expect(sorted("wage", { price: "shown" })).toEqual(["overall", "wage", "price"]);
+  });
+
+  it("leaves out a sorted column the user hid", () => {
+    expect(sorted("price", { price: "hidden" })).toEqual(["overall"]);
   });
 });
 

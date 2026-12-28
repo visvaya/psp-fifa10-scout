@@ -227,6 +227,13 @@ export const peakField = <K extends string>(
   return pair === undefined ? key : pair[peakAtBest ? 1 : 0];
 };
 
+/** A list of fields (columns, pins) mapped to their peak keys like `peakField` does. */
+export const peakFields = <K extends string>(
+  keys: readonly K[],
+  peakAtBest: boolean,
+): readonly (K | (typeof PEAK_PAIRS)[number][number])[] =>
+  keys.map((key) => peakField(key, peakAtBest));
+
 /** The peak OVR at a position code, or null without a career. */
 export const peakAt = (player: Player, code: number): number | null =>
   player.peakByCode[code] ?? null;

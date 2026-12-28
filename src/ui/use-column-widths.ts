@@ -6,7 +6,7 @@ import { textMeasure } from "./text-width.ts";
 
 type Metrics = Pick<
   WidthInput<unknown, unknown>,
-  "measureText" | "measureLabel" | "labelExtraPx" | "cellExtraPx" | "ratingPx"
+  "measureText" | "measureLabel" | "labelExtraPx" | "firstLabelExtraPx" | "cellExtraPx" | "ratingPx"
 >;
 
 const px = (value: string): number => Number.parseFloat(value) || 0;
@@ -26,20 +26,24 @@ const paddingOf = (element: Element): number => {
  * drawn without a rating column has no rating to measure, and gives it no width.
  */
 const readMetrics = (table: HTMLTableElement): Metrics | null => {
-  const [header, label, mark, cell, rating] = [
-    "thead th",
+  const [other, first, label, mark, cell, rating] = [
+    "thead th:not(:first-child)",
+    "thead th:first-child",
     ".sort-button",
     ".sort",
     "tbody tr[aria-rowindex] td",
     ".rating",
   ].map((selector) => table.querySelector(selector));
-  if (!header || !label || !mark || !cell) return null;
+  const header = other ?? first;
+  if (!header || !first || !label || !mark || !cell) return null;
   const [measureText, measureLabel] = [textMeasure(fontOf(cell)), textMeasure(fontOf(label))];
   if (measureText === null || measureLabel === null) return null;
   return {
     measureText,
     measureLabel,
     labelExtraPx: paddingOf(header) + mark.getBoundingClientRect().width,
+    // The first head starts its label past the marks of the rows' name column.
+    firstLabelExtraPx: paddingOf(first) - paddingOf(header),
     cellExtraPx: paddingOf(cell),
     ratingPx: rating?.getBoundingClientRect().width ?? 0,
   };

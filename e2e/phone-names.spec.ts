@@ -8,6 +8,7 @@ import {
   openFilters,
   PHONE,
   pinnedWidth,
+  scrollLeftOf,
   scrollToEnd,
   showPotential,
   test,
@@ -50,7 +51,7 @@ test.describe("phone name column", () => {
     await page.locator(".scroll").evaluate(scrollToEnd);
     await expect(row.locator(".player-row-cell").last()).toBeInViewport();
     await expect(frame).not.toHaveAttribute("data-more");
-    await expect(frame).toHaveAttribute("data-scrolled");
+    expect(await page.locator(".scroll").evaluate(scrollLeftOf)).toBeGreaterThan(0);
     const after = await drawnBox(name);
     expect(after.x).toBeCloseTo(0, 0);
     expect(after.width).toBeCloseTo(before.width, 0);
