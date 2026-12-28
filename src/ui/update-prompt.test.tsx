@@ -15,23 +15,56 @@ describe("the update prompt", () => {
   });
 
   it.each([
-    ["waiting", 'class="msg"', true, false],
-    ["outdated", 'class="msg"', true, false],
-    ["installing", 'class="msg"', false, false],
-    ["checking", 'class="msg"', false, false],
-    ["downloading", 'class="msg"', false, false],
-    ["current", 'class="msg good"', false, true],
-    ["failed", 'class="msg bad"', false, true],
-    ["unreachable", 'class="msg bad"', false, true],
-    ["unregistered", 'class="msg warn"', false, true],
-  ] as const)("shows %s in the right box", (status, className, reload, dismiss) => {
-    const out = html(status);
-    expect(out).toMatch(/^<output class="update-prompt"><span class="/u);
-    expect(out).toContain(className);
-    expect(out).toContain("<svg");
-    expect(out).toContain(UPDATE_TEXT[status]);
-    expect(out.includes(">Odśwież<")).toBe(reload);
-    expect(out.includes(UPDATE_TEXT.dismiss)).toBe(dismiss);
-    expect(out.includes(`aria-label="${UPDATE_TEXT.dismiss}"`)).toBe(dismiss);
-  });
+    { status: "waiting", className: 'class="msg"', reload: true, dismiss: false, hasIcon: false },
+    { status: "outdated", className: 'class="msg"', reload: true, dismiss: false, hasIcon: false },
+    {
+      status: "installing",
+      className: 'class="msg"',
+      reload: false,
+      dismiss: false,
+      hasIcon: false,
+    },
+    { status: "checking", className: 'class="msg"', reload: false, dismiss: false, hasIcon: false },
+    {
+      status: "downloading",
+      className: 'class="msg"',
+      reload: false,
+      dismiss: false,
+      hasIcon: false,
+    },
+    {
+      status: "current",
+      className: 'class="msg good"',
+      reload: false,
+      dismiss: true,
+      hasIcon: true,
+    },
+    { status: "failed", className: 'class="msg bad"', reload: false, dismiss: true, hasIcon: true },
+    {
+      status: "unreachable",
+      className: 'class="msg bad"',
+      reload: false,
+      dismiss: true,
+      hasIcon: true,
+    },
+    {
+      status: "unregistered",
+      className: 'class="msg warn"',
+      reload: false,
+      dismiss: true,
+      hasIcon: true,
+    },
+  ] as const)(
+    "shows $status in the right box",
+    ({ status, className, reload, dismiss, hasIcon }) => {
+      const out = html(status);
+      expect(out).toMatch(/^<output class="update-prompt"><span class="/u);
+      expect(out).toContain(className);
+      expect(out.includes("<svg")).toBe(hasIcon);
+      expect(out).toContain(UPDATE_TEXT[status]);
+      expect(out.includes(">Odśwież<")).toBe(reload);
+      expect(out.includes(UPDATE_TEXT.dismiss)).toBe(dismiss);
+      expect(out.includes(`aria-label="${UPDATE_TEXT.dismiss}"`)).toBe(dismiss);
+    },
+  );
 });

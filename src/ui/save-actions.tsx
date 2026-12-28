@@ -36,8 +36,11 @@ const ForgetSave = ({ onForget }: { readonly onForget: () => void }): JSX.Elemen
       questionClassName="settings-question"
       confirmClassName="button danger"
       onAnswer={(confirmed) => {
-        if (confirmed) onForget();
-        else cancelled.current = true;
+        if (confirmed) {
+          // Removing the save takes the confirm button away; the view's heading stays.
+          document.querySelector<HTMLElement>("main .view-heading")?.focus();
+          onForget();
+        } else cancelled.current = true;
         setAsking(false);
       }}
     />

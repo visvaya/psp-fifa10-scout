@@ -30,7 +30,7 @@ const candidatesOf = (
     .sort((one, other) => one.overall - other.overall || collator.compare(one.name, other.name));
 };
 
-/** The repair's state as a status, announced; a failure is an alert instead. */
+/** The repair's state as an always-present status, announced; a failure is an alert instead. */
 const RepairStatus = ({
   repair,
   players,
@@ -39,22 +39,26 @@ const RepairStatus = ({
   readonly repair: ScoutState["repair"];
   readonly players: readonly Player[] | null;
   readonly seasonEndYear: number;
-}): JSX.Element | null => {
-  if (repair === null) return null;
-  if (repair.status === "failed")
-    return (
-      <MessageBox kind="bad" role="alert">
-        <p>{REPAIR_TEXT.failed}</p>
-      </MessageBox>
-    );
-  if (repair.status === "building")
-    return <output className="status">{REPAIR_TEXT.building}</output>;
-  const player = players?.find((candidate) => candidate.id === repair.playerId);
+}): JSX.Element => {
+  const ready = repair?.status === "ready" ? repair : null;
+  const player = ready === null ? undefined : players?.find((each) => each.id === ready.playerId);
   return (
-    <output className="status state">
-      <Icon name="done" size={20} />
-      {REPAIR_TEXT.ready(player?.name ?? "", seasonEndYear)}
-    </output>
+    <>
+      {repair?.status === "failed" ? (
+        <MessageBox kind="bad" role="alert">
+          <p>{REPAIR_TEXT.failed}</p>
+        </MessageBox>
+      ) : null}
+      <output className={ready === null ? "status" : "status state"}>
+        {repair?.status === "building" ? REPAIR_TEXT.building : null}
+        {ready === null ? null : (
+          <>
+            <Icon name="done" size={20} />
+            {REPAIR_TEXT.ready(player?.name ?? "", seasonEndYear)}
+          </>
+        )}
+      </output>
+    </>
   );
 };
 

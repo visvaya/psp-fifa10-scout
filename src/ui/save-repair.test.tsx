@@ -65,6 +65,12 @@ describe("the repair of a stuck season", () => {
     ]);
   });
 
+  it("keeps an empty status output before a player is picked", () => {
+    const html = repairHtml({});
+    expect(html).toContain('<output class="status"></output>');
+    expect(html).not.toContain("Przygotowuję poprawiony zapis");
+  });
+
   it("shows that the repair is being built", () => {
     const html = repairHtml({ repair: { playerId: 3, status: "building" } });
     expect(html).toContain('<output class="status">Przygotowuję poprawiony zapis…</output>');

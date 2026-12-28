@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ChangeEvent, Dispatch, JSX, ReactNode } from "react";
 import { isCurrencyCode } from "../data/career-save.ts";
 import { languageLabel } from "../logic/game-names.ts";
@@ -62,7 +63,6 @@ interface FilePickerProps {
   readonly accept?: string;
   /** The main action of the view, on a first run. */
   readonly primary?: boolean;
-  readonly before?: ReactNode;
   readonly after?: ReactNode;
   readonly onFiles: (files: readonly File[]) => void;
   /** What to pick and where it is: in sight, under the input. */
@@ -83,7 +83,6 @@ const FilePicker = (props: FilePickerProps): JSX.Element => {
   };
   return (
     <>
-      {props.before}
       <input
         className="visually-hidden"
         id={`${stage}-file`}
@@ -169,11 +168,11 @@ const SaveStep = (
     <div className="step">
       <StepHeading title={TEXT.saveStep} note={TEXT.saveOptional} details={TEXT.saveFolders} />
       {unusedSave && players === null ? (
-        <output>
+        <span aria-hidden="true">
           <MessageBox kind="neutral" icon="files" inline>
             <span>{TEXT.saveWaits}</span>
           </MessageBox>
-        </output>
+        </span>
       ) : null}
       {career === null ? null : (
         <p className="state">
@@ -269,27 +268,16 @@ const LanguageStep = (
   </div>
 );
 
-/** A load's phase with an indeterminate progress bar, also the stored game's skeleton. */
-const LoadingCard = ({ phase }: { readonly phase: string }): JSX.Element => (
-  <div className="step">
-    <output className="status">{phase}</output>
-    <progress className="progress" max={100} value={60} aria-label={phase} />
-  </div>
-);
-
 /** Stands in for the list while the stored game loads: rows shaped like the player rows. */
-const ListSkeleton = ({ phase }: { readonly phase: string }): JSX.Element => (
-  <div className="start">
-    <LoadingCard phase={phase} />
-    <ol className="player-rows" aria-hidden="true">
-      {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-        <li key={row} className="player-row">
-          <span className="skeleton skeleton-line" />
-          <span className="skeleton skeleton-rating" />
-        </li>
-      ))}
-    </ol>
-  </div>
+const ListSkeleton = (): JSX.Element => (
+  <ol className="player-rows" aria-hidden="true">
+    {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+      <li key={row} className="player-row">
+        <span className="skeleton skeleton-line" />
+        <span className="skeleton skeleton-rating" />
+      </li>
+    ))}
+  </ol>
 );
 
 const SKELETON_ROWS = 6;
@@ -313,45 +301,66 @@ const ShowPlayers = ({
   </button>
 );
 
+/** The one status output of the view, always mounted: preparing, a load's phase or a waiting save. */
+const StartStatus = ({ state, ready }: Pick<StartScreenProps, "state" | "ready">): JSX.Element => {
+  const { loading, players, unusedSave } = state;
+  const phase = loading === null ? null : LOAD_TEXT.phase(loading.phase);
+  if (phase !== null)
+    return (
+      <output className="status step">
+        {phase}
+        <progress className="progress" aria-hidden="true" aria-label={phase} />
+      </output>
+    );
+  if (!ready) return <output className="status">{TEXT.preparing}</output>;
+  const waiting = unusedSave && players === null;
+  return (
+    <output className={waiting ? "status visually-hidden" : "status"}>
+      {waiting ? TEXT.saveWaits : null}
+    </output>
+  );
+};
+
 export const StartScreen = (props: StartScreenProps): JSX.Element => {
   const { state, ready, dispatch } = props;
   const { players, loading } = state;
-  if (isRestoring(state) && loading !== null)
-    return <ListSkeleton phase={LOAD_TEXT.phase(loading.phase)} />;
+  const restoring = isRestoring(state) && loading !== null;
   return (
     <div className="start">
-      <div className="files-head">
-        <div>
-          <h2 id="start-title" className="view-heading" tabIndex={-1}>
-            {players === null ? TEXT.startHeading : TEXT.showFiles}
-          </h2>
-          <p className="muted">{TEXT.startIntro}</p>
+      {restoring ? null : (
+        <div key="head" className="files-head">
+          <div>
+            <h2 id="start-title" className="view-heading" tabIndex={-1}>
+              {players === null ? TEXT.startHeading : TEXT.showFiles}
+            </h2>
+            <p className="muted">{TEXT.startIntro}</p>
+          </div>
+          {/* Hidden while another game loads: the count and the list would be the previous game's. */}
+          {players === null || loading !== null ? null : (
+            <ShowPlayers count={listedCount(state)} dispatch={dispatch} />
+          )}
         </div>
-        {/* Hidden while another game loads: the count and the list would be the previous game's. */}
-        {players === null || loading !== null ? null : (
-          <ShowPlayers count={listedCount(state)} dispatch={dispatch} />
-        )}
-      </div>
-      {loading === null ? (
-        ready ? null : (
-          <output className="status">{TEXT.preparing}</output>
-        )
-      ) : (
-        <LoadingCard phase={LOAD_TEXT.phase(loading.phase)} />
       )}
-      <div className="files-grid">
-        <GameStep state={state} ready={ready} onGame={props.onGame} />
-        <SaveStep {...props} />
-        {players === null ? null : <LanguageStep {...props} />}
-        <section className="step install-help" aria-labelledby="app-title">
-          <h3 id="app-title">{TEXT.appStep}</h3>
-          <h4>{TEXT.installHeading}</h4>
-          <p className="help">
-            {props.offline ? `${TEXT.installOffline} ${TEXT.installSteps}` : TEXT.installSteps}
-          </p>
-        </section>
-      </div>
-      <About />
+      <StartStatus key="status" state={state} ready={ready} />
+      {restoring ? (
+        <ListSkeleton key="skeleton" />
+      ) : (
+        <Fragment key="files">
+          <div className="files-grid">
+            <GameStep state={state} ready={ready} onGame={props.onGame} />
+            <SaveStep {...props} />
+            {players === null ? null : <LanguageStep {...props} />}
+            <section className="step install-help" aria-labelledby="app-title">
+              <h3 id="app-title">{TEXT.appStep}</h3>
+              <h4>{TEXT.installHeading}</h4>
+              <p className="help">
+                {props.offline ? `${TEXT.installOffline} ${TEXT.installSteps}` : TEXT.installSteps}
+              </p>
+            </section>
+          </div>
+          <About />
+        </Fragment>
+      )}
     </div>
   );
 };

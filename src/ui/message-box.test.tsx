@@ -4,18 +4,18 @@ import { MessageBox } from "./message-box.tsx";
 
 describe("the message box", () => {
   it.each([
-    ["warn", 'class="msg warn"'],
-    ["bad", 'class="msg bad"'],
-    ["good", 'class="msg good"'],
-    ["neutral", 'class="msg"'],
-  ] as const)("draws a %s box with an icon", (kind, className) => {
+    ["warn", 'class="msg warn"', true],
+    ["bad", 'class="msg bad"', true],
+    ["good", 'class="msg good"', true],
+    ["neutral", 'class="msg"', false],
+  ] as const)("draws a %s box, with its icon only when it has one", (kind, className, hasIcon) => {
     const html = renderToStaticMarkup(
       <MessageBox kind={kind}>
         <p>{"Treść"}</p>
       </MessageBox>,
     );
     expect(html).toContain(className);
-    expect(html).toContain("<svg");
+    expect(html.includes("<svg")).toBe(hasIcon);
     expect(html).toContain("<p>Treść</p>");
   });
 
@@ -26,6 +26,7 @@ describe("the message box", () => {
       </MessageBox>,
     );
     expect(html).toContain('class="msg"');
+    expect(html).toContain("<svg");
     expect(html).toContain('id="notice"');
     expect(html).toContain('role="alert"');
   });

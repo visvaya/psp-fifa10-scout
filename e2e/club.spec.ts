@@ -200,20 +200,22 @@ test.describe("club view on a phone", () => {
     await checkFormationRow(club, rows, 0);
   });
 
-  // At 200 % text the pitch gives way to a plain ordered list, still in position order.
-  test("falls back to a plain list with enlarged text", async ({ page }) => {
-    await loadClubCareer(page);
-    await page.evaluate(() => {
-      document.documentElement.style.fontSize = "32px";
+  // From 125 % text (20 px root) the pitch gives way to a plain ordered list, still in position order.
+  for (const rootPx of [20, 32]) {
+    test(`falls back to a plain list with a ${String(rootPx)} px root text`, async ({ page }) => {
+      await loadClubCareer(page);
+      await page.evaluate((px) => {
+        document.documentElement.style.fontSize = `${String(px)}px`;
+      }, rootPx);
+      await openView(page, "Mój klub");
+      const club = viewRegion(page, "Mój klub");
+      await expect(club.locator(".pitch")).toHaveClass(/pitch-plain/u);
+      const items = club.locator(".eleven-list > li");
+      await expect(items).toHaveCount(11);
+      await expect(items.first()).not.toHaveAttribute("style");
+      const position = await items.first().evaluate((item) => getComputedStyle(item).position);
+      expect(position).toBe("static");
+      await expect(items.first().locator("small")).toHaveText("GK");
     });
-    await openView(page, "Mój klub");
-    const club = viewRegion(page, "Mój klub");
-    await expect(club.locator(".pitch")).toHaveClass(/pitch-plain/u);
-    const items = club.locator(".eleven-list > li");
-    await expect(items).toHaveCount(11);
-    await expect(items.first()).not.toHaveAttribute("style");
-    const position = await items.first().evaluate((item) => getComputedStyle(item).position);
-    expect(position).toBe("static");
-    await expect(items.first().locator("small")).toHaveText("GK");
-  });
+  }
 });

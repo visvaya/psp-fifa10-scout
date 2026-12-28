@@ -23,6 +23,7 @@
 /* The files view: the heading with the main action, then cards in two columns on a wide screen. */
 .start {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
   max-width: 62.5rem;
@@ -45,6 +46,7 @@
 
 .files-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-4);
 }
@@ -59,12 +61,14 @@
 .step {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: var(--space-2);
   padding: var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
+  overflow-wrap: anywhere;
 }
 
 .files-head p,
@@ -134,9 +138,24 @@
   min-width: 0;
 }
 
-.msg select {
+span.msg-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+span.msg-body > :first-child {
+  flex: 1 1 12rem;
+}
+
+.step select {
   width: 100%;
   min-width: 0;
+}
+
+/* Empty status outputs stay in the tree but take no room in their card's grid. */
+.status:empty {
+  position: absolute;
 }
 
 .msg .button {
@@ -182,7 +201,7 @@
   }
 }
 
-/* A load's bar: the native progress element, 60 percent for the phases that report no share. */
+/* A load's bar: the native progress element, indeterminate; with reduced motion it may stand still. */
 .progress {
   display: block;
   width: 100%;

@@ -73,19 +73,27 @@ describe("the load errors", () => {
 });
 
 describe("loading", () => {
-  it("shows the phase with a progress bar", () => {
+  it("shows the phase with an indeterminate progress bar", () => {
     const html = markup({ loading: { requestId: 1, phase: "game", restored: false } });
     expect(html).toContain("Czytam plik gry…");
-    expect(html).toMatch(/<progress[^>]*aria-label="Czytam plik gry…"[^>]*>/u);
-    expect(html).toContain('value="60"');
+    const bar = html.match(/<progress[^>]*>/u)?.[0] ?? "";
+    expect(bar).toContain('aria-label="Czytam plik gry…"');
+    expect(bar).not.toContain("value=");
+    expect(bar).not.toContain("max=");
   });
 });
 
 describe("a career save the shown players do not use", () => {
-  it("says before any game that it waits for one", () => {
-    // In the status a screen reader announces.
+  it("says before any game that it waits for one, in the always-mounted status only", () => {
+    expect(markup({})).toContain('<output class="status"></output>');
     const html = markup({ unusedSave: true });
-    expect(html).toMatch(/<output><span class="msg">[\s\S]*Zapis czeka na plik gry\./u);
+    // The status a screen reader announces stays in the tree; the visible box repeats it for sight.
+    expect(html).toContain(
+      '<output class="status visually-hidden">Zapis czeka na plik gry.</output>',
+    );
+    expect(html).toMatch(
+      /<span aria-hidden="true"><span class="msg">[\s\S]*Zapis czeka na plik gry\./u,
+    );
     expect(markup({})).not.toContain("Zapis czeka");
     expect(markup({ unusedSave: true, players: [] })).not.toContain("Zapis czeka");
   });

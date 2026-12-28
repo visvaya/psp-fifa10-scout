@@ -1,7 +1,7 @@
 // The files view: first run's three steps, the loaded cards in two columns (one on a phone), the quiet
 // delete question with focus back on cancel, keyboard focus on the file labels and the empty live regions.
 import type { Locator, Page } from "@playwright/test";
-import { SYNTHETIC_DB_PATH } from "../scripts/write-synthetic-db.ts";
+import { SYNTHETIC_DB_PATH, SYNTHETIC_SAVE_PATHS } from "../scripts/write-synthetic-db.ts";
 import { expect, loadCareer, openView, PHONE, pickGame, test } from "./support.ts";
 
 const CARD_TITLES = ".files-grid > .step > h3, .files-grid > .step > .heading-help > h3";
@@ -65,9 +65,31 @@ test.describe("first run", () => {
 
   test("keeps the empty notice regions in the accessibility tree", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("status")).toHaveCount(2);
+    await expect(page.getByRole("status")).toHaveCount(3);
     await expectEmptyStatus(page, ".update-prompt");
     await expectEmptyStatus(page, ".storage-notice");
+    const startStatus = page.locator(".start > .status");
+    await expect(startStatus).toBeEmpty();
+    const empty = await startStatus.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return [getComputedStyle(element).display, box.width, box.height];
+    });
+    expect(empty[0]).not.toBe("none");
+    expect(empty.slice(1)).toEqual([0, 0]);
+  });
+
+  test("keeps the same status output when a save is picked first", async ({ page }) => {
+    await page.goto("/");
+    const save = page.getByLabel("Wybierz DATA.BIN i PARAM.SFO");
+    await expect(save).toBeEnabled();
+    const status = page.locator(".start > .status");
+    await expect(status).toBeEmpty();
+    await status.evaluate((element) => {
+      element.setAttribute("data-same", "yes");
+    });
+    await save.setInputFiles([...SYNTHETIC_SAVE_PATHS]);
+    await expect(status).toHaveText("Zapis czeka na plik gry.");
+    await expect(page.locator('.start > output[data-same="yes"]')).toHaveCount(1);
   });
 
   test("reaches each file input from the keyboard with a focus ring on its label", async ({
@@ -122,6 +144,7 @@ test.describe("with a loaded game", () => {
     await remove.click();
     await confirm.click();
     await expect(summary).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Pliki", exact: true })).toBeFocused();
   });
 });
 
@@ -141,5 +164,22 @@ test.describe("phone", () => {
     const boxes = await cardBoxes(page);
     expect(new Set(boxes.map((box) => box.x)).size).toBe(1);
     expect(await columnCount(page)).toBe(1);
+  });
+
+  test("fits at 320 px with 200 % text on the first run and with a loaded game", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto("/");
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "32px";
+    });
+    const fits = () =>
+      page.locator(".start").evaluate((start) => start.scrollWidth <= start.clientWidth);
+    await expect(page.getByLabel("Wybierz obraz ISO lub fifa.db")).toBeEnabled();
+    expect(await fits()).toBe(true);
+    await pickGame(page, SYNTHETIC_DB_PATH);
+    await expect(page.getByText(/^Wczytano: /u)).toBeVisible();
+    expect(await fits()).toBe(true);
   });
 });
