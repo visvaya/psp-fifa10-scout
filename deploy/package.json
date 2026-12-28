@@ -6,7 +6,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "devDependencies": {
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": "^26.15.0"
