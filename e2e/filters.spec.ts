@@ -199,7 +199,12 @@ test("full panel: switches first, range on one line, pressed chips and section c
   expect(Math.abs(middle(label) - middle(min))).toBeLessThan(6);
   expect(Math.abs((min?.y ?? 0) - (max?.y ?? 0))).toBeLessThan(2);
   const basic = panel.locator(".fold > details").filter({ hasText: "Podstawowe" });
+  // The search stands above the list, not in the section, so it does not count there.
+  const search = page.getByRole("searchbox", { name: "Szukaj zawodnika" });
+  await search.fill("a");
+  await expect(page.locator(".count")).not.toHaveText(/^62\s/u);
   await expect(basic.locator("summary")).toHaveAccessibleName("Podstawowe ustawione filtry: 2");
+  await search.fill("");
   await expect(basic.locator(".filter-count")).toHaveText("2");
   await panel.getByText("Cechy", { exact: true }).click();
   const trait = panel.getByRole("group", { name: "Drybler techniczny", exact: true });

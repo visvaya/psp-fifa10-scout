@@ -87,7 +87,8 @@ test("narrowing the window keeps the open sections of the panel", async ({ page 
   const section = panel.locator(".fold > details").filter({ hasText: "Sylwetka" });
   await expect(section).toHaveAttribute("open", "");
   await page.setViewportSize(PHONE.viewport);
-  await expect(panel).toHaveAttribute("aria-modal", "true");
+  // The tabs under it stay usable, so it must not hide them from a screen reader.
+  await expect(panel).not.toHaveAttribute("aria-modal");
   await expect(section).toHaveAttribute("open", "");
   // One history entry: the browser's back closes the panel and stays on the page.
   await page.goBack();

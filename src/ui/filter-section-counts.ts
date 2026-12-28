@@ -31,7 +31,6 @@ const flagged = (...keys: readonly FlagKey[]): readonly FilterId[] =>
 
 export const SECTION_IDS = {
   basic: ids(
-    "text",
     ...listed("positionGroup", "positionCode", "preferredFoot"),
     ...ranged("weakFoot", "age", "overall"),
     "onList",

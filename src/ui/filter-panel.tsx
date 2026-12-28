@@ -60,7 +60,6 @@ export const FilterPanel = (props: {
       ref={panel}
       className="filter-panel"
       role={wide ? undefined : "dialog"}
-      aria-modal={wide ? undefined : true}
       aria-labelledby={titleId}
     >
       <div className="filter-panel-head">

@@ -46,13 +46,16 @@ test.describe("clear button under the header", () => {
       if (header === null || header === undefined || body === null) return null;
       const headerBox = header.getBoundingClientRect();
       const bodyBox = body.getBoundingClientRect();
-      body.scrollTo(0, body.scrollHeight);
+      // Scrolled until the button's place is the header's.
+      const middle = headerBox.top + headerBox.height / 2;
+      const before = button.getBoundingClientRect();
+      body.scrollBy(0, before.top + before.height / 2 - middle);
       const box = button.getBoundingClientRect();
-      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      const top = document.elementFromPoint(box.left + box.width / 2, middle);
       return {
         bodyBelowHeader: bodyBox.top >= headerBox.bottom - 1,
-        headerOnTop: top === null || top.closest(".filter-panel-head") === null,
-        scrolled: body.scrollTop > 0,
+        headerOnTop: header.contains(top),
+        scrolled: box.top < headerBox.bottom,
       };
     });
     expect(result).toEqual({ bodyBelowHeader: true, headerOnTop: true, scrolled: true });
