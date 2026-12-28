@@ -7,6 +7,7 @@ import {
   expectNoAxeViolations,
   loadDatabase,
   playerCard,
+  showPotential,
   test,
   WIDE,
 } from "./support.ts";
@@ -32,8 +33,8 @@ test.describe("chart reading", () => {
 
   test("reads the chart at an age by pointer and by keys", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await showPotential(page);
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     await page.getByRole("button", { name: "Powiększ wykres: Paweł Brożek" }).click();
     const chart = page.getByRole("dialog", { name: "Krzywa rozwoju: Paweł Brożek" });
@@ -51,8 +52,8 @@ test.describe("chart reading", () => {
   // The compact chart on the card reads at an age by the same slider, by pointer and keys.
   test("reads the compact chart on the card by pointer and keys", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await showPotential(page);
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const chart = playerCard(page, "Paweł Brożek").locator(".card-chart");
     const { reading } = await readChart(page, chart, /^Przesuń po wykresie$/u);

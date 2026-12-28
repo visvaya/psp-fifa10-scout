@@ -10,7 +10,6 @@ import { contractFacts, money } from "./card-contract.tsx";
 import { type Fact, Facts, yesNo } from "./facts.tsx";
 import { FieldHelp, WarnedValue } from "./field-help.tsx";
 import { type ImageName, GameImage, leagueLogoOf } from "./game-image.tsx";
-import { Icon } from "./icon.tsx";
 import { MissingValue } from "./player-list.tsx";
 import { type PositionNames, PositionName, ratingChoiceName } from "./position-name.tsx";
 import { codeName } from "./text-code-names.ts";
@@ -62,41 +61,6 @@ const imaged = (image: ImageName | null, name: string | null): ReactNode =>
       {name}
     </>
   );
-
-/**
- * A folded section of the card: its summary names it, its explanation sits after the name on the
- * summary's line, and a closed section keeps its content out of sight (but still in the DOM).
- */
-export const CardSection = (props: {
-  readonly id: string;
-  readonly title: string;
-  readonly help?: string;
-  readonly open: boolean;
-  readonly onToggle: (open: boolean) => void;
-  readonly children: ReactNode;
-}): JSX.Element => (
-  <div className="card-section">
-    <details
-      id={props.id}
-      open={props.open}
-      onToggle={(event) => {
-        props.onToggle(event.currentTarget.open);
-      }}
-    >
-      <summary>
-        <span>{props.title}</span>
-        <Icon name="open" size={16} className="card-section-arrow" />
-      </summary>
-      <div className="card-section-body">{props.children}</div>
-    </details>
-    {props.help === undefined ? null : (
-      <span className="card-section-help">
-        <span className="card-section-spacer" data-title={props.title} />
-        <FieldHelp label={props.title} text={props.help} />
-      </span>
-    )}
-  </div>
-);
 
 /** The contract, money, league and feet of the card's "Kontrakt i cena" section. */
 export const ContractFacts = (props: {

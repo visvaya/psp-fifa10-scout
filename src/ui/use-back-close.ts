@@ -1,60 +1,38 @@
-// A minimal copy of the shared browser-back contract: while open, the history entry pushed here
-// closes it on the browser's back. The parallel step owns and replaces this file.
-import { useEffect, useId, useRef } from "react";
+// A full-screen layer on a phone: the browser's back closes it instead of leaving the page. Opening the
+// layer pushes one history entry; closing it any other way removes that entry with history.back().
+import { useEffect, useRef } from "react";
 
-const KEY = "scoutBackClose";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-/** The popstate of a cleanup back: dropped, and restoring the card's entry if it was reopened. */
-const endDrop = (
-  event: PopStateEvent,
-  dropped: WeakSet<Event>,
-  live: RefLike,
-  token: string,
-): void => {
-  dropped.add(event);
-  if (live.current) history.pushState({ [KEY]: token }, "");
-};
-
-interface RefLike {
-  current: boolean;
-}
-
+/**
+ * useBackClose(open, close): while `open`, a popstate dispatches `close`; closing by a button or any
+ * other change of `open` gives the pushed history entry back.
+ */
 export const useBackClose = (open: boolean, close: () => void): void => {
-  const token = useId();
-  // Mutable state kept across effect runs: whether the card is open now, and the popstate of a
-  // cleanup back already dropped (only if the card has been reopened meanwhile).
-  const live = useRef(false);
-  const dropped = useRef(new WeakSet<Event>());
+  const closeRef = useRef(close);
+  // Whether this hook's own entry is still on the history stack.
+  const pushed = useRef(false);
+  const leaving = useRef<number | undefined>(undefined);
   useEffect(() => {
-    live.current = open;
+    closeRef.current = close;
+  });
+  useEffect(() => {
     if (!open) return undefined;
-    const state: unknown = history.state;
-    if (!isRecord(state) || state[KEY] !== token) {
-      history.pushState({ ...(isRecord(state) ? state : {}), [KEY]: token }, "");
-    }
-    const droppedEvents = dropped.current;
-    const onPop = (event: PopStateEvent) => {
-      if (droppedEvents.has(event)) {
-        droppedEvents.delete(event);
-        return;
-      }
-      close();
+    // Opened again before the entry went back (also a strict-mode rerun): the entry still serves.
+    window.clearTimeout(leaving.current);
+    if (!pushed.current) history.pushState({ ...history.state, layerOpen: true }, "");
+    pushed.current = true;
+    const onPop = () => {
+      if (!pushed.current) return;
+      pushed.current = false;
+      closeRef.current();
     };
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
-      live.current = false;
-      const now: unknown = history.state;
-      if (isRecord(now) && now[KEY] === token) {
-        const drop = (event: PopStateEvent) => {
-          endDrop(event, droppedEvents, live, token);
-        };
-        window.addEventListener("popstate", drop, { once: true });
+      leaving.current = window.setTimeout(() => {
+        if (!pushed.current) return;
+        pushed.current = false;
         history.back();
-      }
+      });
     };
-  }, [open, token, close]);
+  }, [open]);
 };

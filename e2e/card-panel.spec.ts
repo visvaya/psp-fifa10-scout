@@ -30,7 +30,7 @@ const openBrozek = (region: Locator) =>
 
 /** Filters the wide table by the surname and returns the player's row button. */
 const searchRow = async (page: Page, name: string, search: string) => {
-  await page.getByRole("searchbox", { name: "Nazwisko" }).fill(search);
+  await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill(search);
   return page.getByRole("button", { name });
 };
 
@@ -64,19 +64,21 @@ const expectCardInView = async (
 /** The ids of the visible rows of the wide table, top to bottom. */
 const visibleRows = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
-    const list = document.querySelector(".table-scroll")?.getBoundingClientRect();
-    if (list === undefined) return [];
-    return [...document.querySelectorAll(".table-scroll tbody tr[aria-rowindex] button.who")]
+    const list = document.querySelector(".scroll")?.getBoundingClientRect();
+    const head = document.querySelector(".scroll thead th")?.getBoundingClientRect().bottom;
+    if (list === undefined || head === undefined) return [];
+    return [...document.querySelectorAll(".scroll tbody tr[aria-rowindex] button.who")]
       .filter((row) => {
         const box = row.getBoundingClientRect();
-        return box.top >= list.top && box.bottom <= list.bottom;
+        // Not the rows under the sticky head: a click would scroll them clear of it.
+        return box.top >= head && box.bottom <= list.bottom;
       })
       .map((row) => row.getAttribute("data-player-id") ?? "");
   });
 
 /** The row button of the wide table with this player id. */
 const rowButton = (page: Page, id: string) =>
-  page.locator(`.table-scroll tbody tr[aria-rowindex] button.who[data-player-id="${id}"]`);
+  page.locator(`.scroll tbody tr[aria-rowindex] button.who[data-player-id="${id}"]`);
 
 /** The length of the browser's history. */
 const historyLength = (page: Page): Promise<number> => page.evaluate(() => history.length);
@@ -84,7 +86,7 @@ const historyLength = (page: Page): Promise<number> => page.evaluate(() => histo
 /** Loads the database and scrolls the wide table down, returning it, its place and a visible row. */
 const scrolledTable = async (page: Page) => {
   await loadDatabase(page);
-  const list = page.locator(".table-scroll");
+  const list = page.locator(".scroll");
   const before = await visibleRows(page);
   await list.evaluate((element) => {
     element.scrollTo(0, 600);
@@ -142,7 +144,7 @@ test.describe("the card beside the other views", () => {
   // The same aside stands at the right of the notes, the wish list and the club views.
   test("stands at the right of the notes, wish list and club views too", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const card = playerCard(page, "Paweł Brożek");
     await card.getByRole("button", { name: "Dodaj notatkę" }).click();

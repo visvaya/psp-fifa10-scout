@@ -39,7 +39,7 @@ import { TEXT } from "./text.ts";
 import { FIELD_HELP } from "./text-help.ts";
 import { PORTRAIT_TEXT } from "./text-portraits.ts";
 import { useBackClose } from "./use-back-close.ts";
-import { useEscapeClose } from "./use-card-focus.ts";
+import { useEscapeClose } from "./panel-dismiss.ts";
 
 const CARD_TITLE_ID = "card-title";
 

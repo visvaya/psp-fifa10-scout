@@ -181,18 +181,35 @@ export const expectCount = async (page: Page, text: string) => {
   await expect(page.locator("p.count")).toHaveText(text);
 };
 
+/** The full filter panel, open in the card's place (wide) or as the screen above the tab bar (phone). */
+export const filterPanel = (page: Page) => page.locator(".filter-panel");
+
+/** Opens whichever filter panel button the current layout shows, and returns the panel. */
+export const openFilterPanel = async (page: Page) => {
+  if ((await filterPanel(page).count()) === 0) {
+    const phone = page.getByRole("button", { name: /^Filtry/u });
+    const opener =
+      (await phone.count()) > 0 ? phone : page.getByRole("button", { name: /^Więcej filtrów/u });
+    await opener.click();
+  }
+  const panel = filterPanel(page);
+  await expect(panel).toBeVisible();
+  return panel;
+};
+
 /** Opens the filter section of this exact title (a column or a field may share its words). */
 export const openSection = async (scope: Page | Locator, title: string) => {
-  await scope.locator("details.filter-section > summary").getByText(title, { exact: true }).click();
+  const panel = "goto" in scope ? await openFilterPanel(scope) : scope;
+  await panel.locator(".fold > details > summary").getByText(title, { exact: true }).click();
 };
 
 /** Opens every collapsed filter section. */
 export const expandSections = async (page: Page) => {
-  await page.locator("details.filter-section").evaluateAll((sections) => {
+  const panel = await openFilterPanel(page);
+  await panel.locator(".fold > details").evaluateAll((sections) => {
     for (const section of sections) section.setAttribute("open", "");
   });
-  const sections = await page.locator("details.filter-section").count();
-  await expect(page.locator(".filter-section-body")).toHaveCount(sections);
+  await expect(panel.locator(".fold-body:empty")).toHaveCount(0);
 };
 
 /** The synthetic game with its career save, on the list. */
@@ -383,11 +400,12 @@ export const openCardEnlarged = async (page: Page) => {
   return playerCard(page, "Lionel Messi");
 };
 
-/** Phone: shows the potential through the filter dialog. */
+/** Shows the potential through the filter panel (closing it on a phone, as before). */
 export const showPotential = async (page: Page) => {
-  const dialog = await openFilters(page);
-  await dialog.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-  await dialog.getByRole("button", { name: "Zamknij" }).click();
+  const open = await openFilterPanel(page);
+  await open.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+  if ((await page.getByRole("button", { name: /^Filtry/u }).count()) > 0)
+    await open.getByRole("button", { name: "Zamknij" }).click();
 };
 
 /**
@@ -412,7 +430,8 @@ export const cardValue = (card: Locator, label: string) => {
 
 /** "Resetuj" in the filter panel's bottom bar, then the same button again to confirm the question. */
 export const resetSettings = async (page: Page) => {
-  const bar = page.locator(".reset-filters");
+  await openFilterPanel(page);
+  const bar = page.locator(".dock");
   await bar.getByRole("button", { name: "Resetuj" }).click();
   await bar.getByRole("button", { name: "Resetuj" }).click();
 };

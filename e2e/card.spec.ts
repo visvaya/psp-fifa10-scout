@@ -9,6 +9,7 @@ import {
   loadCareer,
   loadDatabase,
   openCardSection,
+  openSection,
   PHONE,
   playerCard,
   test,
@@ -21,7 +22,7 @@ test.describe("player card", () => {
   // Every value one can filter by also shows on the card.
   test("shows the profile values the filters offer", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await expectCount(page, "1 zawodnik");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const card = playerCard(page, "Paweł Brożek");
@@ -44,7 +45,7 @@ test.describe("player card", () => {
     await expect(cardValue(card, "Reprezentant kraju")).toHaveText("nie");
     await expect(cardValue(card, "Cechy")).toHaveText("brak");
     await page.keyboard.press("Escape");
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("messi");
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
     const messi = playerCard(page, "Lionel Messi");
     await openCardSection(messi, "Profil i cechy");
@@ -55,7 +56,7 @@ test.describe("player card", () => {
   // clubs side by side.
   test("shows a loaned player's two clubs together and no contract", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("gracz numer 2");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("gracz numer 2");
     await page.getByRole("button", { name: /^Gracz Numer 2\b/u }).click();
     const card = playerCard(page, "Gracz Numer 2");
     // The club and the parent club stand in the card's header, one line each.
@@ -86,7 +87,7 @@ test.describe("player card in forced colours", () => {
   test("shows star values as text in forced colours", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await loadDatabase(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const card = playerCard(page, "Paweł Brożek");
     await expect(card.locator(".stars").first()).toBeHidden();
@@ -97,7 +98,7 @@ test.describe("player card in forced colours", () => {
 test("keeps the focus moved out of a closing card", async ({ page }) => {
   // Closing a card the keyboard has already left keeps the focus in the field the user moved it to.
   await loadDatabase(page);
-  const search = page.getByRole("searchbox", { name: "Nazwisko" });
+  const search = page.getByRole("searchbox", { name: "Szukaj zawodnika" });
   await search.fill("brozek");
   await page.getByRole("button", { name: "Paweł Brożek" }).click();
   const card = playerCard(page, "Paweł Brożek");
@@ -115,11 +116,11 @@ test.describe("club stars and prestige", () => {
   }) => {
     await loadDatabase(page);
     await expandSections(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const card = playerCard(page, "Paweł Brożek");
     await openCardSection(card, "Profil i cechy");
-    const profile = card.locator(".card-section").filter({ hasText: "Profil i cechy" });
+    const profile = card.locator(".fold").filter({ hasText: "Profil i cechy" });
     const terms = await profile.locator(".facts > div > dt").allInnerTexts();
     const rating = terms.findIndex((term) => term.startsWith("Siła klubu"));
     expect(terms.slice(rating + 1, rating + 4).map((term) => term.split("?")[0]?.trim())).toEqual([
@@ -138,13 +139,14 @@ test.describe("club stars and prestige", () => {
     await expect(cardValue(card, "Prestiż klubu")).toHaveText("6");
     await expectNoAxeViolations(page);
     await page.keyboard.press("Escape");
+    await openSection(page, "Klub");
     const stars = page.getByRole("group", { name: "Gwiazdki klubu", exact: true });
     await stars.getByLabel("od").fill("0,5");
     await expectCount(page, "1 zawodnik");
     // Jan Wolny has no club, so no stars to pass the filter.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("wolny");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("wolny");
     await expect(page.getByRole("button", { name: /^Jan Wolny/u })).toHaveCount(0);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await stars.getByLabel("od").fill("1");
     await expect(page.getByRole("button", { name: "Paweł Brożek" })).toHaveCount(0);
   });
@@ -182,7 +184,7 @@ test.describe("offer on the card", () => {
     await expect(card.getByText(/^Klub odmówi sprzedaży/u)).toBeHidden();
     await page.keyboard.press("Escape");
     // Łódzki KS has two centre-backs, one short of its league's minimum, and his contract runs on.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("numer 18");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("numer 18");
     await page.getByRole("button", { name: /^Gracz Numer 18/u }).click();
     const refused = playerCard(page, "Gracz Numer 18");
     await openCardSection(refused, "Warunki oferty");
@@ -194,7 +196,7 @@ test.describe("offer on the card", () => {
     await expect(cardValue(refused, "Na liście do wypożyczenia")).toHaveText("tak");
     await expect(cardValue(refused, "Na liście transferowej")).toHaveText("nie");
     await page.keyboard.press("Escape");
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const own = playerCard(page, "Paweł Brożek");
     await expect(own.getByText("Warunki oferty", { exact: true })).toBeHidden();

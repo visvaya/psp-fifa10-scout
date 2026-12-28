@@ -8,6 +8,7 @@ import {
   expect,
   expectCount,
   firstCellOf,
+  openFilterPanel,
   openView,
   pickGame,
   playerCard,
@@ -72,6 +73,7 @@ test.describe("club view", () => {
 
   test("shows the peak averages and names the chosen formation", async ({ page }) => {
     await loadClubCareer(page);
+    await openFilterPanel(page);
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
     await openView(page, "Mój klub");
     const club = viewRegion(page, "Mój klub");
@@ -139,6 +141,7 @@ test.describe("club view with the profile at its peak", () => {
     page,
   }) => {
     await loadClubCareer(page);
+    await openFilterPanel(page);
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
     const overall = await firstCellOf(page, "OVR");
     const before = await overall.textContent();

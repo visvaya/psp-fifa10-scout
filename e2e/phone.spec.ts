@@ -73,9 +73,8 @@ test.describe("phone", () => {
 
   test("filters in a full-screen dialog and opens a card", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
-    const dialog = page.getByRole("dialog", { name: "Filtry" });
-    await dialog.getByRole("checkbox", { name: "Napastnik" }).check();
+    const dialog = await openFilters(page);
+    await dialog.getByRole("button", { name: "Napastnik", exact: true }).click();
     // The reset button stays at the bottom of the long panel, in reach without scrolling.
     await expect(dialog.getByRole("button", { name: "Resetuj" })).toBeInViewport();
     await dialog.getByRole("button", { name: "Zamknij" }).click();
@@ -129,33 +128,33 @@ test.describe("phone list with filters", () => {
 
   test("folds the active filter chips into one line", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Filtry" }).click();
-    await page
-      .getByRole("dialog", { name: "Filtry" })
-      .getByRole("checkbox", { name: "Napastnik" })
-      .check();
-    await page.getByRole("button", { name: "Zamknij" }).click();
+    const dialog = await openFilters(page);
+    await dialog.getByRole("button", { name: "Napastnik", exact: true }).click();
+    await dialog.getByRole("button", { name: "Zamknij" }).click();
     const chip = page.getByRole("button", { name: /^Usuń filtr: /u });
     await expect(chip).toBeHidden();
     await page.getByText("Aktywne filtry (1)").click();
     await expect(chip).toBeVisible();
-    // With more chips the actions wrap below them, and "Cofnij" keeps the margin of the line above it
-    // (owner, 2026-11-05).
+    // With more chips the fold stays open and every chip stays on the screen.
     await page.getByRole("button", { name: /^Filtry/u }).click();
-    const dialog = page.getByRole("dialog", { name: "Filtry" });
-    await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill("a");
-    await dialog.getByRole("checkbox", { name: "Bramkarz" }).check();
+    await dialog.getByRole("group", { name: "Wiek", exact: true }).getByLabel("do").fill("25");
     await page.getByRole("button", { name: "Zamknij" }).click();
-    // The fold stays open.
     await expect(chip).toHaveCount(2);
     await expect(chip.first()).toBeVisible();
-    const [undo, summary] = await Promise.all([
-      page.locator(".chips-bar").getByRole("button", { name: "Cofnij" }).boundingBox(),
-      page.getByText("Aktywne filtry (2)").boundingBox(),
-    ]);
-    expect(undo?.y ?? 0).toBeGreaterThan((summary?.y ?? 0) + (summary?.height ?? 0));
-    expect(undo?.x).toBe(summary?.x);
-    expect(undo?.x ?? 0).toBeGreaterThanOrEqual(16);
+    await expect(chip.nth(1)).toBeVisible();
+    const boxes = await chip.evaluateAll((buttons) => {
+      const found = [];
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        found.push({ left: box.left, right: box.right, top: box.top });
+      }
+      return found;
+    });
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(16);
+      expect(box.right).toBeLessThanOrEqual(390);
+    }
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
   });
 
   test("keeps an attribute's field while its value is retyped after the dialog reopens", async ({

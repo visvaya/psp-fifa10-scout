@@ -11,6 +11,7 @@ import {
   loadCareer,
   loadDatabase,
   openColumns,
+  openFilterPanel,
   openSection,
   phoneSort,
   PHONE,
@@ -34,7 +35,9 @@ test.describe("wide table columns", () => {
     page,
   }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    const panel = await openFilterPanel(page);
+    await panel.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await panel.getByRole("button", { name: "Zamknij" }).click();
     await expect(page.locator("table.players thead th")).toHaveText([
       "Zawodnik",
       "Poz.",
@@ -114,11 +117,13 @@ test.describe("clear filters", () => {
     await loadDatabase(page);
     const reset = page.getByRole("button", { name: "Wyczyść filtry", exact: true });
     await expect(reset).toHaveCount(0);
-    await page.getByRole("checkbox", { name: "Bramkarz" }).check();
+    const panel = await openFilterPanel(page);
+    const goalkeeper = panel.getByRole("button", { name: "Bramkarz", exact: true });
+    await goalkeeper.click();
     await expectCount(page, "8 zawodników");
     await expect(reset).toBeVisible();
     await reset.click();
-    await expect(page.getByRole("checkbox", { name: "Bramkarz" })).not.toBeChecked();
+    await expect(goalkeeper).toHaveAttribute("aria-pressed", "false");
     await expectCount(page, "62 zawodników");
     await expect(reset).toHaveCount(0);
   });
@@ -258,10 +263,10 @@ test.describe("phone pinned head focus", () => {
     await loadCareer(page);
     const panel = await openColumns(page);
     await panel.getByRole("button", { name: "Przypnij: OVR", exact: true }).click();
-    await chooseColumn(page, "Poz.");
-    await chooseColumn(page, "Klub");
-    await chooseColumn(page, "Liga");
-    await chooseColumn(page, "Wiek");
+    for (const name of ["Poz.", "Klub", "Liga", "Wiek"]) {
+      // oxlint-disable-next-line no-await-in-loop -- one click after another
+      await chooseColumn(page, name);
+    }
     await page.getByRole("button", { name: "Kolumny", exact: true }).click();
     const header = page.locator(".player-rows-header");
     const pin = header.locator(".column-label.pinned");

@@ -5,8 +5,9 @@ import type { OfferContext } from "../logic/offer.ts";
 import type { Player } from "../logic/players.ts";
 import { CareerFacts } from "./card-career.tsx";
 import { ChoiceRatings } from "./card-folds.tsx";
-import { AttributeGroups, CardSection, ContractFacts, ProfileFacts } from "./card-sections.tsx";
+import { AttributeGroups, ContractFacts, ProfileFacts } from "./card-sections.tsx";
 import type { CardSectionId } from "./card-sections.tsx";
+import { FoldSection } from "./fold-section.tsx";
 import { OfferFacts } from "./offer-facts.tsx";
 import type { PositionNames } from "./position-name.tsx";
 import { FILTER_SECTION_LABELS, TEXT } from "./text.ts";
@@ -40,11 +41,11 @@ export const CardSections = (props: {
   const fold = foldsFor(props.openSections, props.onToggle);
   return (
     <div className="card-sections">
-      <CardSection id="contract" title={TEXT.card.contractSection} {...fold("contract")}>
+      <FoldSection id="contract" title={TEXT.card.contractSection} {...fold("contract")}>
         <ContractFacts player={player} currency={currency} />
-      </CardSection>
+      </FoldSection>
       {offer === null ? null : (
-        <CardSection
+        <FoldSection
           id="offer-title"
           title={OFFER_TEXT.title}
           help={HELP_TEXT.offer}
@@ -56,32 +57,32 @@ export const CardSections = (props: {
             context={offer.context}
             currency={offer.currency}
           />
-        </CardSection>
+        </FoldSection>
       )}
-      <CardSection id="attributes" title={FILTER_SECTION_LABELS.attributes} {...fold("attributes")}>
+      <FoldSection id="attributes" title={FILTER_SECTION_LABELS.attributes} {...fold("attributes")}>
         <AttributeGroups player={player} />
-      </CardSection>
+      </FoldSection>
       {props.career ? (
-        <CardSection
+        <FoldSection
           id="season"
           title={TEXT.card.career}
           help={HELP_TEXT.career}
           {...fold("season")}
         >
           <CareerFacts player={player} today={offerPlayer} showPotential={showPotential} />
-        </CardSection>
+        </FoldSection>
       ) : null}
-      <CardSection id="profile" title={TEXT.card.profile} {...fold("profile")}>
+      <FoldSection id="profile" title={TEXT.card.profile} {...fold("profile")}>
         <ProfileFacts player={player} showPotential={showPotential} />
-      </CardSection>
-      <CardSection id="positions" title={TEXT.card.overallByGroup} {...fold("positions")}>
+      </FoldSection>
+      <FoldSection id="positions" title={TEXT.card.overallByGroup} {...fold("positions")}>
         <ChoiceRatings
           key={player.id}
           player={player}
           names={names}
           showPotential={showPotential}
         />
-      </CardSection>
+      </FoldSection>
     </div>
   );
 };

@@ -8,6 +8,7 @@ import {
   expectStoredSearchCleared,
   loadCareer,
   loadDatabase,
+  openFilterPanel,
   PHONE,
   openStoredView,
   openView,
@@ -21,13 +22,14 @@ import {
 
 /** Finds the one player and opens his card. */
 const openBrozek = async (page: Page) => {
-  await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+  await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
   await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
   return playerCard(page, "Paweł Brożek");
 };
 
 /** Chooses an option of the list field. */
 const onList = async (page: Page, option: string) => {
+  await openFilterPanel(page);
   await page
     .getByRole("group", { name: "Na liście", exact: true })
     .getByRole("radio", { name: option })
@@ -48,7 +50,7 @@ test.describe("own watchlist", () => {
     // Not a reload before the write commits, which would restore the previous list.
     await expectStored(page, "watchlist", { schemaVersion: 2, value: [{}] });
     await page.keyboard.press("Escape");
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("");
     await expectStoredSearchCleared(page);
     await page.reload();
     await expectCount(page, "62 zawodników");
@@ -79,7 +81,7 @@ test.describe("own watchlist, focus and store", () => {
     const card = await openBrozek(page);
     await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("");
     await onList(page, "w narzędziu");
     await expectCount(page, "1 zawodnik");
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
@@ -102,7 +104,8 @@ test.describe("own watchlist, focus and store", () => {
     await page.reload();
     await expectCount(page, "62 zawodników");
     // The preferences are stored after the start; a write of the list would be stored before them.
-    await page.getByRole("checkbox", { name: "Bramkarz" }).check();
+    const panel = await openFilterPanel(page);
+    await panel.getByRole("button", { name: "Bramkarz", exact: true }).click();
     await expectStored(page, "preferences", {
       value: { filters: { lists: { positionGroup: ["goalkeeper"] } } },
     });
@@ -116,7 +119,7 @@ test.describe("own watchlist in the table", () => {
   // The name column makes room for the own list's star too, so the longest name is not cut off by it.
   test("keeps the longest name whole beside the own list's star", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("bardzo");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("bardzo");
     const name = page.getByRole("button", { name: /Bardzo-Długie/u });
     await name.click();
     await page.getByRole("button", { name: "Dodaj do listy" }).click();

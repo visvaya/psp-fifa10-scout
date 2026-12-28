@@ -8,6 +8,7 @@ import {
   expectNoHorizontalOverflow,
   loadCareer,
   openAllCardSections,
+  openFilterPanel,
   openFilters,
   openView,
   PHONE,
@@ -46,7 +47,7 @@ const expectOnScreen = async (page: Page, panel: Locator) => {
 
 /** Where a summary's name ends on screen, without its marker. */
 const nameEnd = async (summary: Locator) =>
-  summary.evaluate((element) => {
+  summary.locator("> span").evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
     return range.getBoundingClientRect().right;
@@ -124,7 +125,8 @@ const expectHelpsOnTheirLines = async (scope: Locator) => {
 /** In the filters with the panel's switches (a career, the potential shown) and on the card. */
 const expectWideHelpsOnTheirLines = async (page: Page) => {
   await loadCareer(page);
-  await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+  const panel = await openFilterPanel(page);
+  await panel.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
   await expandSections(page);
   await expectHelpsOnTheirLines(page.locator(".filter-form"));
   await page.getByRole("button", { name: /^Lionel Messi/u }).click();
@@ -156,6 +158,7 @@ test.describe("field explanations, wide", () => {
 
   test("open by keyboard, close by Escape back on the button, one at a time", async ({ page }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     const button = page.getByRole("button", { name: "Wyjaśnienie: Pozycje", exact: true });
     await expect(button).toHaveAttribute("aria-expanded", "false");
     const panel = await panelOf(page, button);
@@ -186,8 +189,13 @@ test.describe("field explanations, wide", () => {
 
   test("puts a section's explanation on its summary's line", async ({ page }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     await expectSectionHelpOnSummary(page, page.locator("body"));
   });
+});
+
+test.describe("field explanations, wide: the match rating", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
 
   test("names KR the game's way and explains it as a rolling rating", async ({ page }) => {
     await loadCareer(page);

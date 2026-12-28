@@ -5,7 +5,7 @@ import { checkSetName } from "../logic/saved-filters.ts";
 import type { FilterSet, SetNameCheck } from "../logic/saved-filters.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import { ConfirmQuestion } from "./confirm-question.tsx";
-import { Section } from "./filter-fields.tsx";
+import { Section } from "./filter-section.tsx";
 import { FILTER_SETS_TEXT } from "./text-filter-sets.ts";
 
 /** A button named for its set as well, so the list's buttons tell apart for screen readers. */

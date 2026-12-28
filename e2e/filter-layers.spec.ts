@@ -1,0 +1,90 @@
+// How the small panels, the full filter panel and the card take turns: one Escape closes one of them,
+// one of the two large ones stands at a time, and the keyboard never lands under a full-screen panel.
+import {
+  test,
+  expect,
+  WIDE,
+  PHONE,
+  playerCard,
+  openFilterPanel,
+  filterPanel,
+  loadDatabase,
+  expectCount,
+} from "./support.ts";
+
+test.use(WIDE);
+
+test("Escape closes the small panel first, then the card or the filter panel", async ({ page }) => {
+  await loadDatabase(page);
+  const age = page.locator(".filter-row").getByRole("button", { name: /^Wiek/u });
+  await page.locator("tbody button.who").first().click();
+  for (const layer of [playerCard(page), filterPanel(page)]) {
+    /* oxlint-disable no-await-in-loop -- the second layer replaces the first */
+    await expect(layer).toBeVisible();
+    await age.click();
+    await expect(age).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(age).toHaveAttribute("aria-expanded", "false");
+    await expect(age).toBeFocused();
+    await expect(layer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(layer).toHaveCount(0);
+    await openFilterPanel(page);
+    /* oxlint-enable no-await-in-loop */
+  }
+});
+
+test("a small panel closes when Tab leaves it", async ({ page }) => {
+  await loadDatabase(page);
+  const age = page.locator(".filter-row").getByRole("button", { name: /^Wiek/u });
+  await age.click();
+  await page.locator(".pop").getByLabel("do", { exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(age).toHaveAttribute("aria-expanded", "false");
+  await expect(age).not.toBeFocused();
+});
+
+test("a field left by a press outside its panel still settles its value", async ({ page }) => {
+  await loadDatabase(page);
+  const row = page.locator(".filter-row");
+  await row.getByRole("button", { name: "Wiek" }).click();
+  // No player is this young: the field takes the lowest age there is.
+  await page.locator(".pop").getByLabel("do", { exact: true }).fill("1");
+  await page.locator("p.count").click();
+  await expect(row.getByRole("button", { name: /^Wiek do 1\d/u })).toBeVisible();
+});
+
+test("the panel takes the keyboard and gives it back to its button", async ({ page }) => {
+  await loadDatabase(page);
+  const opener = page.getByRole("button", { name: /^Więcej filtrów/u });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await expect(filterPanel(page).getByRole("button", { name: "Zamknij" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});
+
+test("the position button says when the chosen positions are left out", async ({ page }) => {
+  await loadDatabase(page);
+  const panel = await openFilterPanel(page);
+  await panel.getByRole("button", { name: "Bramkarz", exact: true }).click();
+  const position = page.locator(".filter-row").getByRole("button", { name: /^Pozycja/u });
+  await expect(position).toHaveText(/^Pozycja: \S+$/u);
+  await panel.getByRole("checkbox", { name: "Wszystkie oprócz zaznaczonych" }).first().check();
+  await expect(position).toHaveText(/^Pozycja: oprócz \S+$/u);
+});
+
+test("narrowing the window keeps the open sections of the panel", async ({ page }) => {
+  await loadDatabase(page);
+  const panel = await openFilterPanel(page);
+  await panel.locator("summary").getByText("Sylwetka", { exact: true }).click();
+  const section = panel.locator(".fold > details").filter({ hasText: "Sylwetka" });
+  await expect(section).toHaveAttribute("open", "");
+  await page.setViewportSize(PHONE.viewport);
+  await expect(panel).toHaveAttribute("aria-modal", "true");
+  await expect(section).toHaveAttribute("open", "");
+  // One history entry: the browser's back closes the panel and stays on the page.
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expectCount(page, "62 zawodników");
+});

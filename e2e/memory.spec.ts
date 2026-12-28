@@ -52,7 +52,7 @@ const runCycle = async (page: Page) => {
   await pickInPage(page, "game-file", [SYNTHETIC_DB_PATH]);
   await pickInPage(page, "save-file", SYNTHETIC_SAVE_PATHS);
   await page.getByRole("button", { name: "Pokaż zawodników (62)" }).click();
-  const search = page.getByRole("searchbox", { name: "Nazwisko" });
+  const search = page.getByRole("searchbox", { name: "Szukaj zawodnika" });
   await search.fill("messi");
   await page.getByRole("button", { name: "Lionel Messi" }).click();
   const card = playerCard(page, "Lionel Messi");
@@ -60,11 +60,15 @@ const runCycle = async (page: Page) => {
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   await search.fill("");
-  const goalkeepers = page.getByRole("checkbox", { name: "Bramkarz" });
-  await goalkeepers.check();
+  await page.getByRole("button", { name: /^Pozycja/u }).click();
+  const goalkeepers = page
+    .getByRole("group", { name: "Pozycje" })
+    .getByRole("button", { name: "Bramkarz", exact: true });
+  await goalkeepers.click();
   await expect(page.locator("p.count")).not.toHaveText("62 zawodników");
-  await goalkeepers.uncheck();
+  await goalkeepers.click();
   await expectCount(page, "62 zawodników");
+  await page.keyboard.press("Escape");
 };
 
 /** The cycles one after another: each starts from the screen the previous one left. */

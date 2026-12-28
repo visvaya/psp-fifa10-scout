@@ -12,8 +12,10 @@
   --color-row-open: #e9eeea;
   /* A set filter and the current tab. */
   --color-selected: #dcebe0;
-  /* Quiet buttons and the switch background. */
+  /* Quiet buttons and the filter sections behind the table. */
   --color-soft: #e2ebe4;
+  /* Outlines of number and text fields. */
+  --color-field-line: #7b8a80;
   /* Behind a portrait only: the game's dark navy, on which its pale silhouette reads (owner, 2026-11-14). */
   --color-portrait-bg: #1c2a4c;
   --color-bar: #125c36;
@@ -76,15 +78,13 @@
   /* The "?" and the eye beside a field's name: 34 px wide (WCAG 2.5.8 asks for 24), so the eye sits close to the "?". */
   --touch-target-narrow: 2.125rem;
   --topbar-height: 3.5rem;
-  --filter-panel-width: 18rem;
+  --filter-panel-width: 25rem;
   --rating-width: 2.25rem;
   /* The game's crests and logos before a name; its flags are as wide, at 3:2 (game-image.tsx). */
   --game-image-size: 1.25em;
   /* A face before a name in the table: 44 by 39, as the design's table asks. */
   --portrait-slot-width: 2.75rem;
   --kit-size: 2.25rem;
-  /* A filter section's marker; the unseen copy that places the section's "?" takes the same width. */
-  --section-marker-width: 1.25em;
   --skeleton-pulse-duration: 1.2s;
   --skeleton-dim-opacity: 0.4;
 }
@@ -603,6 +603,75 @@ input[inputmode="numeric"] {
   overscroll-behavior: contain;
 }
 
+/* Folded sections: a summary with a chevron and an optional "?" after its name. */
+.fold {
+  position: relative;
+  border-bottom: 1px solid var(--color-line-row);
+}
+
+.fold:last-child {
+  border-bottom: 0;
+}
+
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold summary > :first-child {
+  margin-inline-end: auto;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-arrow {
+  flex: none;
+}
+
+.fold details[open] .fold-arrow {
+  transform: rotate(180deg);
+}
+
+.fold-body {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+
+.fold-body > .facts {
+  margin-bottom: var(--space-1);
+}
+
+.fold-help {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.fold-spacer::before {
+  content: attr(data-title);
+  content: attr(data-title) / "";
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.fold-help :is(.field-help, .field-help-panel) {
+  pointer-events: auto;
+}
+
 /* While a dialog is open nothing behind it scrolls or bounces: the page, the list and the filter panel
    (iOS Safari otherwise moves them under the backdrop). */
 :root:has(.dialog[open]),
@@ -613,17 +682,6 @@ input[inputmode="numeric"] {
 
 .dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
-}
-
-.dialog.sheet {
-  width: 100%;
-  max-width: 100%;
-  /* Clear of the side cut-outs in landscape. */
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-  height: 100dvh;
-  max-height: 100dvh;
-  margin: 0;
-  border-radius: 0;
 }
 
 .dialog-header {
@@ -639,21 +697,6 @@ input[inputmode="numeric"] {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-line);
   background: var(--color-surface);
-}
-
-/* A full-screen dialog keeps clear of the status bar and the home indicator. */
-.dialog.sheet .dialog-header {
-  padding-top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
-}
-
-.dialog.sheet .dialog-body {
-  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-}
-
-/* The filter panel's bottom bar keeps clear of the home indicator itself; the body adds no second gap,
-   or the panel would scroll on past the bar. */
-.dialog.sheet .dialog-body:has(.reset-filters) {
-  padding-bottom: var(--space-4);
 }
 
 /* The title keeps "Zamknij" beside it while both fit; on a narrow screen with enlarged text the button

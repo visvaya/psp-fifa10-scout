@@ -342,6 +342,16 @@ const sortChanged = (
   return { ...state, sort: { key, direction: action.direction ?? nextDirection(state.sort, key) } };
 };
 
+/** The filters after a change, without what a game loaded without a save cannot apply. */
+const filtersChanged = (state: ScoutState, filters: FilterChange): ScoutState => {
+  const merged = compactFilters({ ...state.filters, ...filters });
+  const usable =
+    state.players !== null && state.myTeamId === null
+      ? withoutCareer({ filters: merged, sort: state.sort }).filters
+      : merged;
+  return { ...state, ...consistent({ ...state, filters: usable }) };
+};
+
 const changes = (
   state: ScoutState,
   action: Exclude<
@@ -368,13 +378,7 @@ const changes = (
     case "view-changed":
       return { ...state, view: settledView(action.view, state), openPlayerId: null };
     case "filters-changed":
-      return {
-        ...state,
-        ...consistent({
-          ...state,
-          filters: compactFilters({ ...state.filters, ...action.filters }),
-        }),
-      };
+      return filtersChanged(state, action.filters);
     case "filter-removed":
       return {
         ...state,

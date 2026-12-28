@@ -1,7 +1,7 @@
 // The filter controls: a collapsible section, a range, a multiple choice (searchable when long) and a
 // yes / no / any choice. Each takes its value and reports a new one; the form maps them to filters.
 import { useId, useLayoutEffect, useReducer, useRef, useState } from "react";
-import type { JSX, ReactNode } from "react";
+import type { JSX } from "react";
 import { boundedValue } from "../logic/field-bounds.ts";
 import type { FieldBounds } from "../logic/field-bounds.ts";
 import { bounded } from "../logic/filter-players.ts";
@@ -12,6 +12,7 @@ import { FieldHelp, OptionalHelp } from "./field-help.tsx";
 import type { ColumnToggle } from "./column-eye.tsx";
 import { caretAfterDigits, editGrouped } from "./grouped-number.ts";
 import { decimalText } from "./decimal-text.ts";
+import { Segmented } from "./segmented.tsx";
 import { decimalSeparator, formatNumber, TEXT } from "./text.ts";
 
 /**
@@ -19,7 +20,7 @@ import { decimalSeparator, formatNumber, TEXT } from "./text.ts";
  * filters (owner, 2026-11-05). The group takes its name from the name alone (labelId), so the buttons do
  * not join it.
  */
-const FieldLegend = (props: {
+const LegendContent = (props: {
   labelId: string;
   label: string;
   help: string | undefined;
@@ -27,7 +28,7 @@ const FieldLegend = (props: {
   column: ColumnToggle | undefined;
   onClear: () => void;
 }) => (
-  <legend className="field-legend">
+  <>
     <span id={props.labelId}>{props.label}</span>
     <OptionalHelp label={props.label} help={props.help} />
     <ColumnEye label={props.label} column={props.column} />
@@ -40,8 +41,10 @@ const FieldLegend = (props: {
           // The button goes with the filter: keep the keyboard in the field, on its search box or its
           // first value, which stay (a chosen value outside the search would go with the clear).
           event.currentTarget
-            .closest("fieldset")
-            ?.querySelector<HTMLInputElement>("input[type='search'], .choices input, .range input")
+            .closest("fieldset, [role='group']")
+            ?.querySelector<HTMLInputElement>(
+              "input[type='search'], .chips button, .range-bounds input",
+            )
             ?.focus();
           props.onClear();
         }}
@@ -49,6 +52,19 @@ const FieldLegend = (props: {
         {TEXT.clearField}
       </button>
     ) : null}
+  </>
+);
+
+const FieldLegend = (props: {
+  labelId: string;
+  label: string;
+  help: string | undefined;
+  filtering: boolean;
+  column: ColumnToggle | undefined;
+  onClear: () => void;
+}) => (
+  <legend className="field-legend">
+    <LegendContent {...props} />
   </legend>
 );
 
@@ -59,49 +75,14 @@ export const numberOrUndefined = (text: string): number | undefined =>
   text.trim() === "" || Number.isNaN(Number(text)) ? undefined : Number(text);
 
 /**
- * A details element whose content renders only while open, so closed sections cost nothing. A section's
- * explanation opens from a "?" laid over the summary's line, after its name: a summary cannot hold a
- * button, and a closed details element hides all but its summary.
- */
-export const Section = (props: {
-  title: string;
-  initiallyOpen?: boolean;
-  help?: string;
-  children: ReactNode;
-}): JSX.Element => {
-  const [open, setOpen] = useState(props.initiallyOpen === true);
-  const details = (
-    <details
-      className="filter-section"
-      open={open}
-      onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-      }}
-    >
-      <summary>{props.title}</summary>
-      {open ? <div className="filter-section-body">{props.children}</div> : null}
-    </details>
-  );
-  return props.help === undefined ? (
-    details
-  ) : (
-    <div className="filter-section-with-help">
-      {/* An unseen copy of the marker and name (CSS content, so no second text) puts the "?" after it. */}
-      <span className="section-help">
-        <span className="section-help-spacer" data-title={props.title} />
-        <FieldHelp label={props.title} text={props.help} />
-      </span>
-      {details}
-    </div>
-  );
-};
-
-/**
  * A whole number shown with its digits grouped ("1 000 000") while it is typed; the caret stays after the
  * same digit when the field regroups them.
  */
 const GroupedInput = (props: {
   value: number | undefined;
+  ariaLabel: string;
+  placeholder: string;
+  className: string;
   onChange: (value: number | undefined) => void;
 }) => {
   const input = useRef<HTMLInputElement>(null);
@@ -121,8 +102,11 @@ const GroupedInput = (props: {
   return (
     <input
       ref={input}
+      className={props.className}
       type="text"
       inputMode="numeric"
+      aria-label={props.ariaLabel}
+      placeholder={props.placeholder}
       value={text}
       onChange={(event) => {
         const { value, selectionStart } = event.currentTarget;
@@ -150,6 +134,9 @@ const decimalShown = (value: number | undefined): string =>
  */
 const DecimalInput = (props: {
   value: number | undefined;
+  ariaLabel: string;
+  placeholder: string;
+  className: string;
   onChange: (value: number | undefined) => void;
   onBlur: () => void;
 }) => {
@@ -171,8 +158,11 @@ const DecimalInput = (props: {
   return (
     <input
       ref={input}
+      className={props.className}
       type="text"
       inputMode="decimal"
+      aria-label={props.ariaLabel}
+      placeholder={props.placeholder}
       value={text}
       onBlur={props.onBlur}
       onChange={(event) => {
@@ -199,6 +189,9 @@ const BoundInput = (props: {
   allowNegative: boolean;
   bounds: FieldBounds | undefined;
   value: number | undefined;
+  ariaLabel: string;
+  placeholder: string;
+  className: string;
   onChange: (value: number | undefined) => void;
 }) => {
   const { bounds } = props;
@@ -206,15 +199,23 @@ const BoundInput = (props: {
     const moved = bounds === undefined ? props.value : boundedValue(bounds, props.value);
     if (moved !== props.value) props.onChange(moved);
   };
-  if (props.kind === "grouped")
-    return <GroupedInput value={props.value} onChange={props.onChange} />;
-  if (props.kind === "decimal")
-    return <DecimalInput value={props.value} onChange={props.onChange} onBlur={onBlur} />;
+  const shared = {
+    ariaLabel: props.ariaLabel,
+    placeholder: props.placeholder,
+    className: props.className,
+    value: props.value,
+    onChange: props.onChange,
+  };
+  if (props.kind === "grouped") return <GroupedInput {...shared} />;
+  if (props.kind === "decimal") return <DecimalInput {...shared} onBlur={onBlur} />;
   // A phone's numeric keypad has no minus sign; without the hint a number field opens the keyboard's digits
   // and symbols, minus included.
   return (
     <input
       type="number"
+      className={props.className}
+      aria-label={props.ariaLabel}
+      placeholder={props.placeholder}
       inputMode={props.allowNegative ? undefined : "numeric"}
       min={bounds?.min ?? (props.allowNegative ? undefined : 0)}
       max={bounds?.max}
@@ -248,31 +249,34 @@ export const RangeField = (props: {
   const grouped = props.grouped === true;
   const labelId = useId();
   return (
-    <fieldset className="field" aria-labelledby={labelId}>
-      <FieldLegend
-        labelId={labelId}
-        label={props.label}
-        help={props.help}
-        filtering={bounded(range)}
-        column={props.column}
-        onClear={() => {
-          props.onChange({});
-        }}
-      />
-      <div className={grouped ? "range grouped" : "range"}>
+    <fieldset className={grouped ? "range-field grouped" : "range-field"} aria-labelledby={labelId}>
+      <div className="field-legend">
+        <LegendContent
+          labelId={labelId}
+          label={props.label}
+          help={props.help}
+          filtering={bounded(range)}
+          column={props.column}
+          onClear={() => {
+            props.onChange({});
+          }}
+        />
+      </div>
+      <div className="range-bounds">
         {(["min", "max"] as const).map((bound) => (
-          <label key={bound} className="range-input">
-            <span>{TEXT[bound]}</span>
-            <BoundInput
-              kind={grouped ? "grouped" : props.decimal === true ? "decimal" : "whole"}
-              allowNegative={props.allowNegative === true}
-              bounds={props.bounds}
-              value={range[bound]}
-              onChange={(value) => {
-                props.onChange({ ...range, [bound]: value });
-              }}
-            />
-          </label>
+          <BoundInput
+            key={bound}
+            kind={grouped ? "grouped" : props.decimal === true ? "decimal" : "whole"}
+            allowNegative={props.allowNegative === true}
+            bounds={props.bounds}
+            value={range[bound]}
+            ariaLabel={TEXT[bound]}
+            placeholder={TEXT[bound]}
+            className={range[bound] === undefined ? "range-input" : "range-input on"}
+            onChange={(value) => {
+              props.onChange({ ...range, [bound]: value });
+            }}
+          />
         ))}
       </div>
     </fieldset>
@@ -324,31 +328,35 @@ const ExcludeToggle = (props: { excluded: boolean; onChange: (excluded: boolean)
   </label>
 );
 
-/** The checkboxes of a choice field, a scrolling box when the list is long. */
+/** The pressed chips of a choice field, a scrolling box when the list is long. */
 const ChoiceList = <T extends string | number>(props: {
   shown: readonly Choice<T>[];
   chosen: readonly T[];
   long: boolean;
   onChange: (chosen: readonly T[]) => void;
 }) => (
-  <div className={props.long ? "choices long" : "choices"}>
-    {props.shown.map((choice) => (
-      <label key={choice.value} className="check">
-        <input
-          type="checkbox"
-          checked={props.chosen.includes(choice.value)}
-          onChange={(event) => {
+  <div className={props.long ? "chips long" : "chips"}>
+    {props.shown.map((choice) => {
+      const on = props.chosen.includes(choice.value);
+      return (
+        <button
+          key={choice.value}
+          type="button"
+          className="chip"
+          aria-pressed={on}
+          onClick={() => {
             props.onChange(
-              event.currentTarget.checked
-                ? [...props.chosen, choice.value]
-                : props.chosen.filter((value) => value !== choice.value),
+              on
+                ? props.chosen.filter((value) => value !== choice.value)
+                : [...props.chosen, choice.value],
             );
           }}
-        />
-        {choice.label}
-        {choice.mark}
-      </label>
-    ))}
+        >
+          {choice.label}
+          {choice.mark}
+        </button>
+      );
+    })}
   </div>
 );
 
@@ -405,7 +413,7 @@ export const ChoiceField = <T extends string | number>(props: {
   );
 };
 
-/** A yes / no / any choice; its name in a label of its own, so the "?" after it stays outside it. */
+/** A yes / no / any choice as a segmented switch; its name in a label of its own, so the "?" stays outside it. */
 export const FlagField = (props: {
   label: string;
   help: string | undefined;
@@ -415,25 +423,23 @@ export const FlagField = (props: {
   column?: ColumnToggle | undefined;
 }): JSX.Element => {
   const id = useId();
+  const value = props.wanted === undefined ? "any" : props.wanted ? "yes" : "no";
   return (
-    <div className="field">
+    <div className="tri">
       <div className="field-legend">
-        <label htmlFor={id}>{props.label}</label>
+        <span id={id}>{props.label}</span>
         <OptionalHelp label={props.label} help={props.help} />
         <ColumnEye label={props.label} column={props.column} />
       </div>
-      <select
-        id={id}
-        value={props.wanted === undefined ? "" : props.wanted ? "yes" : "no"}
-        onChange={(event) => {
-          const { value } = event.currentTarget;
-          props.onChange(value === "" ? undefined : value === "yes");
+      <Segmented
+        label={props.label}
+        options={["any", "yes", "no"] as const}
+        labels={TEXT.flagValues}
+        value={value}
+        onChange={(next) => {
+          props.onChange(next === "any" ? undefined : next === "yes");
         }}
-      >
-        <option value="">{TEXT.flagValues.any}</option>
-        <option value="yes">{TEXT.flagValues.yes}</option>
-        <option value="no">{TEXT.flagValues.no}</option>
-      </select>
+      />
     </div>
   );
 };

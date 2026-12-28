@@ -1,6 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import type { Dispatch, JSX } from "react";
-import { pickerColumns, PHONE_SORTS } from "../logic/column-picker.ts";
+import { useCallback, useDeferredValue, useMemo, useRef } from "react";
+import type { Dispatch, JSX, RefObject } from "react";
 import { effectiveColumns, tableColumns } from "../logic/columns.ts";
 import type { KeyContext } from "../logic/columns.ts";
 import {
@@ -13,95 +12,29 @@ import {
 } from "../logic/filter-players.ts";
 import { phoneColumns } from "../logic/phone-columns.ts";
 import type { Player } from "../logic/players.ts";
+import { pickerColumns } from "../logic/column-picker.ts";
 import { effectiveFilters } from "../logic/effective-filters.ts";
 import { shownCurrency } from "../logic/currency.ts";
-import { activeFilters } from "../logic/filter-changes.ts";
-import type { ScoutAction, ScoutFilters, ScoutSort, ScoutState } from "../logic/scout-state.ts";
+import type { FilterId, ScoutAction, ScoutSort, ScoutState } from "../logic/scout-state.ts";
 import { sortPlayers } from "../logic/sort-players.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { watchedIds } from "../logic/watchlist.ts";
 import type { WatchEntry } from "../logic/watchlist.ts";
-import { ColumnPicker } from "./column-picker.tsx";
 import { FilterChips } from "./filter-chips.tsx";
+import { ListBars, NoMatches } from "./list-bars.tsx";
 import { TIE_RULES } from "../logic/best-peak.ts";
 import { FilterForm } from "./filter-form.tsx";
-import { FilterSets } from "./filter-sets.tsx";
-import { DialogButton } from "./modal-dialog.tsx";
+import { FilterPanel } from "./filter-panel.tsx";
+import { quickFilterIds } from "./filter-quick.tsx";
 import { useListScrollPlace } from "./list-scroll.ts";
 import type { ListScroll } from "./list-scroll.ts";
 import { columnLabel, PlayerTable, RESULTS_TITLE_ID } from "./player-list.tsx";
 import { PlayerCards } from "./player-rows.tsx";
 import { ratingAbbreviation } from "./position-name.tsx";
 import { NAV_TEXT } from "./text-navigation.ts";
-import { COLUMN_TEXT } from "./text-columns.ts";
-import { TEXT } from "./text.ts";
 import { useFontLoads } from "./use-font-loads.ts";
 
-/** Wait before announcing a count, so typing in the search does not speak at every key. */
-const ANNOUNCE_DELAY_MS = 600;
-
 const NO_PINS: readonly SortKey[] = [];
-
-const ResultCount = ({ count }: { count: number }) => {
-  const [announced, setAnnounced] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setAnnounced(TEXT.resultCount(count));
-    }, ANNOUNCE_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [count]);
-  return (
-    <>
-      <p className="count" aria-hidden="true">
-        {TEXT.resultCount(count)}
-      </p>
-      <output className="visually-hidden">{announced}</output>
-    </>
-  );
-};
-
-/** Phone: the orders no column head offers; it reads "Sortuj" while a column sorts. */
-const PhoneSort = ({ sort, dispatch }: { sort: ScoutSort; dispatch: Dispatch<ScoutAction> }) => (
-  <select
-    aria-label={COLUMN_TEXT.sort}
-    value={
-      PHONE_SORTS.find(({ key, direction }) => key === sort.key && direction === sort.direction)
-        ?.id ?? ""
-    }
-    onChange={(event) => {
-      const choice = PHONE_SORTS.find(({ id }) => id === event.currentTarget.value);
-      if (choice !== undefined)
-        dispatch({ type: "sort-changed", key: choice.key, direction: choice.direction });
-    }}
-  >
-    <option value="" disabled hidden>
-      {COLUMN_TEXT.sort}
-    </option>
-    {PHONE_SORTS.map(({ id }) => (
-      <option key={id} value={id}>
-        {COLUMN_TEXT.phoneSorts[id]}
-      </option>
-    ))}
-  </select>
-);
-
-const NoMatches = ({ dispatch }: { dispatch: Dispatch<ScoutAction> }) => (
-  <div className="empty">
-    <p>{TEXT.noMatches}</p>
-    <button
-      type="button"
-      className="button primary"
-      onClick={() => {
-        dispatch({ type: "filters-reset" });
-      }}
-    >
-      {TEXT.resetFilters}
-    </button>
-  </div>
-);
-
 const NO_ENTRIES: readonly WatchEntry[] = [];
 
 /** The ids on the watchlist, a new set only when the list changes. */
@@ -196,20 +129,6 @@ const useColumns = (state: ScoutState, players: readonly Player[], wide: boolean
   ]);
 };
 
-/** On a phone: the filter form in a dialog; the other views are in the tab bar. */
-const PhoneButton = (props: { state: ScoutState; form: JSX.Element }) => (
-  <DialogButton
-    label={TEXT.filtersWithCount(activeFilters(props.state.filters).length)}
-    title={TEXT.filters}
-    className="sheet"
-    buttonClassName="button primary"
-  >
-    {props.form}
-  </DialogButton>
-);
-
-const hasFilters = (filters: ScoutFilters): boolean => activeFilters(filters).length > 0;
-
 interface ListViewProps {
   readonly state: ScoutState;
   readonly players: readonly Player[];
@@ -219,6 +138,8 @@ interface ListViewProps {
   readonly positionName: (code: number) => string;
   readonly wide: boolean;
   readonly scroll: ListScroll;
+  readonly filtersOpen: boolean;
+  readonly onFiltersOpen: (open: boolean) => void;
   readonly dispatch: Dispatch<ScoutAction>;
 }
 
@@ -239,51 +160,11 @@ const useResultsView = (props: {
   return { shownColumns, ratingCode, ratingName, List, fontLoads };
 };
 
-/** Above the table: the count, "Wyczyść filtry" while a filter is set, the phone's filters and sort, "Kolumny". */
-const ResultsBar = (props: {
-  readonly state: ScoutState;
-  readonly wide: boolean;
-  readonly form: JSX.Element;
-  readonly sort: ScoutSort;
-  readonly columns: readonly SortKey[];
-  readonly automatic: readonly SortKey[];
-  readonly picker: readonly SortKey[];
-  readonly label: (column: SortKey) => string;
-  readonly count: number;
-  readonly dispatch: Dispatch<ScoutAction>;
-}): JSX.Element => {
-  const { state, wide, form, sort, columns, automatic, picker, label, count, dispatch } = props;
-  return (
-    <div className="results-bar">
-      <ResultCount count={count} />
-      {hasFilters(state.filters) ? (
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            dispatch({ type: "filters-reset" });
-          }}
-        >
-          {TEXT.resetFilters}
-        </button>
-      ) : null}
-      {wide ? null : <PhoneButton state={state} form={form} />}
-      {wide ? null : <PhoneSort sort={sort} dispatch={dispatch} />}
-      <ColumnPicker
-        keys={picker}
-        shown={columns}
-        automatic={automatic}
-        pinned={state.pinnedColumns ?? NO_PINS}
-        label={label}
-        wide={wide}
-        dispatch={dispatch}
-      />
-    </div>
-  );
-};
-
 interface ListResultsProps extends ListViewProps {
-  readonly form: JSX.Element;
+  readonly opener: RefObject<HTMLButtonElement | null>;
+  readonly visible: readonly Player[];
+  readonly sort: ScoutSort;
+  readonly atBest: boolean;
   readonly columns: readonly SortKey[];
   readonly automatic: readonly SortKey[];
   readonly picker: readonly SortKey[];
@@ -291,8 +172,7 @@ interface ListResultsProps extends ListViewProps {
 
 /** The shown players and the list view for them: their columns, api and scroll place. */
 const useShownList = (props: ListResultsProps) => {
-  const { state, players, collator, positionName, wide, columns, scroll } = props;
-  const { visible, sort, atBest } = useVisiblePlayers(players, state, collator);
+  const { state, players, positionName, wide, columns, scroll, visible, sort, atBest } = props;
   const watched = useWatchedIds(state.watchlist);
   const { initialOffset, rememberScroll } = useListScrollPlace(scroll, visible);
   const { shownColumns, ratingCode, ratingName, List, fontLoads } = useResultsView({
@@ -327,33 +207,35 @@ const useShownList = (props: ListResultsProps) => {
   return { visible, sort, List, fontLoads, label, listProps };
 };
 
-/** The filtered and sorted list with its bar above; the filter form opens from it on phones. */
+/** The filtered and sorted list with its bar above; the filter panel opens from the rows above it. */
 const ListResults = (props: ListResultsProps): JSX.Element => {
-  const { state, players, positionName, wide, form, columns, automatic, picker, dispatch } = props;
-  const { visible, sort, List, fontLoads, label, listProps } = useShownList(props);
+  const { state, players, positionName, wide, dispatch } = props;
+  const { visible, List, fontLoads, label, listProps } = useShownList(props);
+  const hidden = useMemo(() => {
+    const ids = new Set<FilterId>(["text"]);
+    if (wide) {
+      for (const id of quickFilterIds(state.myTeamId, state.showPotential)) ids.add(id);
+    }
+    return ids;
+  }, [wide, state.myTeamId, state.showPotential]);
   return (
-    <section className="results" aria-labelledby={RESULTS_TITLE_ID}>
+    <section
+      className="results"
+      aria-labelledby={RESULTS_TITLE_ID}
+      inert={!wide && props.filtersOpen}
+    >
       <h2 id={RESULTS_TITLE_ID} className="visually-hidden view-heading" tabIndex={-1}>
         {NAV_TEXT.players}
       </h2>
-      <ResultsBar
-        state={state}
-        wide={wide}
-        form={form}
-        sort={sort}
-        columns={columns}
-        automatic={automatic}
-        picker={picker}
-        label={label}
-        count={visible.length}
-        dispatch={dispatch}
-      />
+      <ListBars {...props} count={visible.length} label={label} />
       <FilterChips
         filters={state.filters}
-        settings={state}
         players={players}
         positionName={positionName}
         folded={!wide}
+        hidden={hidden}
+        career={state.myTeamId !== null}
+        fallback={props.opener}
         dispatch={dispatch}
       />
       {visible.length === 0 ? (
@@ -366,38 +248,58 @@ const ListResults = (props: ListResultsProps): JSX.Element => {
 };
 
 export const ListView = (props: ListViewProps): JSX.Element => {
-  const { state, players, collator, positionName, wide, dispatch } = props;
+  const { state, players, collator, positionName, wide, filtersOpen, onFiltersOpen, dispatch } =
+    props;
   const { columns, automatic, picker } = useColumns(state, players, wide);
+  const { visible, sort, atBest } = useVisiblePlayers(players, state, collator);
+  const opener = useRef<HTMLButtonElement>(null);
   const form = (
-    <>
-      <FilterSets sets={state.filterSets ?? []} dispatch={dispatch} />
-      <FilterForm
-        players={players}
-        collator={collator}
-        positionName={positionName}
-        filters={state.filters}
-        myTeamId={state.myTeamId}
-        curves={state.curves}
-        showPotential={state.showPotential}
-        settings={state}
-        currency={shownCurrency(state)}
-        columns={columns}
-        automaticColumns={automatic}
-        tieOrder={state.tieOrder ?? TIE_RULES}
-        signing={state}
-        dispatch={dispatch}
-      />
-    </>
+    <FilterForm
+      players={players}
+      collator={collator}
+      positionName={positionName}
+      filters={state.filters}
+      myTeamId={state.myTeamId}
+      curves={state.curves}
+      showPotential={state.showPotential}
+      settings={state}
+      currency={shownCurrency(state)}
+      columns={columns}
+      automaticColumns={automatic}
+      tieOrder={state.tieOrder ?? TIE_RULES}
+      signing={state}
+      sets={state.filterSets ?? []}
+      dispatch={dispatch}
+    />
+  );
+  const closeFilters = useCallback(() => {
+    onFiltersOpen(false);
+  }, [onFiltersOpen]);
+  const panel = (
+    <FilterPanel
+      wide={wide}
+      count={visible.length}
+      settings={state}
+      dispatch={dispatch}
+      form={form}
+      onClose={closeFilters}
+      opener={opener}
+    />
   );
   return (
     <div className={wide ? "list-layout wide" : "list-layout"}>
-      {wide ? (
-        <aside className="filter-panel" aria-labelledby="filters-title">
-          <h2 id="filters-title">{TEXT.filters}</h2>
-          {form}
-        </aside>
-      ) : null}
-      <ListResults {...props} form={form} columns={columns} automatic={automatic} picker={picker} />
+      <ListResults
+        {...props}
+        opener={opener}
+        visible={visible}
+        sort={sort}
+        atBest={atBest}
+        columns={columns}
+        automatic={automatic}
+        picker={picker}
+      />
+      {/* One wrapper in both layouts, so a change of the window keeps the panel's open sections. */}
+      {filtersOpen ? <div className={wide ? "filter-side" : "filter-layer"}>{panel}</div> : null}
     </div>
   );
 };

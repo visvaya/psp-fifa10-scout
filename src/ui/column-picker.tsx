@@ -1,10 +1,11 @@
 // The "Kolumny" panel above the table: a non-modal panel with a checkbox per column, and on a phone a
 // pin beside each column to keep it right after the name while the other columns scroll.
-import { useEffect, useId, useRef, useState } from "react";
-import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
+import { useCallback, useId, useRef, useState } from "react";
+import type { Dispatch, JSX } from "react";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { Icon } from "./icon.tsx";
+import { usePanelDismiss } from "./panel-dismiss.ts";
 import { COLUMN_TEXT } from "./text-columns.ts";
 
 /** The table-like icon of the "Kolumny" button, as the boards draw it. */
@@ -73,37 +74,6 @@ const ColumnOption = (props: {
   );
 };
 
-/** Closes the panel on a press outside or Escape, keeping the keyboard on its button. */
-const usePanelDismiss = (
-  open: boolean,
-  root: RefObject<HTMLDivElement | null>,
-  button: RefObject<HTMLButtonElement | null>,
-  setOpen: Dispatch<SetStateAction<boolean>>,
-): void => {
-  useEffect(() => {
-    if (!open) return undefined;
-    const outside = (event: PointerEvent) => {
-      if (
-        root.current !== null &&
-        event.target instanceof Node &&
-        !root.current.contains(event.target)
-      )
-        setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open, root, button, setOpen]);
-};
-
 interface ColumnPickerProps {
   /** Every column the panel offers, in the order of the picker. */
   readonly keys: readonly SortKey[];
@@ -124,13 +94,16 @@ export const ColumnPicker = (props: ColumnPickerProps): JSX.Element => {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  usePanelDismiss(open, root, button, setOpen);
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
+  usePanelDismiss(open, root, button, close);
   return (
     <div ref={root}>
       <button
         ref={button}
         type="button"
-        className="button columns-button"
+        className={open ? "pill on" : "pill"}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {

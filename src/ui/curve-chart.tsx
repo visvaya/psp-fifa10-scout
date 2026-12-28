@@ -1,8 +1,8 @@
 // The card's compact development chart, read by touch and keys, and its large version in a dialog.
 import { useCallback, useRef, useState } from "react";
 import type { CSSProperties, JSX, PointerEvent } from "react";
-import { readIndexAt, steppedReadIndex } from "../logic/curve-chart.ts";
 import type { CurveChart } from "../logic/curve-chart.ts";
+import { readIndexAt, steppedReadIndex } from "../logic/curve-chart.ts";
 import {
   ChartAxes,
   ChartLegend,

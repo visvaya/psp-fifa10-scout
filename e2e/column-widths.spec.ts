@@ -23,7 +23,7 @@ test.describe("table column widths", () => {
     await expect(prices.first()).toBeVisible();
     const cut = await prices.evaluateAll(cutTexts);
     expect(cut).toEqual([]);
-    const table = page.locator(".table-scroll");
+    const table = page.locator(".scroll");
     expect(await table.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
   });
 });

@@ -48,11 +48,11 @@ test.describe("development curves", () => {
   // between the actions and the folded sections, explained behind its "?".
   test("draws the curve beside each style and on the card", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await expandSections(page);
     const styles = page.getByRole("group", { name: "Styl rozwoju", exact: true });
-    await expect(styles.locator("label.check svg.sparkline").first()).toBeVisible();
-    await expect(styles.locator("label.check:not(:has(svg.sparkline))")).toHaveCount(0);
+    await expect(styles.locator(".chip svg.sparkline").first()).toBeVisible();
+    await expect(styles.locator(".chip:not(:has(svg.sparkline))")).toHaveCount(0);
     await page.locator("[data-player-id]").first().click();
     // The synthetic database has one flat curve, the game's fallback, so every curve peaks at 15.
     const card = playerCard(page);
@@ -86,8 +86,8 @@ test.describe("development chart", () => {
   // and the data in a table for screen readers.
   test("opens the large chart from the card and returns to it", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await showPotential(page);
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const card = playerCard(page, "Paweł Brożek");
     const age = await card.locator(".card-age").innerText();
@@ -129,7 +129,7 @@ test.describe("development chart", () => {
   // Owner, 2026-11-07: with a career the axis is his OVR, projected from this season's age to 45.
   test("draws his projected OVR with a career", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
     const card = playerCard(page, "Lionel Messi");
     await card.getByRole("button", { name: "Powiększ wykres: Lionel Messi" }).click();

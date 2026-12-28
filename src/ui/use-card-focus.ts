@@ -11,25 +11,6 @@ const cardOpener = (playerId: number): HTMLElement | null => {
   );
 };
 
-/** Escape closes the card, unless a dialog or an explanation above it is open. */
-export const useEscapeClose = (close: () => void): void => {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (
-        document.querySelector("dialog[open]") !== null ||
-        document.querySelector(":popover-open") !== null
-      )
-        return;
-      close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [close]);
-};
-
 export const useCardFocus = (openPlayerId: number | null, wide: boolean): void => {
   const keyboard = useRef(false);
   const previousOpen = useRef<number | null>(null);

@@ -23,7 +23,7 @@ const brozekButton = (page: Page) => page.getByRole("button", { name: /^Paweł B
 
 /** Finds the one player and opens his card. */
 const openBrozek = async (page: Page) => {
-  await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+  await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
   await brozekButton(page).click();
   return playerCard(page, "Paweł Brożek");
 };
@@ -190,7 +190,7 @@ test.describe("notes view, removing", () => {
   // Notes kept by the list before they had a record of their own move there, none lost.
   test("moves the notes of a stored list of the earlier version", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     const id = Number(await brozekButton(page).getAttribute("data-player-id"));
     const list = {
       schemaVersion: 1,

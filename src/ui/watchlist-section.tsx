@@ -28,7 +28,7 @@ export const CardActions = (props: {
           );
         }}
       >
-        <Icon name="star" size={18} />
+        <Icon name={props.watched ? "star" : "starline"} size={18} />
         {props.watched ? WATCHLIST_TEXT.listed : WATCHLIST_TEXT.add}
       </button>
       <FieldHelp label={WATCHLIST_TEXT.title} text={HELP_TEXT.watchlist} />

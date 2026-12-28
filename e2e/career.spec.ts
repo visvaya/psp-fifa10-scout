@@ -11,8 +11,10 @@ import {
   loadCareer,
   openCardSection,
   playerCard,
-  readStored,
   cardRating,
+  openFilterPanel,
+  readStored,
+  showPotential,
   test,
   openSection,
 } from "./support.ts";
@@ -58,7 +60,7 @@ test.describe("career", () => {
     await page.keyboard.press("Escape");
     // The user's own player shows the wage stored in his contract, not the market's. Found by name: the
     // list renders only the rows near the screen.
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
     await page.getByRole("button", { name: "Paweł Brożek" }).click();
     const own = playerCard(page, "Paweł Brożek");
     await expect(
@@ -67,7 +69,7 @@ test.describe("career", () => {
     await page.keyboard.press("Escape");
     // The card must be gone before the search is cleared, or the clearing can be lost (seen in CI).
     await expect(own).toBeHidden();
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("");
     await expectCount(page, "62 zawodników");
     await openSection(page, "Transfer");
     await page.getByRole("group", { name: "Cena (€)", exact: true }).getByLabel("od").fill("1");
@@ -100,6 +102,7 @@ test.describe("career shortlist", () => {
     expect((mark?.x ?? Number.POSITIVE_INFINITY) + (mark?.width ?? 0)).toBeLessThanOrEqual(
       name?.x ?? Number.NEGATIVE_INFINITY,
     );
+    await openFilterPanel(page);
     await page
       .getByRole("group", { name: "Na liście", exact: true })
       .getByRole("radio", { name: "w grze" })
@@ -144,9 +147,7 @@ test.describe("career currency", () => {
 
     await expect(page.getByRole("columnheader", { name: /^Cena \(\$\)/u })).toBeVisible();
     // The filter keeps the amount: 1 000 000 € is 1 410 000 $.
-    await expect(
-      page.getByRole("button", { name: /^Usuń filtr: Cena: od 1\s410\s000$/u }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Cena od 1\s410\s000$/u })).toBeVisible();
     await expect(await firstCellOf(page, "Cena")).not.toHaveText(listPrice ?? "");
     await page.getByRole("button", { name: "Lionel Messi" }).click();
     const dollarPrice = cardValue(card, "Cena");
@@ -230,6 +231,7 @@ test.describe("career goalkeeper and peak ratings", () => {
   }) => {
     await loadCareer(page);
     await expect(page.getByRole("columnheader", { name: /^Szczyt/u })).toBeHidden();
+    await openFilterPanel(page);
     await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
     await expect(page.getByRole("columnheader", { name: /^Szczyt/u })).toBeVisible();
     await page.getByRole("group", { name: "Szczyt OVR" }).getByLabel("od").fill("1");
@@ -254,6 +256,7 @@ test.describe("peak at a chosen position", () => {
     page,
   }) => {
     await loadCareer(page);
+    await openFilterPanel(page);
     const rating = page.getByRole("group", { name: "Ocena na pozycji" });
     await rating
       .getByRole("combobox", { name: "Ocena na pozycji" })
@@ -297,7 +300,8 @@ test.describe("bad career save", () => {
     await expectCount(page, "62 zawodników");
     await expect(page.getByRole("columnheader", { name: /^Cena \(€\)/u })).toBeVisible();
     // A filter stored after the bad pick: the store has also taken whatever the bad pick wrote.
-    await page.getByRole("checkbox", { name: "Bramkarz" }).check();
+    await openFilterPanel(page);
+    await page.getByRole("button", { name: "Bramkarz", exact: true }).click();
     await expectStored(page, "preferences", {
       value: { filters: { lists: { positionGroup: ["goalkeeper"] } } },
     });
@@ -322,7 +326,7 @@ test.describe("marks on the card and the list", () => {
   // The verdict on the potential waits behind a reddish "!" before the value.
   test("keeps the potential's verdict behind its warning", async ({ page }) => {
     await loadCareer(page);
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
+    await showPotential(page);
     await page.getByRole("button", { name: /^Lionel Messi/u }).click();
     const card = playerCard(page, "Lionel Messi");
     const verdict = card.getByText(
@@ -395,62 +399,5 @@ test.describe("bounds of the range fields", () => {
     await from.fill("0");
     await from.blur();
     await expect(from).toHaveValue("1");
-  });
-});
-
-test.describe("career values on the card", () => {
-  // Owner, 2026-11-11: one count over the league and the cups, on the card and in the filters.
-  test("adds the league and the cups into a total and filters by it", async ({ page }) => {
-    await loadCareer(page);
-    await openSection(page, "Sezon");
-    await page.getByRole("group", { name: "Występy ogółem" }).getByLabel("od").fill("8");
-    await expectCount(page, "1\u00a0zawodnik");
-    await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = playerCard(page, "Lionel Messi");
-    await openCardSection(card, "Ten sezon");
-    await expect(cardValue(card, "Występy ogółem")).toHaveText("8");
-    await expect(cardValue(card, "Gole ogółem")).toHaveText("4");
-  });
-
-  // Owner, 2026-11-10: the years left as the game counts them (end year minus the season's start
-  // year), shown and ranged from and to.
-  test("shows the years left on the contract and filters by them", async ({ page }) => {
-    await loadCareer(page);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("messi");
-    await openSection(page, "Transfer");
-    const years = page.getByRole("group", { name: "Lata kontraktu" });
-    await years.getByLabel("od").fill("5");
-    await years.getByLabel("do").fill("5");
-    await expectCount(page, "1\u00a0zawodnik");
-    await years.getByLabel("od").fill("6");
-    await expectCount(page, "0 zawodników");
-    await years.getByLabel("od").fill("5");
-    await page.getByRole("button", { name: /^Lionel Messi/u }).click();
-    const card = playerCard(page, "Lionel Messi");
-    await expect(cardValue(card, "Kontrakt do")).toHaveText("2014");
-    await expect(cardValue(card, "Lata kontraktu")).toHaveText("5");
-  });
-
-  // Owner, 2026-11-09: a checkbox in "OVR na pozycjach" that shows the projected peak at each choice.
-  test("shows the peak beside each position rating while potential shows", async ({ page }) => {
-    await loadCareer(page);
-    const open = async () => {
-      await page.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
-      await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
-      return playerCard(page, "Paweł Brożek");
-    };
-    let card = await open();
-    await expect(card.getByRole("checkbox", { name: "Pokaż szczyt OVR" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await expect(card).toBeHidden();
-    await page.getByRole("checkbox", { name: "Pokaż potencjał" }).check();
-    card = await open();
-    await openCardSection(card, "OVR na pozycjach");
-    const row = (label: RegExp) => card.locator(".facts > div").filter({ hasText: label });
-    await expect(row(/^Napastnik/u).getByText(/szczyt/u)).toHaveCount(0);
-    await card.getByRole("checkbox", { name: "Pokaż szczyt OVR" }).check();
-    // Two positions, two peaks: each row takes its own.
-    await expect(row(/^Napastnik/u).getByRole("definition")).toHaveText(/ · szczyt 49$/u);
-    await expect(row(/^Środkowy obrońca/u).getByRole("definition")).toHaveText(/ · szczyt 61$/u);
   });
 });

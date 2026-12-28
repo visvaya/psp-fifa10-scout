@@ -97,7 +97,7 @@ const WatchRow = (props: {
             onRemove(id);
           }}
         >
-          <Icon name="starline" size={20} />
+          <Icon name="star" size={20} />
         </button>
       )}
     </li>
