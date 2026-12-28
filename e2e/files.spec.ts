@@ -107,6 +107,17 @@ test.describe("first run", () => {
 test.describe("with a loaded game", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
+  test("takes the delete question away when another save is loaded", async ({ page }) => {
+    await loadCareer(page);
+    await openView(page, "Pliki");
+    await removeButton(page).click();
+    const confirm = page.getByRole("button", { name: "Usuń", exact: true });
+    await expect(confirm).toBeFocused();
+    await page.getByLabel("Wybierz DATA.BIN i PARAM.SFO").setInputFiles([...SYNTHETIC_SAVE_PATHS]);
+    await expect(confirm).toHaveCount(0);
+    await expect(removeButton(page)).toBeVisible();
+  });
+
   test("shows the four cards in two columns and the main action", async ({ page }) => {
     await page.goto("/");
     await pickGame(page, SYNTHETIC_DB_PATH);

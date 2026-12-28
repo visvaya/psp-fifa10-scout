@@ -47,6 +47,17 @@ const lineOf =
 const columnsOf = (count: number): readonly number[] =>
   COLUMNS[count] ?? Array.from({ length: count }, (_, index) => 10 + (80 * index) / (count - 1));
 
+/** The most players side by side, and lines one above another, whose cells stay apart at 360 px. */
+const MAX_IN_LINE = 5;
+const MAX_LINES = 6;
+
+/** Whether these places are too many for a phone's pitch, so that their cells would overlap. */
+export const isCrowded = (places: readonly PitchPlace[]): boolean => {
+  const lines = [...new Set(places.map(({ y }) => y))];
+  const inLine = (line: number) => places.filter(({ y }) => y === line).length;
+  return lines.length > MAX_LINES || lines.some((line) => inLine(line) > MAX_IN_LINE);
+};
+
 /** A place for each code of a formation, in the codes' order. */
 export const pitchPlaces = (codes: readonly number[]): readonly PitchPlace[] => {
   const places: PitchPlace[] = codes.map(() => ({ x: 50, y: 88 }));

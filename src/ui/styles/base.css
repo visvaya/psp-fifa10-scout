@@ -34,6 +34,16 @@
   /* The compact card chart's forecast: the accent thinned on white, the accent itself in the dark. */
   --color-curve-next: #4d9369;
   --color-danger: #990000;
+  /* The delete button, the same in both themes. */
+  --color-danger-fill: #990000;
+  /* The message boxes. */
+  --color-msg-warn-icon: var(--color-position-goalkeeper-ink);
+  --color-msg-warn-bg: #fdf6df;
+  --color-msg-warn-line: #d9b63c;
+  --color-msg-bad-bg: #fdf0ef;
+  --color-msg-bad-line: #d98f8a;
+  --color-msg-good-bg: #eef6f0;
+  --color-msg-good-line: #8fbf9f;
   /* The game shortlist's star, apart from the own list's star in the accent colour. */
   --color-game-list: #6b2fa0;
   --color-band-high: var(--color-accent-fill);
@@ -114,6 +124,12 @@
     --color-accent-fill: #1d7043;
     --color-curve-next: #6ccf93;
     --color-danger: #ffaca5;
+    --color-msg-warn-bg: #2e2712;
+    --color-msg-warn-line: #7d6722;
+    --color-msg-bad-bg: #331b1b;
+    --color-msg-bad-line: #8a4a46;
+    --color-msg-good-bg: #17291f;
+    --color-msg-good-line: #3d6b50;
     --color-game-list: #c9a2ff;
     --color-position-goalkeeper-bg: #3d3213;
     --color-position-goalkeeper-ink: #f2d27a;
@@ -240,9 +256,9 @@ input[inputmode="numeric"] {
 }
 
 .button.danger {
-  background: #990000;
-  border-color: #990000;
-  color: #ffffff;
+  background: var(--color-danger-fill);
+  border-color: var(--color-danger-fill);
+  color: var(--color-accent-ink);
 }
 
 .muted,

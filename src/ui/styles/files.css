@@ -127,10 +127,6 @@
   background: var(--color-surface);
 }
 
-.msg > svg {
-  color: var(--msg-icon, currentColor);
-}
-
 .msg-body {
   display: grid;
   flex: 1;
@@ -164,41 +160,30 @@ span.msg-body > :first-child {
 
 /* The message boxes' colours: their outlines and icons in both themes; the text stays ink. */
 .msg.warn {
-  --msg-icon: #6b4d00;
-  background: #fdf6df;
-  border-color: #d9b63c;
+  background: var(--color-msg-warn-bg);
+  border-color: var(--color-msg-warn-line);
 }
 
 .msg.bad {
-  --msg-icon: #990000;
-  background: #fdf0ef;
-  border-color: #d98f8a;
+  background: var(--color-msg-bad-bg);
+  border-color: var(--color-msg-bad-line);
 }
 
 .msg.good {
-  --msg-icon: #14633a;
-  background: #eef6f0;
-  border-color: #8fbf9f;
+  background: var(--color-msg-good-bg);
+  border-color: var(--color-msg-good-line);
 }
 
-@media (prefers-color-scheme: dark) {
-  .msg.warn {
-    --msg-icon: #f2d27a;
-    background: #2e2712;
-    border-color: #7d6722;
-  }
+.msg.warn > svg {
+  color: var(--color-msg-warn-icon);
+}
 
-  .msg.bad {
-    --msg-icon: #ffaca5;
-    background: #331b1b;
-    border-color: #8a4a46;
-  }
+.msg.bad > svg {
+  color: var(--color-danger);
+}
 
-  .msg.good {
-    --msg-icon: #6ccf93;
-    background: #17291f;
-    border-color: #3d6b50;
-  }
+.msg.good > svg {
+  color: var(--color-accent);
 }
 
 /* A load's bar: the native progress element, indeterminate; with reduced motion it may stand still. */

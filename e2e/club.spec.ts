@@ -204,6 +204,21 @@ test.describe("club view on a phone", () => {
     await checkFormationRow(club, rows, 0);
   });
 
+  test("follows a text size changed while the pitch shows", async ({ page }) => {
+    await loadClubCareer(page);
+    await openView(page, "Mój klub");
+    const pitch = viewRegion(page, "Mój klub").locator(".pitch");
+    await expect(pitch).not.toHaveClass(/pitch-plain/u);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+    });
+    await expect(pitch).toHaveClass(/pitch-plain/u);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    await expect(pitch).not.toHaveClass(/pitch-plain/u);
+  });
+
   // From 125 % text (20 px root) the pitch gives way to a plain ordered list, still in position order.
   for (const rootPx of [20, 32]) {
     test(`falls back to a plain list with a ${String(rootPx)} px root text`, async ({ page }) => {

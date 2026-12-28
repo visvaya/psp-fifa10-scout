@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pitchPlaces } from "./pitch-place.ts";
+import { isCrowded, pitchPlaces } from "./pitch-place.ts";
 
 /** The synthetic database's 4-1-2-1-2: GK, RB, RCB, LCB, LB, CDM, RCM, LCM, CAM, RS, LS. */
 const DIAMOND = [0, 3, 4, 6, 7, 11, 16, 18, 23, 29, 31];
@@ -50,6 +50,7 @@ describe("pitchPlaces", () => {
     for (const codes of [DIAMOND, FOUR_FOUR_TWO, TWO_AT_ONE, SIX_IN_MIDFIELD]) {
       const places = pitchPlaces(codes);
       expect(places).toHaveLength(codes.length);
+      expect(isCrowded(places)).toBe(false);
       for (const [index, place] of places.entries()) {
         for (const other of places.slice(index + 1)) {
           expect(overlaps(place, other)).toBe(false);
@@ -69,6 +70,12 @@ describe("pitchPlaces", () => {
       .sort((one, other) => one - other);
     expect(new Set(defenders).size).toBe(6);
     expect(new Set(six.slice(1).map((place) => place.y)).size).toBe(1);
+  });
+
+  it("calls a line of six and a pitch of seven lines crowded", () => {
+    expect(isCrowded(pitchPlaces([0, 2, 3, 4, 5, 6, 7, 11, 17, 23, 30]))).toBe(true);
+    // A line in every band, and the wide midfielders in one of their own.
+    expect(isCrowded(pitchPlaces([0, 5, 11, 14, 15, 16, 18, 19, 20, 23, 30]))).toBe(true);
   });
 
   it("keeps a single code or an empty formation valid", () => {

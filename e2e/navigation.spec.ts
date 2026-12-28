@@ -99,6 +99,13 @@ const keepsListPlaceAfterSort = async (page: Page) => {
   return { afterSort, offset };
 };
 
+/** Lets the page draw twice, so a render set off before has finished. */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+
 const NAVIGATION_VIEWPORTS = [
   ["wide", { viewport: { width: 1280, height: 800 } }],
   ["phone", PHONE],
@@ -107,6 +114,22 @@ const NAVIGATION_VIEWPORTS = [
 for (const [name, options] of NAVIGATION_VIEWPORTS) {
   test.describe(`navigation, ${name}`, () => {
     test.use(options);
+
+    test("keeps the focus in the list when a font loads late", async ({ page }) => {
+      await loadDatabase(page);
+      const player = page.locator(".scroll [data-player-id]").first();
+      await player.focus();
+      await player.evaluate((button) => {
+        button.setAttribute("data-before", "");
+        document.fonts.dispatchEvent(new Event("loadingdone"));
+      });
+      await settle(page);
+      await expect(player).toBeFocused();
+      // The list is measured again once the focus is elsewhere.
+      await expect(page.locator("[data-before]")).toHaveCount(1);
+      await viewButton(page, "Zawodnicy").focus();
+      await expect(page.locator("[data-before]")).toHaveCount(0);
+    });
 
     test("keeps the sort and scroll place across views", async ({ page }) => {
       const place = await keepsListPlace(page);

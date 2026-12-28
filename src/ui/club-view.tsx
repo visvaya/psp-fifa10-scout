@@ -1,11 +1,11 @@
 // The club view (roadmap 98), shown with a career: the formations of the game's database ranked by the
 // best eleven the user's squad can field in each, that eleven on a pitch and the substitutes beside it.
-import { useMemo, useState } from "react";
-import type { Dispatch, JSX } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Dispatch, JSX, RefObject } from "react";
 import { chosenFormation, fitOf, rankFormations, substitutesOf } from "../logic/best-eleven.ts";
 import type { RankedFormation, SquadMember, Substitute } from "../logic/best-eleven.ts";
 import type { CareerSummary } from "../logic/load-scout.ts";
-import { pitchPlaces } from "../logic/pitch-place.ts";
+import { isCrowded, pitchPlaces } from "../logic/pitch-place.ts";
 import type { Player } from "../logic/players.ts";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import { AttributeValue } from "./attribute-value.tsx";
@@ -159,6 +159,28 @@ const PitchPlayer = (props: {
   );
 };
 
+/** The root font size from which the pitch's places would crowd the players (125 % text). */
+const PLAIN_FROM_PX = 20;
+
+const isTextEnlarged = (): boolean =>
+  typeof document !== "undefined" && rootFontPx() >= PLAIN_FROM_PX;
+
+/** Whether the text is that large, also when it changes while the pitch shows: its height is in rem. */
+const useEnlargedText = (pitch: RefObject<HTMLElement | null>): boolean => {
+  const [enlarged, setEnlarged] = useState(isTextEnlarged);
+  useLayoutEffect(() => {
+    if (pitch.current === null) return undefined;
+    const observer = new ResizeObserver(() => {
+      setEnlarged(isTextEnlarged());
+    });
+    observer.observe(pitch.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, [pitch]);
+  return enlarged;
+};
+
 /** The chosen formation's eleven on a vertical pitch, the goalkeeper at the bottom. */
 const Pitch = (props: {
   readonly formation: RankedFormation;
@@ -169,10 +191,11 @@ const Pitch = (props: {
 }): JSX.Element => {
   const slots = [...props.formation.slots].sort((one, other) => byGameOrder(one.code, other.code));
   const places = pitchPlaces(slots.map((slot) => slot.code));
-  // With enlarged text (125 % and up) the absolute places would crowd the players: a plain list instead.
-  const plain = typeof document !== "undefined" && rootFontPx() >= 20;
+  const pitch = useRef<HTMLDivElement>(null);
+  // Where the absolute places would crowd the players: a plain list instead.
+  const plain = useEnlargedText(pitch) || isCrowded(places);
   return (
-    <div className={plain ? "pitch pitch-plain" : "pitch"}>
+    <div ref={pitch} className={plain ? "pitch pitch-plain" : "pitch"}>
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
         <path
           d="M4 -10V97H96V-10M27 97V82H73V97M4 20H96"

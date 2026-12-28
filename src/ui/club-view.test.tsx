@@ -25,7 +25,13 @@ const PLAYERS = [
   }),
 ];
 
-const render = (formationCodes: readonly number[]) =>
+const render = (
+  formationCodes: readonly number[],
+  formations: readonly (readonly number[])[] = [
+    [0, 5, 5],
+    [0, 5, 30],
+  ],
+) =>
   renderToStaticMarkup(
     <ClubView
       players={PLAYERS}
@@ -33,10 +39,7 @@ const render = (formationCodes: readonly number[]) =>
       career={{
         ...TEST_CAREER,
         formationCodes,
-        formations: [
-          [0, 5, 5],
-          [0, 5, 30],
-        ],
+        formations,
       }}
       showPotential={false}
       openPlayerId={null}
@@ -46,6 +49,12 @@ const render = (formationCodes: readonly number[]) =>
   );
 
 describe("the club view", () => {
+  it("lists an eleven whose line of six would overlap on the pitch", () => {
+    const codes = [0, 2, 3, 4, 5, 6, 7, 11, 17, 23, 30];
+    expect(render(codes, [codes])).toContain('class="pitch pitch-plain"');
+    expect(render([0, 5, 5])).toContain('class="pitch"');
+  });
+
   it("ranks the formations by their best eleven, the club's marked, with the difference to it", () => {
     const html = render([0, 5, 5]);
     // [0, 5, 30] is "1-1" (a defender, a forward): 80, 75, 72; the club's [0, 5, 5] is "2": 80, 75, 40.

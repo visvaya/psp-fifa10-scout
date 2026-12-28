@@ -34,6 +34,10 @@ const withCareer = () => succeed(scoutReducer(initialScoutState, loadStarted(1))
 
 const withPlayers = () => succeed(scoutReducer(initialScoutState, loadStarted(1)), 1, null);
 
+/** The players loaded again, with this club and career. */
+const reloaded = (myTeamId: number | null, career: ScoutState["career"] = null) =>
+  succeed(scoutReducer(withPlayers(), loadStarted(2)), 2, myTeamId, career);
+
 const changeView = (state: ScoutState, view: ScoutState["view"]) =>
   scoutReducer(state, { type: "view-changed", view }).view;
 
@@ -49,9 +53,9 @@ describe("the view a state can show", () => {
     for (const view of ["start", "list", "notes", "watchlist"] as const)
       expect(changeView(players, view)).toBe(view);
     expect(changeView(players, "club")).toBe("list");
-    expect(changeView(succeed(players, 1, 5), "club")).toBe("list");
-    expect(changeView(succeed(players, 1, null, CAREER), "club")).toBe("list");
-    expect(changeView(succeed(players, 1, 5, TEST_CAREER), "club")).toBe("list");
+    expect(changeView(reloaded(5), "club")).toBe("list");
+    expect(changeView(reloaded(null, CAREER), "club")).toBe("list");
+    expect(changeView(reloaded(5, TEST_CAREER), "club")).toBe("list");
     expect(changeView(withCareer(), "club")).toBe("club");
   });
 });

@@ -7,9 +7,16 @@ import { SAVE_FILE_NAMES } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
 import { TEXT } from "./text.ts";
 
-/** The delete link, which asks first; cancelling gives the focus back to it. */
-const ForgetSave = ({ onForget }: { readonly onForget: () => void }): JSX.Element => {
-  const [asking, setAsking] = useState(false);
+/**
+ * The delete link, which asks first; cancelling gives the focus back to it. The question is about the save
+ * it was asked for: another one loaded meanwhile takes it away.
+ */
+const ForgetSave = (props: {
+  readonly career: ScoutState["career"];
+  readonly onForget: () => void;
+}): JSX.Element => {
+  const [asked, setAsked] = useState<{ readonly career: ScoutState["career"] } | null>(null);
+  const asking = asked !== null && asked.career === props.career;
   const button = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
   useEffect(() => {
@@ -23,7 +30,7 @@ const ForgetSave = ({ onForget }: { readonly onForget: () => void }): JSX.Elemen
         type="button"
         className="link-button danger-link"
         onClick={() => {
-          setAsking(true);
+          setAsked({ career: props.career });
         }}
       >
         {TEXT.forgetSave}
@@ -39,9 +46,9 @@ const ForgetSave = ({ onForget }: { readonly onForget: () => void }): JSX.Elemen
         if (confirmed) {
           // Removing the save takes the confirm button away; the view's heading stays.
           document.querySelector<HTMLElement>("main .view-heading")?.focus();
-          onForget();
+          props.onForget();
         } else cancelled.current = true;
-        setAsking(false);
+        setAsked(null);
       }}
     />
   );
@@ -67,6 +74,6 @@ export const SaveActions = (props: {
             {TEXT.downloadSaveFile(name)}
           </button>
         ))}
-    <ForgetSave onForget={props.onForgetSave} />
+    <ForgetSave career={props.state.career} onForget={props.onForgetSave} />
   </div>
 );
