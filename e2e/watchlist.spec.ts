@@ -70,19 +70,16 @@ test.describe("own watchlist", () => {
   });
 });
 
-test.describe("own watchlist, the star that removes", () => {
+test.describe("own watchlist, its star", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   // The rating's outlined stars once shared its class and left it almost blank.
-  test("is filled in the wish list view", async ({ page }) => {
+  test("is filled before the player's name in the list", async ({ page }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
     await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
-    await openView(page, "Lista życzeń");
-    const star = page
-      .getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" })
-      .locator("path");
+    const star = page.locator(".mark.star path");
     const accent = await page.evaluate(() => {
       const probe = document.createElement("i");
       probe.style.color = "var(--color-accent)";
@@ -186,9 +183,8 @@ test.describe("wish list view", () => {
     await expect(row).toContainText("Wisła Kraków");
     await expect(row.locator(".rating")).toHaveCount(1);
     await expect(row.locator(".rating")).toHaveText(/^\d+$/u);
-    await expect(
-      lists.getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" }),
-    ).toBeVisible();
+    // His row only opens the card, where he is taken off the list.
+    await expect(row.getByRole("button")).toHaveCount(1);
     await expectNoAxeViolations(page);
 
     const opener = lists.getByRole("button", { name: "Paweł Brożek", exact: true });
@@ -201,22 +197,25 @@ test.describe("wish list view", () => {
     await expect(opener).toBeFocused();
     await expect(row).not.toHaveClass(/item-open/u);
   });
+});
 
-  // The remove button is an icon at the end of the row, named for screen readers; removing the last player
-  // moves the focus to the empty view.
-  test("removes a player from the own list with its icon button", async ({ page }) => {
+test.describe("wish list view, taking players off", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  // Taking the last player off the list on his card leaves the empty view, with the focus on its heading.
+  test("empties when its last player is taken off the list on his card", async ({ page }) => {
     await loadDatabase(page);
     const card = await openBrozek(page);
     await card.getByRole("button", { name: "Dodaj do listy" }).click();
     await page.keyboard.press("Escape");
     const lists = await openWishLists(page);
-    await expect(lists.getByRole("listitem")).toContainText("Paweł Brożek");
-    await expectNoAxeViolations(page);
-    await lists.getByRole("button", { name: "Usuń z twojej listy: Paweł Brożek" }).click();
+    await lists.getByRole("button", { name: "Paweł Brożek", exact: true }).click();
+    await card.getByRole("button", { name: "Na twojej liście" }).click();
     await expect(lists.getByRole("listitem")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(lists.getByRole("heading", { name: "Lista życzeń" })).toBeFocused();
     const empty = lists.getByText("Twoja lista w narzędziu jest pusta");
     await expect(empty).toBeVisible();
-    await expect(empty).toBeFocused();
     await expectStored(page, "watchlist", { schemaVersion: 2, value: [] });
   });
 });
@@ -246,8 +245,8 @@ test.describe("wish list view on a phone", () => {
     await expectNoAxeViolations(page);
   });
 
-  // With the potential shown the row has the peak beside the OVR.
-  test("shows the peak beside the OVR when the potential is shown", async ({ page }) => {
+  // Messi's peak in the synthetic career equals his OVR, so a second badge would repeat it.
+  test("leaves out a peak equal to the OVR when the potential is shown", async ({ page }) => {
     await loadCareer(page);
     await showPotential(page);
     const lists = await openWishLists(page);
@@ -255,8 +254,8 @@ test.describe("wish list view on a phone", () => {
     const row = lists.getByRole("listitem");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Lionel Messi");
-    await expect(row.locator(".rating")).toHaveCount(2);
-    await expect(row).toContainText("Szczyt OVR");
+    await expect(row.locator(".rating")).toHaveCount(1);
+    await expect(row).not.toContainText("Szczyt");
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
   });
@@ -273,5 +272,23 @@ test.describe("wish list view on a phone", () => {
     await expect(row.locator(".rating")).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe("wish list view on a phone, a player of another database", () => {
+  test.use(PHONE);
+
+  // A player of another database has no card to open, so his row keeps a remove button.
+  test("removes a player the database lacks and moves the focus to the empty view", async ({
+    page,
+  }) => {
+    const lists = await openStoredView(page, "Lista życzeń", "watchlist", {
+      schemaVersion: 2,
+      value: [{ playerId: 999_999, addedAt: "2026-11-05T10:00:00.000Z" }],
+    });
+    await lists.getByRole("button", { name: /^Usuń z twojej listy: /u }).click();
+    await expect(lists.getByRole("listitem")).toHaveCount(0);
+    await expect(lists.getByText("Twoja lista w narzędziu jest pusta")).toBeFocused();
+    await expectStored(page, "watchlist", { schemaVersion: 2, value: [] });
   });
 });

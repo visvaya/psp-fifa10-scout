@@ -55,7 +55,6 @@
   width: 100%;
   height: 100%;
   margin: 0;
-  border-radius: inherit;
 }
 
 .item .who {
@@ -115,6 +114,7 @@
   display: grid;
   flex: none;
   gap: 2px;
+  justify-items: end;
 }
 
 /* A segmented switch: buttons in a soft track, the chosen one raised on white. */

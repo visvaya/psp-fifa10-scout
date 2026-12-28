@@ -31,7 +31,7 @@ const PlayerLine = ({ player }: { readonly player: Player }): JSX.Element => (
   </div>
 );
 
-/** The OVR badge, and with the potential shown the peak's. */
+/** The OVR badge, and with the potential shown the peak under it when it is above the OVR. */
 const Ratings = ({
   player,
   showPotential,
@@ -42,16 +42,17 @@ const Ratings = ({
   <span className="item-badges">
     <span className="visually-hidden">{TEXT.columns.overall}</span>
     <AttributeValue value={player.overall} />
-    {showPotential && player.peak !== null ? (
-      <>
-        <span className="visually-hidden">{TEXT.card.peak}</span>
+    {showPotential && player.peak !== null && player.peak > player.overall ? (
+      <span>
+        <span className="card-line-label">{TEXT.columns.peak}</span>{" "}
         <AttributeValue value={player.peak} />
-      </>
+      </span>
     ) : null}
   </span>
 );
 
-/** One row of a list: face, name, player details and OVR, with the remove button on the own list. */
+/** One row of a list: face, name, player details and OVR. A player the database lacks has no card to
+ * take him off the own list, so his row there has a remove button. */
 const WatchRow = (props: {
   readonly id: number;
   readonly player: Player | undefined;
@@ -89,7 +90,7 @@ const WatchRow = (props: {
       {player === undefined ? null : (
         <Ratings player={player} showPotential={props.showPotential} />
       )}
-      {onRemove === null ? null : (
+      {player !== undefined || onRemove === null ? null : (
         <button
           type="button"
           className="icon"
@@ -98,7 +99,7 @@ const WatchRow = (props: {
             onRemove(id);
           }}
         >
-          <Icon name="star" size={20} className="star" />
+          <Icon name="trash" size={20} />
         </button>
       )}
     </li>

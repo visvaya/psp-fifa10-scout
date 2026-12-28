@@ -32,7 +32,7 @@ const render = (overrides: Partial<Parameters<typeof WatchlistView>[0]> = {}) =>
   );
 
 describe("the wish list view", () => {
-  it("shows a player's face, position, age, club and OVR with the remove icon named", () => {
+  it("shows a player's face, position, age, club and OVR, and no remove button", () => {
     const html = render();
     expect(html).toContain('class="item"');
     expect(html).toContain('class="face"');
@@ -41,16 +41,22 @@ describe("the wish list view", () => {
     expect(html).toContain("24");
     expect(html).toContain("Wisła Kraków");
     expect(html).toContain('<span class="rating rating-good">74</span>');
-    expect(html).toContain('aria-label="Usuń z twojej listy: Jan Piłkarz"');
+    expect(html).not.toContain("Usuń z twojej listy");
     expect(html).not.toContain("Pokaż listę");
-    expect(html).not.toContain("Szczyt OVR");
+    expect(html).not.toContain("Szczyt");
   });
 
-  it("shows the peak beside the OVR with the potential, and marks the open player", () => {
+  it("shows the labelled peak above the OVR with the potential, and marks the open player", () => {
     const html = render({ showPotential: true, openPlayerId: 1 });
-    expect(html).toContain("Szczyt OVR");
+    expect(html).toContain(">Szczyt</span>");
     expect(html).toContain('<span class="rating rating-high">80</span>');
     expect(html).toContain('class="item item-open"');
+  });
+
+  it("leaves out a peak that is not above the OVR", () => {
+    const html = render({ showPotential: true, players: [{ ...PLAYER, peak: PLAYER.overall }] });
+    expect(html).toContain('<span class="rating rating-good">74</span>');
+    expect(html).not.toContain("Szczyt");
   });
 
   it("keeps the stored id of a player the database lacks and still removes him", () => {
