@@ -15,11 +15,11 @@ import {
   showPotential,
   test,
   openSection,
+  expectSidewaysScroll,
 } from "./support.ts";
 
 /**
- * Waits two animation frames, so the list's ResizeObserver has measured the columns just added: before
- * that an absent data-more says nothing.
+ * Waits two animation frames, so the columns just added are laid out before the list's width is read.
  */
 const layoutSettled = async (page: Page) =>
   page.evaluate(async () => {
@@ -94,9 +94,9 @@ test.describe("phone", () => {
     await showPotential(page);
     const labels = page.locator(".player-rows-header .column-label");
     await expect(labels).toHaveText(["OVR", "POT"]);
-    // Both fit: no shadow tells of further columns.
+    // Both fit.
     await layoutSettled(page);
-    await expect(page.locator(".phone-list")).not.toHaveAttribute("data-more");
+    await expectSidewaysScroll(page, false);
     const numbers = page.locator(".player-row").first().locator(".rating");
     const [labelCentres, numberCentres] = await Promise.all([
       Promise.all([0, 1].map(async (index) => centre(labels.nth(index)))),
@@ -320,42 +320,46 @@ test.describe("career prices on a phone", () => {
   });
 });
 
-/** The rendered width of the fade at the phone list's right edge. */
-const fadeWidth = (frame: Element): number =>
-  Number.parseFloat(getComputedStyle(frame, "::after").width);
+/** How many lines a label stands on, and whether it shows uncut. */
+const labelLines = (label: Element): { lines: number; whole: boolean } => {
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  const tops = Array.from(range.getClientRects(), (box) => Math.round(box.top));
+  return { lines: new Set(tops).size, whole: label.scrollWidth <= label.clientWidth };
+};
 
-test.describe("phone edge fade", () => {
+test.describe("phone table's right edge", () => {
   test.use(PHONE);
 
-  // The fade keeps one width and strength wherever the list stands (owner, 2026-11-05), also with a
-  // column ending just inside the edge and the next wholly beyond it, until the list reaches its end.
-  test("keeps the fade the same width until the list reaches its end", async ({ page }) => {
+  // Columns that follow simply run past the edge, with nothing drawn over them (owner, 2026-12-28).
+  test("draws no fade over the columns at the right edge", async ({ page }) => {
     await loadDatabase(page);
     await filterByAttributes(page, "Przyspieszenie", "Szybkość", "Drybling", "Wytrzymałość");
-    const frame = page.locator(".phone-list");
-    await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
-    await page.locator(".scroll").evaluate((list) => {
-      const edge = list.getBoundingClientRect().left + list.clientWidth;
-      const label = list.closest(".phone-list")?.querySelectorAll(".column-label")[3];
-      if (label !== undefined) list.scrollBy(label.getBoundingClientRect().right - (edge - 4), 0);
-    });
-    await expect(frame).toHaveAttribute("data-more");
-    await expect.poll(async () => frame.evaluate(fadeWidth)).toBe(20);
-    await page.locator(".scroll").evaluate(scrollToEnd);
-    await expect(frame).not.toHaveAttribute("data-more");
+    await expectSidewaysScroll(page);
+    expect(
+      await page
+        .locator(".phone-list")
+        .evaluate((list) => getComputedStyle(list, "::after").content),
+    ).toBe("none");
   });
 
-  // With every column in view there is no fade: the name keeps its room up to the first column.
+  // A label of several words stands on two lines instead of widening its column, uncut.
+  test("breaks a long label into two lines", async ({ page }) => {
+    await loadDatabase(page);
+    await filterByAttributes(page, "Świadomość taktyczna");
+    const label = page.getByRole("button", { name: /^Świadomość taktyczna/u });
+    expect(await label.evaluate(labelLines)).toEqual({ lines: 2, whole: true });
+  });
+
+  // With every column in view the name keeps its room up to the first column.
   test("keeps the name its room up to the first column when every column fits", async ({
     page,
   }) => {
     await loadDatabase(page);
     await showPotential(page);
-    const frame = page.locator(".phone-list");
     await expect(page.locator(".player-rows-header .column-label")).toHaveCount(2);
     await layoutSettled(page);
-    await expect(frame).not.toHaveAttribute("data-more");
+    await expectSidewaysScroll(page, false);
     const [name, first] = await Promise.all([
       page.locator(".player-row-text").first().boundingBox(),
       page.locator(".player-row-cell").first().boundingBox(),

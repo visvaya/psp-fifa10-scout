@@ -324,7 +324,7 @@ export const chooseColumn = async (page: Page, label: string) => {
 /** The measured width of the phone table's pinned first column, narrowed to 60 % of a narrow list. */
 export const pinnedWidth = async (page: Page): Promise<number> => {
   const list = await page.locator(".phone-scroll").evaluate((element) => element.clientWidth);
-  return Math.min(236, list * 0.6);
+  return Math.min(184, list * 0.6);
 };
 
 /** The phone's "Sortuj" list of the orders no column head offers. */
@@ -444,17 +444,19 @@ export const resetSettings = async (page: Page) => {
   await bar.getByRole("button", { name: "Resetuj" }).click();
 };
 
-/**
- * Where the fade at the right edge of the phone list starts on screen: the header's visible right edge (a
- * scrollbar gutter left out) less the fade's rendered width.
- */
-export const fadeStart = async (page: Page): Promise<number> =>
-  page.locator(".player-rows-header").evaluate((header) => {
-    const list = header.closest(".phone-list");
-    if (!(header instanceof HTMLElement) || list === null) return Number.NEGATIVE_INFINITY;
-    const fade = Number.parseFloat(getComputedStyle(list, "::after").width);
-    return header.getBoundingClientRect().left + header.clientWidth - fade;
-  });
+/** The phone labels' visible right edge on screen, a scrollbar gutter left out. */
+export const labelsEnd = async (page: Page): Promise<number> =>
+  page
+    .locator(".player-rows-header")
+    .evaluate((header) => header.getBoundingClientRect().left + header.clientWidth);
+
+/** Whether the phone's columns reach past the list's right edge, so it scrolls sideways. */
+export const expectSidewaysScroll = async (page: Page, scrolls = true) =>
+  expect
+    .poll(async () =>
+      page.locator(".phone-scroll").evaluate((list) => list.scrollWidth > list.clientWidth + 1),
+    )
+    .toBe(scrolls);
 
 /** Whether the page stands at a full-screen layer's own history entry. */
 export const layerInHistory = (page: Page): Promise<boolean> =>

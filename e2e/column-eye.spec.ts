@@ -208,7 +208,7 @@ test.describe("phone", () => {
     const club = row.locator(".player-row-cell").filter({ hasText: "Klub" });
     await expect(club).toHaveCount(0);
     const line = row.locator(".player-row-meta");
-    const clubName = (await line.textContent())?.split("·").at(-1)?.trim() ?? "";
+    const clubName = (await line.locator(".meta-club").textContent()) ?? "";
     expect(clubName).not.toBe("");
 
     await page.getByRole("button", { name: "Filtry" }).click();
@@ -240,8 +240,8 @@ test.describe("phone", () => {
     const meta = page.locator(".player-row-meta");
     await eyeOf(page, "Pozycje szczegółowe").click();
     await dialog.getByRole("button", { name: "Zamknij" }).click();
-    // The position has its column: the line opens with the age, without a separator before it.
-    await expect(meta.first()).toHaveText(/^\d+\slat\w*\s·\s\S/u);
+    // The position has its column: the line opens with the age, then the club.
+    await expect(meta.first()).toHaveText(/^\s*\d+\slat\w*\s+\S/u);
     await page.getByRole("button", { name: "Filtry" }).click();
     await eyeOf(page, "Wiek").click();
     await openSection(dialog, "Klub");

@@ -28,11 +28,10 @@ const fitNames = (frame: HTMLElement): void => {
   }
 };
 
-/** How many of the line's parts show whole: the browser's ellipsis hides those past its right edge. */
+/** How many of the line's parts show: those that do not fit wrap below its one visible line. */
 const shownParts = (meta: HTMLElement): number => {
-  // Half a pixel of leeway for subpixel rounding.
-  const right = meta.getBoundingClientRect().right + 0.5;
-  return [...meta.children].filter((part) => part.getBoundingClientRect().right <= right).length;
+  const { bottom } = meta.getBoundingClientRect();
+  return [...meta.children].filter((part) => part.getBoundingClientRect().top < bottom).length;
 };
 
 /**

@@ -3,8 +3,9 @@ import type { Page } from "@playwright/test";
 import {
   chooseColumn,
   expect,
-  fadeStart,
+  expectSidewaysScroll,
   filterByAttributes,
+  labelsEnd,
   loadDatabase,
   phoneSort,
   PHONE,
@@ -49,8 +50,8 @@ test.describe("phone column labels", () => {
 test.describe("phone label focus", () => {
   test.use(PHONE);
 
-  // A label partly off screen, with more columns after it, shows clear of the right edge's fade.
-  test("keeps a focused label clear of the fade at the right edge", async ({ page }) => {
+  // A label partly off screen, with more columns after it, shows whole.
+  test("keeps a focused label inside the right edge", async ({ page }) => {
     await loadDatabase(page);
     await filterBySpeed(page);
     await chooseColumn(page, "Wzrost (cm)");
@@ -58,11 +59,11 @@ test.describe("phone label focus", () => {
     const labels = page.locator(".player-rows-header .column-label");
     await expect(labels).toHaveCount(4);
     await labels.nth(2).focus();
-    await expect(page.locator(".phone-list")).toHaveAttribute("data-more");
+    await expectSidewaysScroll(page);
     await expect
       .poll(async () => {
         const box = await labels.nth(2).boundingBox();
-        return (box?.x ?? Infinity) + (box?.width ?? 0) <= (await fadeStart(page)) + 1;
+        return (box?.x ?? Infinity) + (box?.width ?? 0) <= (await labelsEnd(page)) + 1;
       })
       .toBe(true);
   });
@@ -86,7 +87,7 @@ test.describe("phone label focus on narrow screens", () => {
       .toBeGreaterThanOrEqual(await nameEnd());
   });
 
-  // The pinned first column keeps its width; a focused label that fits beside it shows whole, clear of the fade.
+  // The pinned first column keeps its width; a focused label that fits beside it shows whole.
   test("shows a focused label whole beside the pinned first column", async ({ page }) => {
     await page.setViewportSize({ width: 365, height: 844 });
     await loadDatabase(page);
@@ -98,17 +99,17 @@ test.describe("phone label focus on narrow screens", () => {
     const label = page.getByRole("button", { name: /^Wzrost \(cm\)/u });
     await label.focus();
     const edges = async () => {
-      const [box, name, fade] = await Promise.all([
+      const [box, name, end] = await Promise.all([
         label.boundingBox(),
         page.locator(".player-rows-grid > :first-child").boundingBox(),
-        fadeStart(page),
+        labelsEnd(page),
       ]);
       return {
         clearOfName: (box?.x ?? 0) >= (name?.x ?? 0) + (name?.width ?? 0),
-        clearOfFade: (box?.x ?? 0) + (box?.width ?? 0) <= fade + 1,
+        insideEnd: (box?.x ?? 0) + (box?.width ?? 0) <= end + 1,
       };
     };
-    await expect.poll(edges).toEqual({ clearOfName: true, clearOfFade: true });
+    await expect.poll(edges).toEqual({ clearOfName: true, insideEnd: true });
   });
 
   // A label off screen that gets the focus scrolls into view, and the rows with it, or the label would

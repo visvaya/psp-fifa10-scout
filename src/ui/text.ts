@@ -325,8 +325,6 @@ export const TEXT = {
   activeFiltersCount: (value: number): string => `Aktywne filtry (${String(value)})`,
   removeMark: "×",
   rowMetaSeparator: " · ",
-  /** The same at the start of a part of the phone row's line, where an ordinary space would collapse. */
-  rowMetaPartSeparator: `${NBSP}·${NBSP}`,
   /** A list cell without a value, and its name for screen readers. */
   missingMark: "–",
   missingValue: "brak danych",
