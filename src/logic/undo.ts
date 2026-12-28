@@ -4,7 +4,7 @@
 // the steps afresh.
 import { SCOUT_CONFIG } from "./config.ts";
 import type { FilterSet } from "./saved-filters.ts";
-import { withTransferWageShown } from "./signed-list.ts";
+import { withSignedList, withTransferWageShown } from "./signed-list.ts";
 import type { Preferences, ScoutAction, ScoutState } from "./scout-state.ts";
 
 export interface UndoStep extends Pick<Preferences, "filters" | "sort" | "showPotential"> {
@@ -49,7 +49,9 @@ export const withUndo =
     if (action.type === "undo") {
       const [last, ...older] = state.undo;
       // A step from while the profile after a transfer showed can hold its wage range (CodeRabbit on #204) or sort.
-      return last === undefined ? state : withTransferWageShown({ ...state, ...last, undo: older });
+      if (last === undefined) return state;
+      const undone = withTransferWageShown({ ...state, ...last, undo: older });
+      return withSignedList(state, undone, action);
     }
     const next = reducer(state, action);
     // A loaded game or restored preferences replace the context the steps were taken in: a step from

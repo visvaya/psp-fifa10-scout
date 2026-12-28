@@ -1,9 +1,10 @@
 // The app state as a reducer with pure transitions, and the pure view helpers the screens share.
 import type { CurrencyCode } from "../data/career-save.ts";
 import type { GraphicsPack } from "../data/game-graphics.ts";
-import { currencyChosen, withShownCurrency } from "./currency.ts";
+import { currencyChosen, withChangedMoneyFilters, withShownCurrency } from "./currency.ts";
 import { isRangeKey, peakField } from "./filter-players.ts";
 import type { FlagKey, ListKey, PlayerFilters, RangeKey } from "./filter-players.ts";
+import { mergeGameLanguages } from "./game-names.ts";
 import type { GameLanguages } from "./game-names.ts";
 import type { CareerSummary, LoadError, LoadPhase } from "./load-scout.ts";
 import type { Curves } from "./overall-rating.ts";
@@ -170,7 +171,12 @@ type LoadAction =
 /** Picked files before any load: one is missing, or the save waits for a game. */
 type PickAction =
   | { readonly type: "files-incomplete"; readonly stage: "save" | "locale" }
-  | { readonly type: "unused-save"; readonly held: boolean };
+  | {
+      readonly type: "unused-save";
+      readonly held: boolean;
+      /** A save was just taken or forgotten, which answers the complaint that one of its files is missing. */
+      readonly answered: boolean;
+    };
 
 export type ScoutAction =
   | LoadAction
@@ -298,9 +304,8 @@ const isPickAction = (action: ScoutAction): action is PickAction =>
 const pickReducer = (state: ScoutState, action: PickAction): ScoutState => {
   if (action.type === "files-incomplete")
     return { ...state, error: { stage: action.stage, kind: "missing-file" } };
-  // A save kept or forgotten answers an earlier complaint that one of its files is missing.
   const { error } = state;
-  const answered = error?.stage === "save" && error.kind === "missing-file";
+  const answered = action.answered && error?.stage === "save" && error.kind === "missing-file";
   return { ...state, unusedSave: action.held, error: answered ? null : error };
 };
 
@@ -326,8 +331,8 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
   switch (action.type) {
     case "load-phase":
       return { ...state, loading: { ...loading, phase: action.phase } };
-    case "load-succeeded":
-      return {
+    case "load-succeeded": {
+      const loaded: ScoutState = {
         ...state,
         // The load breaks the ties in the default order.
         players: state.tieOrder === undefined ? action.players : tiesBroken(action, state.tieOrder),
@@ -340,13 +345,15 @@ const loadReducer = (state: ScoutState, action: LoadAction): ScoutState => {
               filters: withFormationLists(state.filters, action.career?.formationCodes ?? []),
             }),
         gameName: loading.gameName === undefined ? state.gameName : loading.gameName,
-        languages: { ...state.languages, ...action.languages },
+        languages: mergeGameLanguages(state.languages, action.languages, action.attachedLanguage),
         ...(action.attachedLanguage === null ? {} : { gameLanguage: action.attachedLanguage }),
         loading: null,
         view: loading.restored ? "list" : state.view,
         openPlayerId: null,
         repair: null,
       };
+      return withChangedMoneyFilters(state, loaded);
+    }
     // Stryker disable next-line StringLiteral: the case falls through to default, so its label changes nothing.
     case "load-failed":
     default:

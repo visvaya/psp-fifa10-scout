@@ -5,7 +5,7 @@ import { buildPlayers } from "./players.ts";
 import type { Player } from "./players.ts";
 import { BENCH_POSITION_FROM } from "./offer.ts";
 import { elevenNameOf, NO_ROLES, OUTSIDE_ELEVEN, playerRoles, roleNameOf } from "./roles.ts";
-import { testPlayer } from "./test-support/player-fixtures.ts";
+import { attributes, playerRow, table, testPlayer } from "./test-support/player-fixtures.ts";
 import { buildPlainSave, buildScoutDb, SCOUT_USER_TEAM_ID } from "./test-support/scout-db.ts";
 
 /** GK, CB and ST. */
@@ -223,6 +223,49 @@ describe("a club player's state", () => {
 });
 
 describe("buildPlayers with roles", () => {
+  it("puts the weaker player placed at a code first and the stronger one on the bench behind him", () => {
+    const weaker = playerRow({
+      playerid: 7,
+      firstname: "Słabszy",
+      surname: "Bramkarz",
+      preferredposition1: 0,
+      ...attributes(45),
+    });
+    const stronger = playerRow({
+      playerid: 8,
+      firstname: "Mocniejszy",
+      surname: "Bramkarz",
+      preferredposition1: 0,
+      ...attributes(70),
+    });
+    const db = parseEaDb(
+      buildScoutDb([
+        table("players", [weaker, stronger]),
+        table("teamplayerlinks", [
+          {
+            teamid: SCOUT_USER_TEAM_ID,
+            playerid: 7,
+            jerseynumber: 1,
+            yearcontractvalidtil: 2012,
+            position: 0,
+          },
+          {
+            teamid: SCOUT_USER_TEAM_ID,
+            playerid: 8,
+            jerseynumber: 12,
+            yearcontractvalidtil: 2012,
+            position: 33,
+          },
+        ]),
+      ]),
+    );
+    const players = buildPlayers(db, parseCareerSave(db, buildPlainSave().dataBin));
+    const byId = (id: number) => players.find((player) => player.id === id);
+    expect(byId(7)?.roleName).toBe("1. GK");
+    expect(byId(8)?.roleName).toBe("2. GK");
+    expect(byId(7)?.overall ?? 0).toBeLessThan(byId(8)?.overall ?? 0);
+  });
+
   it("gives the user's club roles and states and the others targets, nothing without a career", () => {
     const db = parseEaDb(buildScoutDb());
     const career = buildPlayers(db, parseCareerSave(db, buildPlainSave().dataBin));

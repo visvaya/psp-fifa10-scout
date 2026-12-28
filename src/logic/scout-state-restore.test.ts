@@ -132,15 +132,22 @@ describe("loading a picked or a stored game", () => {
   });
 });
 
-/** The error left once the app keeps a save the players shown do not use. */
+/** The error left once a save the players shown do not use was taken. */
 const errorAfterSave = (error: ScoutState["error"]) =>
-  scoutReducer({ ...initialScoutState, error }, { type: "unused-save", held: true }).error;
+  scoutReducer({ ...initialScoutState, error }, { type: "unused-save", held: true, answered: true })
+    .error;
 
 describe("keeping a save that waits for a game", () => {
   it("marks the save while it is held", () => {
-    const held = scoutReducer(initialScoutState, { type: "unused-save", held: true });
+    const held = scoutReducer(initialScoutState, {
+      type: "unused-save",
+      held: true,
+      answered: true,
+    });
     expect(held.unusedSave).toBe(true);
-    expect(scoutReducer(held, { type: "unused-save", held: false }).unusedSave).toBe(false);
+    expect(
+      scoutReducer(held, { type: "unused-save", held: false, answered: true }).unusedSave,
+    ).toBe(false);
   });
 
   it("answers only the complaint that the save lacks a file", () => {
