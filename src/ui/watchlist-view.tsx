@@ -109,8 +109,8 @@ export const WatchlistView = (props: {
   readonly players: readonly Player[];
   /** A career save is loaded, so the game's shortlist is known. */
   readonly career: boolean;
-  readonly showPotential?: boolean;
-  readonly openPlayerId?: number | null;
+  readonly showPotential: boolean;
+  readonly openPlayerId: number | null;
   readonly dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
   const { watchlist, players, career, dispatch } = props;
@@ -144,7 +144,7 @@ export const WatchlistView = (props: {
               id={id}
               player={player}
               open={id === props.openPlayerId}
-              showPotential={props.showPotential === true}
+              showPotential={props.showPotential}
               onOpen={(playerId) => {
                 dispatch({ type: "player-opened", id: playerId });
               }}

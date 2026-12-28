@@ -27,7 +27,7 @@ interface ClubProps {
   readonly myTeamId: number;
   readonly career: CareerSummary;
   readonly showPotential: boolean;
-  readonly openPlayerId?: number | null;
+  readonly openPlayerId: number | null;
   /** Position abbreviations in the chosen language. */
   readonly positionName: (code: number) => string;
   readonly dispatch: Dispatch<ScoutAction>;
@@ -169,8 +169,8 @@ const Pitch = (props: {
 }): JSX.Element => {
   const slots = [...props.formation.slots].sort((one, other) => byGameOrder(one.code, other.code));
   const places = pitchPlaces(slots.map((slot) => slot.code));
-  // With enlarged text (150 % and up) the absolute places would crowd the players: a plain list instead.
-  const plain = typeof document !== "undefined" && rootFontPx() >= 24;
+  // With enlarged text (125 % and up) the absolute places would crowd the players: a plain list instead.
+  const plain = typeof document !== "undefined" && rootFontPx() >= 20;
   return (
     <div className={plain ? "pitch pitch-plain" : "pitch"}>
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -370,7 +370,7 @@ export const ClubView = (props: ClubProps): JSX.Element => {
         ranked={ranked}
         squad={squad}
         playerOf={playerOf}
-        openPlayerId={props.openPlayerId ?? null}
+        openPlayerId={props.openPlayerId}
         positionName={props.positionName}
         onChoose={(picked) => {
           setChosen(picked.codes);

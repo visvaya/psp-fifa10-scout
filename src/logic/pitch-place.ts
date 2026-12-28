@@ -32,19 +32,32 @@ const orderInRow = (one: number, other: number): number => {
   return first === SIDES.central ? one - other : other - one;
 };
 
+/** The wide midfielders (LWM, RWM) take a line of their own, ahead of a midfield of more than five. */
+const isWideMidfielder = (code: number): boolean => code === 14 || code === 20;
+const WIDE_LINE = 3.5;
+const WIDE_COLUMNS = [14, 86];
+
+const lineOf =
+  (codes: readonly number[]) =>
+  (code: number): number =>
+    isWideMidfielder(code) && codes.filter((other) => bandOf(other) === bandOf(code)).length > 5
+      ? WIDE_LINE
+      : bandOf(code);
+
 const columnsOf = (count: number): readonly number[] =>
   COLUMNS[count] ?? Array.from({ length: count }, (_, index) => 10 + (80 * index) / (count - 1));
 
 /** A place for each code of a formation, in the codes' order. */
 export const pitchPlaces = (codes: readonly number[]): readonly PitchPlace[] => {
   const places: PitchPlace[] = codes.map(() => ({ x: 50, y: 88 }));
-  const bands = [...new Set(codes.map(bandOf))].sort((one, other) => one - other);
+  const lineOfCode = lineOf(codes);
+  const bands = [...new Set(codes.map(lineOfCode))].sort((one, other) => one - other);
   for (const [line, band] of bands.entries()) {
     const ordered = codes
       .map((code, slot) => ({ code, slot }))
-      .filter(({ code }) => bandOf(code) === band)
+      .filter(({ code }) => lineOfCode(code) === band)
       .sort((one, other) => orderInRow(one.code, other.code) || one.slot - other.slot);
-    const columns = columnsOf(ordered.length);
+    const columns = band === WIDE_LINE ? WIDE_COLUMNS : columnsOf(ordered.length);
     const y = bands.length === 1 ? 88 : 88 - (78 * line) / (bands.length - 1);
     ordered.forEach(({ slot }, column) => {
       places[slot] = { x: columns[column] ?? 50, y };

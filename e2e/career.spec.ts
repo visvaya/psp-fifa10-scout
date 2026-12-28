@@ -118,10 +118,10 @@ test.describe("career currency", () => {
     await expect(card).toBeHidden();
 
     await page.getByRole("button", { name: "Pliki" }).click();
-    const select = page.getByLabel("Ceny i zarobki w walucie");
+    const select = page.getByLabel("Ceny i zarobki w walucie", { exact: true });
     await expect(select).toHaveValue("");
     // The conversion's details are behind the step's "?".
-    const help = page.getByRole("button", { name: /^Wyjaśnienie: 4\.\sWaluta/u });
+    const help = page.getByRole("button", { name: "Wyjaśnienie: Ceny i zarobki w walucie" });
     await expect(
       page.locator(`[id="${String(await help.getAttribute("aria-controls"))}"]`),
     ).toHaveText(/^Kwoty są liczone/u);

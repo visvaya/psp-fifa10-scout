@@ -250,6 +250,8 @@ test.describe("career save", () => {
     await page.getByRole("button", { name: "Pliki" }).click();
     await expect(summary).toBeVisible();
     await page.getByRole("button", { name: "Usuń zapis kariery" }).click();
+    await expect(page.getByText("Usunąć zapis kariery?")).toBeVisible();
+    await page.getByRole("button", { name: "Usuń", exact: true }).click();
     await expect(summary).toBeHidden();
     await expectStored(page, "careerSave", { value: null });
     await page.reload();
@@ -364,7 +366,7 @@ test.describe("game language", () => {
   }) => {
     await loadDatabase(page);
     await page.getByRole("button", { name: "Pliki" }).click();
-    const language = page.getByLabel("Nazwy klubów, lig i krajów");
+    const language = page.getByLabel("Nazwy klubów, lig i krajów", { exact: true });
     await expect(language).toHaveValue("");
     await page
       .getByLabel("Albo dołącz plik języka i string.idx")

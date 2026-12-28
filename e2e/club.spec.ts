@@ -113,6 +113,12 @@ test.describe("club view", () => {
 
     // A player of the eleven opens his card, the open place is marked, and the focus returns to it.
     const player = club.locator(".eleven-list [data-player-id]").first();
+    // The ring is white on the green pitch, where the usual green one would not show.
+    await player.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(player).toBeFocused();
+    await expect(player).toHaveCSS("outline-color", "rgb(255, 255, 255)");
     const name = (await player.locator(".visually-hidden").innerText()).trim();
     await player.click();
     const card = page.getByRole("dialog", { name });

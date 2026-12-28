@@ -8,6 +8,9 @@ const FOUR_FOUR_TWO = [0, 7, 6, 4, 3, 19, 18, 16, 15, 31, 29];
 /** A formation naming one code twice: two centre-backs both as CB (5). */
 const TWO_AT_ONE = [0, 3, 5, 5, 7, 11, 17, 19, 15, 30, 29];
 
+/** Six in midfield, a shape three clubs of the game use: LWM, LM, LCM, RCM, RM, RWM. */
+const SIX_IN_MIDFIELD = [0, 4, 5, 6, 20, 19, 18, 16, 15, 14, 25];
+
 /** The pitch at 360 px width: the view's 16 px padding either side, 42rem high, 19% cells. */
 const PITCH = { width: 360 - 32, height: 42 * 16, cellWidth: 0.19 * (360 - 32), cellHeight: 99 };
 
@@ -44,7 +47,7 @@ describe("pitchPlaces", () => {
   });
 
   it("keeps the players of the synthetic formations apart at 360 px width", () => {
-    for (const codes of [DIAMOND, FOUR_FOUR_TWO, TWO_AT_ONE]) {
+    for (const codes of [DIAMOND, FOUR_FOUR_TWO, TWO_AT_ONE, SIX_IN_MIDFIELD]) {
       const places = pitchPlaces(codes);
       expect(places).toHaveLength(codes.length);
       for (const [index, place] of places.entries()) {

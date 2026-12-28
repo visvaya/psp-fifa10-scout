@@ -216,6 +216,7 @@ input[inputmode="numeric"] {
 
 .button {
   cursor: pointer;
+  font-weight: 600;
 }
 
 .button:disabled {
@@ -227,6 +228,12 @@ input[inputmode="numeric"] {
   background: var(--color-accent-fill);
   border-color: var(--color-accent-fill);
   color: var(--color-accent-ink);
+}
+
+.button.danger {
+  background: #990000;
+  border-color: #990000;
+  color: #ffffff;
 }
 
 .muted,
@@ -243,27 +250,15 @@ input[inputmode="numeric"] {
   font-weight: 600;
 }
 
-/* New version prompt and storage notice */
+/* New version prompt and storage notice: always-present status regions; empty they take no room and stay in the tree. */
 .update-prompt,
 .storage-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
+  display: block;
+}
+
+.update-prompt:not(:empty),
+.storage-notice:not(:empty) {
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
-}
-
-.update-prompt:empty,
-.storage-notice:empty {
-  display: none;
-}
-
-.update-prompt p,
-.storage-notice p {
-  flex: 1 1 12rem;
-  margin: 0;
 }
 
 .sort-button,
@@ -590,7 +585,9 @@ input[inputmode="numeric"] {
 }
 
 /* A view other than the list: its heading and content scroll in the main area. */
+/* Positioned, so hidden labels inside do not extend the page. */
 .view {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

@@ -6,9 +6,11 @@ import { listedCount } from "../logic/effective-filters.ts";
 import { isRestoring } from "../logic/scout-state.ts";
 import type { ScoutAction, ScoutState } from "../logic/scout-state.ts";
 import { About } from "./about.tsx";
-import { SAVE_FILE_NAMES } from "./download-save.ts";
 import type { SaveFileName } from "./download-save.ts";
 import { FieldHelp } from "./field-help.tsx";
+import { Icon } from "./icon.tsx";
+import { MessageBox } from "./message-box.tsx";
+import { SaveActions } from "./save-actions.tsx";
 import { SaveRepair } from "./save-repair.tsx";
 import { StepSelect } from "./step-select.tsx";
 import { TEXT } from "./text.ts";
@@ -31,42 +33,46 @@ interface StartScreenProps {
   readonly offline: boolean;
 }
 
-interface FileStepProps {
-  readonly stage: LoadStage;
+/** A card's title, with its optional note and the details behind a "?" when it has any. */
+const StepHeading = (props: {
   readonly title: string;
+  readonly note?: string;
+  readonly details?: string;
+}): JSX.Element => (
+  <div className="heading-help">
+    <h3>
+      {props.title}
+      {props.note === undefined ? null : (
+        <>
+          {" "}
+          <span className="muted">{props.note}</span>
+        </>
+      )}
+    </h3>
+    {props.details === undefined ? null : <FieldHelp label={props.title} text={props.details} />}
+  </div>
+);
+
+interface FilePickerProps {
+  readonly stage: LoadStage;
   readonly label: string;
   readonly state: ScoutState;
   readonly ready: boolean;
   readonly multiple: boolean;
   readonly accept?: string;
-  /** What this step has loaded, shown in place of the browser's file input text. */
-  readonly loaded: string | null;
-  /** Controls shown between the title and the file input. */
+  /** The main action of the view, on a first run. */
+  readonly primary?: boolean;
   readonly before?: ReactNode;
-  /** Controls shown after the file input. */
   readonly after?: ReactNode;
   readonly onFiles: (files: readonly File[]) => void;
   /** What to pick and where it is: in sight, under the input. */
   readonly help: ReactNode;
-  /** Details and exceptions, behind a "?" after the title. */
-  readonly details?: string;
 }
 
-/** A step's title, with its details behind a "?" when it has any. */
-const StepHeading = (props: { readonly title: string; readonly details?: string | undefined }) =>
-  props.details === undefined ? (
-    <h3>{props.title}</h3>
-  ) : (
-    <div className="heading-help">
-      <h3>{props.title}</h3>
-      <FieldHelp label={props.title} text={props.details} />
-    </div>
-  );
-
-const FileStep = (props: FileStepProps): JSX.Element => {
-  const { stage } = props;
-  const { error } = props.state;
-  const failed = error?.stage === stage ? error : null;
+/** The file input of a card: hidden and focusable, its label is the button; errors sit right under it. */
+const FilePicker = (props: FilePickerProps): JSX.Element => {
+  const { stage, state } = props;
+  const failed = state.error?.stage === stage ? state.error : null;
   const describedBy = failed === null ? `${stage}-help` : `${stage}-help ${stage}-error`;
   const onChange = (event: ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -76,11 +82,8 @@ const FileStep = (props: FileStepProps): JSX.Element => {
     props.onFiles(files);
   };
   return (
-    <div className="step">
-      <StepHeading title={props.title} details={props.details} />
+    <>
       {props.before}
-      {props.loaded === null ? null : <p className="loaded">{props.loaded}</p>}
-      {/* The input stays focusable and labelled; the label shows as the button. */}
       <input
         className="visually-hidden"
         id={`${stage}-file`}
@@ -92,151 +95,192 @@ const FileStep = (props: FileStepProps): JSX.Element => {
         aria-invalid={failed !== null}
         onChange={onChange}
       />
-      <label className="button file-label" htmlFor={`${stage}-file`}>
+      <label
+        className={`button file-label${props.primary === true ? " primary" : ""}`}
+        htmlFor={`${stage}-file`}
+      >
         {props.label}
       </label>
-      {/* Right under the button that picked the file (owner, 2026-11-05). */}
       {failed === null ? null : (
-        <p id={`${stage}-error`} className="error" role="alert">
-          {LOAD_TEXT.error(failed)}
-        </p>
+        <MessageBox
+          id={`${stage}-error`}
+          kind={failed.kind === "save-mismatch" ? "warn" : "bad"}
+          role="alert"
+        >
+          <p>{LOAD_TEXT.error(failed)}</p>
+        </MessageBox>
       )}
       {props.after}
       <div id={`${stage}-help`} className="help">
         {props.help}
       </div>
+    </>
+  );
+};
+
+const GameStep = (props: Pick<StartScreenProps, "state" | "ready" | "onGame">): JSX.Element => {
+  const { state } = props;
+  const { players } = state;
+  return (
+    <div className="step">
+      <StepHeading title={TEXT.gameStep} />
+      {players === null ? (
+        <p className="muted">{TEXT.noData}</p>
+      ) : (
+        <p className="state">
+          <Icon name="done" size={20} />
+          {TEXT.gameLoaded(state.gameName)}
+        </p>
+      )}
+      <FilePicker
+        stage="game"
+        state={state}
+        ready={props.ready}
+        multiple={false}
+        accept=".iso,.db"
+        primary={players === null}
+        label={TEXT.gameInput}
+        onFiles={([file]) => {
+          if (file !== undefined) props.onGame(file);
+        }}
+        help={
+          <>
+            {players === null ? null : <p>{TEXT.gameStored}</p>}
+            <p>{TEXT.gameHelpPhone}</p>
+            <p>{TEXT.gameHelpPc}</p>
+          </>
+        }
+      />
     </div>
   );
 };
 
-type LanguageStepProps = Pick<
-  StartScreenProps,
-  "state" | "ready" | "language" | "onLocale" | "dispatch"
->;
-
-const LanguageStep = ({
-  state,
-  ready,
-  language,
-  onLocale,
-  dispatch,
-}: LanguageStepProps): JSX.Element => (
-  <FileStep
-    state={state}
-    ready={ready && state.players !== null}
-    stage="locale"
-    title={TEXT.languageStep}
-    label={TEXT.localeInput}
-    loaded={null}
-    multiple
-    accept=".loc,.idx"
-    before={
-      <StepSelect
-        id="game-language"
-        label={TEXT.languageSelect}
-        describedBy="locale-help"
-        value={language ?? ""}
-        options={[
-          ["", TEXT.languageFromDb],
-          ...Object.keys(state.languages)
-            .sort()
-            .map((code) => [code, languageLabel(code)] as const),
-        ]}
-        onChoice={(chosen) => {
-          dispatch({ type: "language-chosen", language: chosen === "" ? null : chosen });
-        }}
+/** The career save: what it holds once loaded, its downloads and how to forget it, also one no game uses. */
+const SaveStep = (
+  props: Pick<
+    StartScreenProps,
+    "state" | "ready" | "onSave" | "onForgetSave" | "onDownloadSave" | "onRepair"
+  >,
+): JSX.Element => {
+  const { state } = props;
+  const { career, players, loading, unusedSave } = state;
+  const actions = career !== null || (unusedSave && loading === null);
+  return (
+    <div className="step">
+      <StepHeading title={TEXT.saveStep} note={TEXT.saveOptional} details={TEXT.saveFolders} />
+      {unusedSave && players === null ? (
+        <output>
+          <MessageBox kind="neutral" icon="files" inline>
+            <span>{TEXT.saveWaits}</span>
+          </MessageBox>
+        </output>
+      ) : null}
+      {career === null ? null : (
+        <p className="state">
+          <Icon name="done" size={20} />
+          {TEXT.careerLoaded(career)}
+        </p>
+      )}
+      <FilePicker
+        stage="save"
+        state={state}
+        ready={props.ready}
+        multiple
+        label={TEXT.saveInput}
+        onFiles={props.onSave}
+        after={
+          actions ? (
+            <SaveActions
+              state={state}
+              onForgetSave={props.onForgetSave}
+              onDownloadSave={props.onDownloadSave}
+            />
+          ) : null
+        }
+        help={<p>{TEXT.saveHelp}</p>}
       />
-    }
-    onFiles={onLocale}
-    help={<p>{TEXT.localeHelp}</p>}
-    details={TEXT.languageHelp}
+      <SaveRepair state={state} onRepair={props.onRepair} />
+    </div>
+  );
+};
+
+const LanguageField = (
+  props: Pick<StartScreenProps, "state" | "language" | "dispatch">,
+): JSX.Element => (
+  <StepSelect
+    id="game-language"
+    label={TEXT.languageSelect}
+    help={TEXT.languageHelp}
+    describedBy="locale-help"
+    value={props.language ?? ""}
+    options={[
+      ["", TEXT.languageFromDb],
+      ...Object.keys(props.state.languages)
+        .sort()
+        .map((code) => [code, languageLabel(code)] as const),
+    ]}
+    onChoice={(chosen) => {
+      props.dispatch({ type: "language-chosen", language: chosen === "" ? null : chosen });
+    }}
   />
 );
 
-/** The currency money shows in, by default the career's; only a career has money, so only with one. */
-const CurrencyStep = ({
-  state,
-  dispatch,
-}: Pick<StartScreenProps, "state" | "dispatch">): JSX.Element | null => {
-  if (state.career === null) return null;
+const CurrencyField = (props: Pick<StartScreenProps, "state" | "dispatch">): JSX.Element | null => {
+  const { career } = props.state;
+  if (career === null) return null;
   return (
-    <div className="step">
-      <StepHeading title={TEXT.currencyStep} details={TEXT.currencyHelp} />
-      <StepSelect
-        id="currency"
-        label={TEXT.currencySelect}
-        value={state.currency === undefined ? "" : String(state.currency)}
-        options={[
-          ["", TEXT.currencyFromCareer(state.career.currency)],
-          ...TEXT.currencies.map(([code, label]) => [String(code), label] as const),
-        ]}
-        onChoice={(chosen) => {
-          const code = Number(chosen);
-          const currency = chosen === "" ? null : code;
-          if (currency === null || isCurrencyCode(currency))
-            dispatch({ type: "currency-chosen", currency });
-        }}
-      />
-    </div>
+    <StepSelect
+      id="currency"
+      label={TEXT.currencySelect}
+      help={TEXT.currencyHelp}
+      value={props.state.currency === undefined ? "" : String(props.state.currency)}
+      options={[
+        ["", TEXT.currencyFromCareer(career.currency)],
+        ...TEXT.currencies.map(([code, label]) => [String(code), label] as const),
+      ]}
+      onChoice={(chosen) => {
+        const code = Number(chosen);
+        const currency = chosen === "" ? null : code;
+        if (currency === null || isCurrencyCode(currency))
+          props.dispatch({ type: "currency-chosen", currency });
+      }}
+    />
   );
 };
 
-/** The career save: what it holds once loaded, and how to forget it, also one the game did not load with. */
-const SaveStep = ({
-  state,
-  ready,
-  onSave,
-  onForgetSave,
-  onDownloadSave,
-  onRepair,
-}: Pick<
-  StartScreenProps,
-  "state" | "ready" | "onSave" | "onForgetSave" | "onDownloadSave" | "onRepair"
->): JSX.Element => (
-  <>
-    <FileStep
-      state={state}
-      ready={ready}
-      stage="save"
-      title={TEXT.saveStep}
-      label={TEXT.saveInput}
+/** The language and the currency, the latter only with a career; the locale files sit with their language. */
+const LanguageStep = (
+  props: Pick<StartScreenProps, "state" | "ready" | "language" | "onLocale" | "dispatch">,
+): JSX.Element => (
+  <div className="step">
+    <h3>{TEXT.languageStep}</h3>
+    <LanguageField state={props.state} language={props.language} dispatch={props.dispatch} />
+    <FilePicker
+      stage="locale"
+      state={props.state}
+      ready={props.ready}
       multiple
-      loaded={state.career === null ? null : TEXT.careerLoaded(state.career)}
-      onFiles={onSave}
-      after={
-        state.career === null && (!state.unusedSave || state.loading !== null) ? null : (
-          <>
-            {state.career === null
-              ? null
-              : SAVE_FILE_NAMES.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    className="button"
-                    onClick={() => {
-                      onDownloadSave(name);
-                    }}
-                  >
-                    {TEXT.downloadSaveFile(name)}
-                  </button>
-                ))}
-            <button type="button" className="button" onClick={onForgetSave}>
-              {TEXT.forgetSave}
-            </button>
-          </>
-        )
-      }
-      help={<p>{TEXT.saveHelp}</p>}
-      details={TEXT.saveFolders}
+      accept=".loc,.idx"
+      label={TEXT.localeInput}
+      onFiles={props.onLocale}
+      help={<p>{TEXT.localeHelp}</p>}
     />
-    <SaveRepair state={state} onRepair={onRepair} />
-  </>
+    <CurrencyField state={props.state} dispatch={props.dispatch} />
+  </div>
+);
+
+/** A load's phase with an indeterminate progress bar, also the stored game's skeleton. */
+const LoadingCard = ({ phase }: { readonly phase: string }): JSX.Element => (
+  <div className="step">
+    <output className="status">{phase}</output>
+    <progress className="progress" max={100} value={60} aria-label={phase} />
+  </div>
 );
 
 /** Stands in for the list while the stored game loads: rows shaped like the player rows. */
 const ListSkeleton = ({ phase }: { readonly phase: string }): JSX.Element => (
-  <div className="restoring">
-    <output className="status">{phase}</output>
+  <div className="start">
+    <LoadingCard phase={phase} />
     <ol className="player-rows" aria-hidden="true">
       {Array.from({ length: SKELETON_ROWS }, (_, row) => (
         <li key={row} className="player-row">
@@ -269,63 +313,44 @@ const ShowPlayers = ({
   </button>
 );
 
-/** What the status says while nothing loads. */
-const idleStatus = ({ unusedSave, players }: ScoutState, ready: boolean): string => {
-  if (!ready) return TEXT.preparing;
-  return unusedSave && players === null ? TEXT.saveWaits : "";
-};
-
 export const StartScreen = (props: StartScreenProps): JSX.Element => {
-  const { state, ready, onGame, dispatch } = props;
+  const { state, ready, dispatch } = props;
   const { players, loading } = state;
   if (isRestoring(state) && loading !== null)
     return <ListSkeleton phase={LOAD_TEXT.phase(loading.phase)} />;
-  const shared = { state, ready };
   return (
     <div className="start">
-      <section className="start-files" aria-labelledby="start-title">
-        <h2 id="start-title" className="view-heading" tabIndex={-1}>
-          {TEXT.startHeading}
-        </h2>
-        <p className="muted">
-          {players === null ? `${TEXT.noData} ${TEXT.startIntro}` : TEXT.startIntro}
-        </p>
+      <div className="files-head">
+        <div>
+          <h2 id="start-title" className="view-heading" tabIndex={-1}>
+            {players === null ? TEXT.startHeading : TEXT.showFiles}
+          </h2>
+          <p className="muted">{TEXT.startIntro}</p>
+        </div>
         {/* Hidden while another game loads: the count and the list would be the previous game's. */}
         {players === null || loading !== null ? null : (
           <ShowPlayers count={listedCount(state)} dispatch={dispatch} />
         )}
-        <output className="status">
-          {loading === null ? idleStatus(state, ready) : LOAD_TEXT.phase(loading.phase)}
-        </output>
-        <FileStep
-          {...shared}
-          stage="game"
-          title={TEXT.gameStep}
-          label={TEXT.gameInput}
-          multiple={false}
-          accept=".iso,.db"
-          loaded={players === null ? null : TEXT.gameLoaded(state.gameName)}
-          onFiles={([file]) => {
-            if (file !== undefined) onGame(file);
-          }}
-          help={
-            <>
-              {players === null ? null : <p>{TEXT.gameStored}</p>}
-              <p>{TEXT.gameHelpPhone}</p>
-              <p>{TEXT.gameHelpPc}</p>
-            </>
-          }
-        />
+      </div>
+      {loading === null ? (
+        ready ? null : (
+          <output className="status">{TEXT.preparing}</output>
+        )
+      ) : (
+        <LoadingCard phase={LOAD_TEXT.phase(loading.phase)} />
+      )}
+      <div className="files-grid">
+        <GameStep state={state} ready={ready} onGame={props.onGame} />
         <SaveStep {...props} />
-        <LanguageStep {...props} />
-        <CurrencyStep {...props} />
-        <section className="step install-help" aria-labelledby="install-title">
-          <h3 id="install-title">{TEXT.installHeading}</h3>
+        {players === null ? null : <LanguageStep {...props} />}
+        <section className="step install-help" aria-labelledby="app-title">
+          <h3 id="app-title">{TEXT.appStep}</h3>
+          <h4>{TEXT.installHeading}</h4>
           <p className="help">
             {props.offline ? `${TEXT.installOffline} ${TEXT.installSteps}` : TEXT.installSteps}
           </p>
         </section>
-      </section>
+      </div>
       <About />
     </div>
   );

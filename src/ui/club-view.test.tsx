@@ -39,6 +39,7 @@ const render = (formationCodes: readonly number[]) =>
         ],
       }}
       showPotential={false}
+      openPlayerId={null}
       positionName={(code) => `P${String(code)}`}
       dispatch={() => undefined}
     />,
@@ -81,6 +82,7 @@ describe("the club view", () => {
         myTeamId={5}
         career={{ ...TEST_CAREER, formationCodes: [0, 7, 3], formations: [[0, 7, 3]] }}
         showPotential={false}
+        openPlayerId={null}
         positionName={(code) => `P${String(code)}`}
         dispatch={() => undefined}
       />,
@@ -97,6 +99,7 @@ describe("the club view", () => {
         myTeamId={5}
         career={{ ...TEST_CAREER, formationCodes: [0, 30], formations: [[0, 30]] }}
         showPotential={false}
+        openPlayerId={null}
         positionName={(code) => `P${String(code)}`}
         dispatch={() => undefined}
       />,

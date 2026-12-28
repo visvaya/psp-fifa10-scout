@@ -24,6 +24,8 @@ const render = (overrides: Partial<Parameters<typeof WatchlistView>[0]> = {}) =>
       watchlist={[{ playerId: 1, addedAt: AT }]}
       players={[PLAYER]}
       career={false}
+      showPotential={false}
+      openPlayerId={null}
       dispatch={dispatch}
       {...overrides}
     />,

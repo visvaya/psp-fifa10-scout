@@ -77,9 +77,9 @@ describe("the repair of a stuck season", () => {
       career: { ...TEST_CAREER, stuckSeason: { playerIds: [7] } },
       repair: { playerId: 7, status: "ready", save: SAVE },
     });
-    expect(html).toContain(
-      '<output class="status">Poprawiony zapis jest gotowy: Paweł Brożek, kontrakt do 2010.</output>',
-    );
+    expect(html).toContain('class="msg warn"');
+    expect(html).toContain('<output class="status state">');
+    expect(html).toContain("Poprawiony zapis jest gotowy: Paweł Brożek, kontrakt do 2010.");
     expect(html).toContain(">Pobierz poprawiony DATA.BIN</button>");
     expect(html).toContain(">Pobierz poprawiony PARAM.SFO</button>");
     expect(html).toContain("<h5>Jak wgrać poprawiony zapis</h5>");
@@ -93,7 +93,8 @@ describe("the repair of a stuck season", () => {
 
   it("shows a failed repair as an alert", () => {
     const html = repairHtml({ repair: { playerId: 3, status: "failed" } });
-    expect(html).toContain('<p class="error" role="alert">');
+    expect(html).toContain('class="msg bad"');
+    expect(html).toContain('role="alert"');
     expect(html).toContain(
       "Nie udało się przygotować poprawionego zapisu. Wybierz innego zawodnika albo wczytaj zapis jeszcze raz.",
     );

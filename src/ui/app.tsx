@@ -31,6 +31,7 @@ import { UPDATE_TEXT } from "./text-update.ts";
 import { canCheck, UPDATE_CHECK_ID, useAppUpdate } from "./app-update.ts";
 import type { UpdatableRegistration } from "./app-update.ts";
 import { Logo } from "./logo.tsx";
+import { MessageBox } from "./message-box.tsx";
 import { UpdatePrompt } from "./update-prompt.tsx";
 import { useMediaQuery, WIDE_QUERY } from "./use-media-query.ts";
 import { WatchlistView } from "./watchlist-view.tsx";
@@ -172,7 +173,13 @@ const TopBar = (props: {
 
 /** A region that is always there, so a screen reader hears the notice when it appears. */
 const StorageNotice = ({ failed }: { failed: boolean }) => (
-  <output className="storage-notice">{failed ? <p>{TEXT.storageFailed}</p> : null}</output>
+  <output className="storage-notice">
+    {failed ? (
+      <MessageBox kind="warn" inline>
+        <span>{TEXT.storageFailed}</span>
+      </MessageBox>
+    ) : null}
+  </output>
 );
 
 /** The user's side of an offer for a player: none without a career and for his own players. */

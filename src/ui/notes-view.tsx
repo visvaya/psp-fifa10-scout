@@ -110,7 +110,7 @@ const NotesList = (props: {
   readonly dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => {
   const { notes, players, openPlayerId, dispatch } = props;
-  const names = useMemo(
+  const playerOf = useMemo(
     () => new Map(players.map((player) => [player.id, player] as const)),
     [players],
   );
@@ -124,7 +124,7 @@ const NotesList = (props: {
   return (
     <ul ref={list} className="paper">
       {notesNewestFirst(notes).map((note, index) => {
-        const player = names.get(note.playerId);
+        const player = playerOf.get(note.playerId);
         const name = note.name ?? NOTES_TEXT.unknownPlayer(note.playerId);
         return (
           <li
@@ -153,7 +153,7 @@ const NotesList = (props: {
 export const NotesView = (props: {
   readonly notes: readonly PlayerNote[];
   readonly players: readonly Player[];
-  readonly openPlayerId?: number | null;
+  readonly openPlayerId: number | null;
   readonly dispatch: Dispatch<ScoutAction>;
 }): JSX.Element => (
   <section className="view" aria-labelledby="notes-view-title">
@@ -163,7 +163,7 @@ export const NotesView = (props: {
     <NotesList
       notes={props.notes}
       players={props.players}
-      openPlayerId={props.openPlayerId ?? null}
+      openPlayerId={props.openPlayerId}
       dispatch={props.dispatch}
     />
   </section>
