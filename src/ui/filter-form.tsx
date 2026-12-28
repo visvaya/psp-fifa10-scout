@@ -170,16 +170,6 @@ const basicSection = (kit: Kit, career: boolean, count: number) => {
   const { filters, change, facets, range, list, positionName } = kit;
   return (
     <Section title={FILTER_SECTION_LABELS.basic} initiallyOpen count={count}>
-      <label className="field">
-        <span>{TEXT.text}</span>
-        <input
-          type="search"
-          value={filters.text ?? ""}
-          onChange={(event) => {
-            change({ text: event.currentTarget.value });
-          }}
-        />
-      </label>
       {list(
         "positionGroup",
         POSITION_GROUPS.map((group) => ({ value: group, label: POSITION_GROUP_LABELS[group] })),

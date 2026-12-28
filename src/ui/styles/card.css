@@ -10,7 +10,7 @@
 .card-panel {
   flex: 0 0 400px;
   width: 400px;
-  margin: var(--space-4) var(--space-4) var(--space-4) 0;
+  margin: var(--space-3) var(--space-4) var(--space-4) 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -410,6 +410,11 @@
 .facts dt {
   min-width: 0;
   color: var(--color-muted);
+}
+
+/* The section's own line follows. */
+.fold-body > .facts:last-child > div:last-child {
+  border-bottom: 0;
 }
 
 /* A label's last word with its "?" (facts.tsx), moving to the next line together; one box, so it still

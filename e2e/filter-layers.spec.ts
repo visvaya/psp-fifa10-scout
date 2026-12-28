@@ -1,5 +1,6 @@
 // How the small panels, the full filter panel and the card take turns: one Escape closes one of them,
 // one of the two large ones stands at a time, and the keyboard never lands under a full-screen panel.
+import type { Locator, Page } from "@playwright/test";
 import {
   test,
   expect,
@@ -9,7 +10,12 @@ import {
   openFilterPanel,
   filterPanel,
   loadDatabase,
+  loadCareer,
+  enlargeText,
+  drawnBox,
+  openColumns,
   expectCount,
+  sequentially,
 } from "./support.ts";
 
 test.use(WIDE);
@@ -87,4 +93,60 @@ test("narrowing the window keeps the open sections of the panel", async ({ page 
   await page.goBack();
   await expect(panel).toHaveCount(0);
   await expectCount(page, "62 zawodników");
+});
+
+/** A panel is whole on screen and does not scroll sideways inside. */
+const expectWholeInside = async (page: Page, panel: Locator) => {
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("no viewport");
+  const box = await drawnBox(panel);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 0.5);
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 0.5);
+  expect(
+    await panel.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(1);
+};
+
+test.describe("small panels inside the screen", () => {
+  test("the Kolumny panel stays whole at 320 px, also with enlarged text", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await loadDatabase(page);
+    let panel = await openColumns(page);
+    await expectWholeInside(page, panel);
+    expect((await drawnBox(panel)).x + (await drawnBox(panel)).width).toBeLessThanOrEqual(320.5);
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "32px";
+    });
+    panel = await openColumns(page);
+    await expectWholeInside(page, panel);
+  });
+
+  test("the Kolumny and quick filter panels stay whole at 1000 px with enlarged text", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.addInitScript(enlargeText);
+    await loadCareer(page);
+    const columns = await openColumns(page);
+    await expectWholeInside(page, columns);
+    await page.getByRole("button", { name: "Kolumny", exact: true }).click();
+    const quicks = page.locator(".filter-row .quick");
+    const count = await quicks.count();
+    expect(count).toBeGreaterThan(0);
+    await sequentially(
+      Array.from({ length: count }, (_, index) => index),
+      async (index) => {
+        const quick = quicks.nth(index);
+        const button = quick.locator("button.pill").first();
+        await button.click();
+        const pop = quick.locator(".pop");
+        await expect(pop).toBeVisible();
+        await expectWholeInside(page, pop);
+        await button.click();
+      },
+    );
+  });
 });

@@ -389,6 +389,7 @@ export const ListScroller = (props: {
 }): JSX.Element => (
   <section
     ref={props.scrollRef}
+    id="players-list"
     className={props.className}
     aria-label={COLUMN_TEXT.playerTableRegion}
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the table scrolls sideways; focusable, its far columns are in a keyboard's reach (axe scrollable-region-focusable)

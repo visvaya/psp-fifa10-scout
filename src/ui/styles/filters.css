@@ -459,10 +459,8 @@
 }
 
 .pop {
-  position: absolute;
+  position: fixed;
   z-index: 5;
-  top: calc(100% + 6px);
-  left: 0;
   display: grid;
   gap: var(--space-3);
   width: min(15rem, calc(100vw - 2rem));
@@ -471,4 +469,5 @@
   border-radius: 14px;
   background: var(--color-surface);
   box-shadow: 0 12px 30px rgb(16 40 26 / 0.18);
+  overflow-y: auto;
 }

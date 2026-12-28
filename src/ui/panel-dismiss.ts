@@ -1,6 +1,9 @@
-// Closing the layers over and beside the list: one Escape closes one of them, the topmost.
-import { useEffect } from "react";
+// Closing the layers over and beside the list: one Escape closes one of them, the topmost, and placing
+// the small panels so they stay whole inside the screen.
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
+import { helpPanelPlace } from "./help-place.ts";
+import { rootFontPx } from "./rem.ts";
 
 /** An open explanation or dialog takes Escape first. */
 const escapeTaken = (event: KeyboardEvent): boolean =>
@@ -60,4 +63,44 @@ export const usePanelDismiss = (
       document.removeEventListener("keydown", escape, true);
     };
   }, [open, root, button, close]);
+};
+
+/**
+ * Places a small panel under its button, or above it when only there it fits, within the viewport:
+ * sideways at least `rem` from its edges, and no taller than the free room on the chosen side (it
+ * scrolls inside). Re-placed on resize and scroll; the panel ref is for the element it places.
+ */
+export const usePanelPlace = <T extends HTMLElement>(
+  open: boolean,
+  button: RefObject<HTMLElement | null>,
+): RefObject<T | null> => {
+  const panel = useRef<T>(null);
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const anchor = button.current;
+      const shown = panel.current;
+      if (anchor === null || shown === null) return;
+      const rem = rootFontPx();
+      const height = shown.scrollHeight + shown.offsetHeight - shown.clientHeight;
+      const { left, top, maxHeight } = helpPanelPlace({
+        button: anchor.getBoundingClientRect(),
+        panel: { width: shown.getBoundingClientRect().width, height },
+        viewport: { width: document.documentElement.clientWidth, height: window.innerHeight },
+        edge: rem,
+        gap: rem / 4,
+      });
+      shown.style.left = `${String(left)}px`;
+      shown.style.top = `${String(top)}px`;
+      shown.style.maxHeight = `${String(maxHeight)}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, [open, button, panel]);
+  return panel;
 };

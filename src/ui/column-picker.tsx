@@ -5,7 +5,7 @@ import type { Dispatch, JSX } from "react";
 import type { ScoutAction } from "../logic/scout-state.ts";
 import type { SortKey } from "../logic/sort-players.ts";
 import { Icon } from "./icon.tsx";
-import { usePanelDismiss } from "./panel-dismiss.ts";
+import { usePanelDismiss, usePanelPlace } from "./panel-dismiss.ts";
 import { COLUMN_TEXT } from "./text-columns.ts";
 
 /** The table-like icon of the "Kolumny" button, as the boards draw it. */
@@ -98,6 +98,7 @@ export const ColumnPicker = (props: ColumnPickerProps): JSX.Element => {
     setOpen(false);
   }, []);
   usePanelDismiss(open, root, button, close);
+  const panelRef = usePanelPlace<HTMLFieldSetElement>(open, button);
   return (
     <div ref={root}>
       <button
@@ -114,7 +115,12 @@ export const ColumnPicker = (props: ColumnPickerProps): JSX.Element => {
         {COLUMN_TEXT.columnPicker}
       </button>
       {open ? (
-        <fieldset id={panelId} className="columns-panel" aria-label={COLUMN_TEXT.columnPicker}>
+        <fieldset
+          ref={panelRef}
+          id={panelId}
+          className="columns-panel"
+          aria-label={COLUMN_TEXT.columnPicker}
+        >
           {keys.map((key) => (
             <ColumnOption
               key={key}

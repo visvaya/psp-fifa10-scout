@@ -112,6 +112,8 @@ const shoot = async (
     viewport: shot.viewport,
     deviceScaleFactor: shot.phone ? PHONE_SCALE : 1,
     hasTouch: shot.phone,
+    // A phone's scrollbars take no room.
+    isMobile: shot.phone,
     // A blocked worker would put the notice that the app cannot work offline into the picture.
     serviceWorkers: "allow",
   });

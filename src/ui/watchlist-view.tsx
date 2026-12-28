@@ -10,6 +10,7 @@ import { AttributeValue } from "./attribute-value.tsx";
 import { Face } from "./player-face.tsx";
 import { crestOf, GameImage } from "./game-image.tsx";
 import { Icon } from "./icon.tsx";
+import { MessageBox } from "./message-box.tsx";
 import { clubText } from "./player-list.tsx";
 import { PositionName } from "./position-name.tsx";
 import { Segmented } from "./segmented.tsx";
@@ -97,7 +98,7 @@ const WatchRow = (props: {
             onRemove(id);
           }}
         >
-          <Icon name="star" size={20} />
+          <Icon name="star" size={20} className="star" />
         </button>
       )}
     </li>
@@ -133,9 +134,11 @@ export const WatchlistView = (props: {
         />
       ) : null}
       {listed.length === 0 ? (
-        <p ref={empty} tabIndex={-1}>
-          {shown === "game" ? WATCHLIST_TEXT.emptyGame : WATCHLIST_TEXT.emptyTool}
-        </p>
+        <MessageBox kind="neutral" icon="starline">
+          <p ref={empty} tabIndex={-1}>
+            {shown === "game" ? WATCHLIST_TEXT.emptyGame : WATCHLIST_TEXT.emptyTool}
+          </p>
+        </MessageBox>
       ) : (
         <ul ref={list} className="paper">
           {listed.map(({ id, player }, index) => (

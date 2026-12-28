@@ -164,7 +164,7 @@ test.describe("wide screen", () => {
     await loadDatabase(page);
     await openSection(page, "Klub");
     await expect(page.getByRole("radio", { name: "tylko wolni" })).toHaveCount(0);
-    await page.getByRole("searchbox", { name: "Nazwisko" }).fill("wolny");
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("wolny");
     await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toBeVisible();
   });
 });

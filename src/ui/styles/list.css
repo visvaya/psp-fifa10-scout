@@ -22,8 +22,8 @@
   flex-direction: column;
 }
 
-.empty {
-  padding: var(--space-5) var(--space-4);
+.results > .msg {
+  margin: var(--space-4);
 }
 
 .scroll {
@@ -53,7 +53,7 @@
 
 .search {
   display: flex;
-  flex: 1 1 4rem;
+  flex: 1 1 5.25rem;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -124,12 +124,10 @@
 }
 
 .columns-panel {
-  position: absolute;
+  position: fixed;
   margin: 0;
   min-width: 0;
   z-index: 5;
-  top: calc(100% - var(--space-1));
-  right: var(--space-4);
   width: min(18rem, calc(100vw - 2rem));
   max-height: min(70vh, 24rem);
   overflow-y: auto;
@@ -151,6 +149,7 @@
   flex: 1;
   min-width: 0;
   min-height: 2.75rem;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -198,7 +197,7 @@
   stroke: none;
 }
 
-.mark.star {
+.star {
   color: var(--color-accent);
 }
 
@@ -267,7 +266,8 @@
 .players .sort {
   position: absolute;
   top: 50%;
-  right: var(--space-1);
+  /* In the cell's padding: beside the open card a narrow column leaves no room by the label. */
+  right: calc(-1 * var(--space-1));
   width: 9px;
   height: 16px;
   margin-top: -8px;
@@ -276,7 +276,7 @@
 
 .players th.n .sort {
   right: auto;
-  left: var(--space-1);
+  left: calc(-1 * var(--space-1));
 }
 
 .players th[aria-sort] .sort,

@@ -50,6 +50,16 @@ export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true } a
 /** The desktop the wide-screen specs use. */
 export const WIDE = { viewport: { width: 1280, height: 800 } } as const;
 
+/** Runs `action` for each item one after another, without an awaited loop in a spec. */
+export const sequentially = <T>(
+  items: readonly T[],
+  action: (item: T) => Promise<void>,
+): Promise<void> =>
+  items.reduce<Promise<void>>(
+    (previous, item) => previous.then(() => action(item)),
+    Promise.resolve(),
+  );
+
 /** Runs in the page before its scripts: the root font at 32 px, as a browser's larger text sets it. */
 export const enlargeText = () => {
   document.addEventListener("DOMContentLoaded", () => {
@@ -350,11 +360,9 @@ export const openFilters = async (page: Page) => {
   return page.getByRole("dialog", { name: "Filtry" });
 };
 
-/** Phone: searches by the surname in the filter dialog and closes it. */
+/** Searches the list by the text in the search box above it. */
 export const filterBySearch = async (page: Page, text: string) => {
-  const dialog = await openFilters(page);
-  await dialog.getByRole("searchbox", { name: "Nazwisko" }).fill(text);
-  await dialog.getByRole("button", { name: "Zamknij" }).click();
+  await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill(text);
 };
 
 /** Phone: searches the list by the surname and opens the one player's card. */

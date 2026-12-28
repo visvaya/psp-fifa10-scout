@@ -6,6 +6,7 @@ import { WATCHLIST_TEXT } from "./text-watchlist.ts";
 
 export const NAV_TEXT = {
   label: "Główna",
+  skipToPlayers: "Przejdź do listy",
   players: "Zawodnicy",
   notes: NOTES_TEXT.title,
   watchlist: WATCHLIST_TEXT.viewTitle,

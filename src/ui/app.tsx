@@ -27,6 +27,7 @@ import type { UpdatableRegistration } from "./app-update.ts";
 import { MessageBox } from "./message-box.tsx";
 import { UpdatePrompt } from "./update-prompt.tsx";
 import { TopBar } from "./top-bar.tsx";
+import { NAV_TEXT } from "./text-navigation.ts";
 import { TEXT } from "./text.ts";
 import { useMediaQuery, WIDE_QUERY } from "./use-media-query.ts";
 import { WatchlistView } from "./watchlist-view.tsx";
@@ -269,6 +270,28 @@ const Notices = (props: {
   </>
 );
 
+/** The layers over the view: the open card, the filter panel, and whether the page scrolls there. */
+const frameLayers = (
+  state: ScoutState,
+  wide: boolean,
+  list: GameList | null,
+  filtersOpen: boolean,
+) => {
+  const showingCard = list?.players.some(({ id }) => id === state.openPlayerId) ?? false;
+  const listShown = state.view === "list" && list !== null;
+  const filtersLayer = filtersOpen && listShown;
+  const covered = !wide && (showingCard || filtersLayer);
+  const scrollPage = listShown && !showingCard && !filtersLayer;
+  return { showingCard, listShown, covered, scrollPage };
+};
+
+/** The link before the bar that moves the keyboard past it to the list. */
+const SkipLink = (): JSX.Element => (
+  <a className="skip-link" href="#players-list">
+    {NAV_TEXT.skipToPlayers}
+  </a>
+);
+
 /** The page frame: the bar, the notices, the view with the card beside it, and on a phone the tab bar. */
 const AppFrame = (props: {
   state: ScoutState;
@@ -286,19 +309,19 @@ const AppFrame = (props: {
   navigation: JSX.Element | null;
 }): JSX.Element => {
   const { state, wide, filtersOpen, onFiltersOpen, dispatch } = props;
-  const showingCard = props.list?.players.some(({ id }) => id === state.openPlayerId) ?? false;
-  const filtersLayer = filtersOpen && state.view === "list" && props.list !== null;
+  const frame = frameLayers(state, wide, props.list, filtersOpen);
   useCardFocus(state.openPlayerId, wide);
   return (
     <GameImages pack={state.graphics} approximate={state.approximatePortraits === true}>
-      <div className="app">
+      <div className={frame.scrollPage ? "app list-page" : "app"}>
+        {frame.listShown && !frame.covered ? <SkipLink /> : null}
         {/* On a phone the card and the filters fill the screen above the tabs. */}
-        {!wide && (showingCard || filtersLayer) ? null : (
+        {frame.covered ? null : (
           <TopBar update={props.update} navigation={wide ? props.navigation : null} />
         )}
         <Notices update={props.update} storageFailed={props.files.storageFailed} />
         <div className="workspace">
-          <main className="main" inert={!wide && showingCard ? true : undefined}>
+          <main className="main" inert={!wide && frame.showingCard ? true : undefined}>
             <GameView
               state={state}
               list={props.list}

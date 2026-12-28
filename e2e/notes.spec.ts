@@ -210,12 +210,7 @@ test.describe("notes on a phone", () => {
 
   test("opens the notes from the tab bar and fits the note field in the card", async ({ page }) => {
     await loadDatabase(page);
-    await page.getByRole("button", { name: "Filtry" }).tap();
-    const filters = page.getByRole("dialog", { name: "Filtry" });
-    await filters.getByRole("searchbox", { name: "Nazwisko" }).fill("brozek");
-    await filters.getByRole("button", { name: "Zamknij" }).tap();
-    await brozekButton(page).tap();
-    const card = playerCard(page, "Paweł Brożek");
+    const card = await openBrozek(page);
     const note = await addNote(card);
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport();

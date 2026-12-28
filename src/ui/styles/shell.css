@@ -7,6 +7,26 @@
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
+.skip-link {
+  position: absolute;
+  z-index: 6;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .topbar {
   display: flex;
   flex-wrap: wrap;
@@ -71,6 +91,11 @@
   color: var(--color-accent-ink);
 }
 
+/* The update check's arrow turns clockwise: the undo arrow mirrored. */
+.topbar > .button svg {
+  transform: scaleX(-1);
+}
+
 /* The view and, beside it on a wide screen, the card; on a phone the card lies over the view. */
 .workspace {
   position: relative;
@@ -88,6 +113,66 @@
   overscroll-behavior: none;
   display: flex;
   flex-direction: column;
+}
+
+/* A phone's bar keeps its brand and the update check on one row, also with enlarged text: the gaps and
+   side padding stop growing past their normal size, and the brand's name shrinks rather than push the
+   button under it. */
+@media (width < 60rem) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: min(var(--space-2), 8px) min(var(--space-4), 16px);
+    padding-inline: min(var(--space-4), 16px);
+  }
+
+  .brand {
+    gap: min(var(--space-3), 16px);
+  }
+
+  .brand h1 {
+    min-width: 0;
+  }
+}
+
+/* A landscape phone leaves too little height for the list alone: the page scrolls there, while the list
+   keeps its own height, the tabs stick to its bottom, and a card or the filter panel stand above it. */
+@media (width < 60rem) and (max-height: 30rem) {
+  .list-page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .list-page :is(.workspace, .main) {
+    min-height: auto;
+  }
+
+  .list-page .main {
+    overflow: visible;
+  }
+
+  .list-page .phone-list {
+    flex: 1 0 11rem;
+    min-height: 0;
+  }
+
+  .list-page .tabs {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+  }
+
+  .filter-panel-head {
+    padding-block: var(--space-1) var(--space-2);
+  }
+
+  .dock {
+    padding-block: var(--space-2);
+  }
+
+  .panel-close {
+    width: min(2.75rem, 44px);
+    height: min(2.75rem, 44px);
+  }
 }
 
 /* The navigation in the green bar on a wide screen: white text, the current view on white. */
@@ -144,8 +229,9 @@
   background: none;
   color: var(--color-muted);
   font: inherit;
-  font-size: 0.75rem;
-  line-height: 1rem;
+  /* Enlarged text stops where the longest name still fits a fifth of the screen. */
+  font-size: min(0.75rem, 3.8vw);
+  line-height: 1.35;
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;

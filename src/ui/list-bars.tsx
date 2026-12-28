@@ -11,6 +11,8 @@ import { ColumnPicker } from "./column-picker.tsx";
 import { columnEye } from "./column-eye.tsx";
 import { QuickFilters } from "./filter-quick.tsx";
 import { Icon } from "./icon.tsx";
+import { MessageBox } from "./message-box.tsx";
+import { RESULTS_TITLE_ID } from "./player-list.tsx";
 import { COLUMN_TEXT } from "./text-columns.ts";
 import { TEXT } from "./text.ts";
 import { FILTER_TEXT } from "./text-filters.ts";
@@ -63,19 +65,25 @@ const PhoneSort = ({ sort, dispatch }: { sort: ScoutSort; dispatch: Dispatch<Sco
   </select>
 );
 
+/** Clearing filters removes the button pressed, so the keyboard moves to the results heading. */
+const resetFilters = (dispatch: Dispatch<ScoutAction>): void => {
+  document.getElementById(RESULTS_TITLE_ID)?.focus();
+  dispatch({ type: "filters-reset" });
+};
+
 export const NoMatches = ({ dispatch }: { dispatch: Dispatch<ScoutAction> }) => (
-  <div className="empty">
+  <MessageBox kind="neutral" icon="filter" id="players-list" tabIndex={-1}>
     <p>{TEXT.noMatches}</p>
     <button
       type="button"
       className="button primary"
       onClick={() => {
-        dispatch({ type: "filters-reset" });
+        resetFilters(dispatch);
       }}
     >
       {TEXT.resetFilters}
     </button>
-  </div>
+  </MessageBox>
 );
 
 /** The search field above the table: the text filter. */
@@ -145,7 +153,7 @@ const ResultsBar = (
         type="button"
         className="link-button"
         onClick={() => {
-          props.dispatch({ type: "filters-reset" });
+          resetFilters(props.dispatch);
         }}
       >
         {TEXT.resetFilters}

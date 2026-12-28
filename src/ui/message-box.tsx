@@ -20,6 +20,7 @@ export const MessageBox = (props: {
   readonly icon?: IconName;
   readonly role?: "alert";
   readonly id?: string;
+  readonly tabIndex?: number;
   /** A span for phrasing content only, valid inside an output; the caller makes it live. */
   readonly inline?: boolean;
 }): JSX.Element => {
@@ -34,7 +35,7 @@ export const MessageBox = (props: {
       </span>
     );
   return (
-    <div className={className} id={props.id} role={props.role}>
+    <div className={className} id={props.id} role={props.role} tabIndex={props.tabIndex}>
       {icon}
       <div className="msg-body">{props.children}</div>
     </div>

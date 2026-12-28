@@ -9,7 +9,7 @@ import type { Eye } from "./column-eye.tsx";
 import type { Change } from "./filter-radio.tsx";
 import { controls } from "./filter-form.tsx";
 import { Icon } from "./icon.tsx";
-import { usePanelDismiss } from "./panel-dismiss.ts";
+import { usePanelDismiss, usePanelPlace } from "./panel-dismiss.ts";
 import { POSITION_GROUP_LABELS, rangeLabel, TEXT } from "./text.ts";
 import { FILTER_TEXT, POSITION_GROUP_SHORT } from "./text-filters.ts";
 
@@ -69,6 +69,7 @@ const QuickPop = (props: {
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   usePanelDismiss(props.open, root, button, props.onClose);
+  const panel = usePanelPlace<HTMLDivElement>(props.open, button);
   return (
     <div ref={root} className="quick">
       <button
@@ -83,7 +84,7 @@ const QuickPop = (props: {
         <Icon name="down" size={12} />
       </button>
       {props.open ? (
-        <div id={panelId} className="pop">
+        <div ref={panel} id={panelId} className="pop">
           {props.children}
         </div>
       ) : null}

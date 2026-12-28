@@ -64,6 +64,8 @@ describe("the wish list view", () => {
     const html = render({ career: true, watchlist: [] });
     expect(html).toContain('class="seg"');
     expect(html).toContain('<legend class="visually-hidden">Pokaż listę</legend>');
+    expect(html).toContain('class="msg"');
+    expect(html).toContain("<svg");
     expect(html).toMatch(/Twoja lista w\s+narzędziu jest pusta/u);
   });
 

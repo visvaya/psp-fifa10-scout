@@ -40,7 +40,10 @@ describe("the notes view", () => {
     expect(html).not.toContain("data-player-id");
   });
 
-  it("says how to make the first note", () => {
-    expect(render([])).toContain("Notatkę dodasz na karcie zawodnika");
+  it("says how to make the first note in a message box", () => {
+    const html = render([]);
+    expect(html).toContain('class="msg"');
+    expect(html).toContain("<svg");
+    expect(html).toContain("Notatkę dodasz na karcie zawodnika");
   });
 });

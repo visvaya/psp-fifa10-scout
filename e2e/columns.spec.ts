@@ -127,6 +127,32 @@ test.describe("clear filters", () => {
     await expectCount(page, "62 zawodników");
     await expect(reset).toHaveCount(0);
   });
+
+  // Both clear buttons remove themselves when pressed: the keyboard moves to the results heading.
+  test("keeps the keyboard in the results after clearing with either button", async ({ page }) => {
+    await loadDatabase(page);
+    const panel = await openFilterPanel(page);
+    await panel.getByRole("button", { name: "Bramkarz", exact: true }).click();
+    await page.keyboard.press("Escape");
+    const reset = page
+      .locator(".results-bar")
+      .getByRole("button", { name: "Wyczyść filtry", exact: true });
+    await reset.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#results-title")).toBeFocused();
+    await expectCount(page, "62 zawodników");
+
+    await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("nie ma takiego");
+    await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toBeVisible();
+    const noMatches = page
+      .locator(".results > .msg")
+      .getByRole("button", { name: "Wyczyść filtry", exact: true });
+    await noMatches.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#results-title")).toBeFocused();
+    await expect(page.getByText("Żaden zawodnik nie spełnia filtrów.")).toHaveCount(0);
+    await expectCount(page, "62 zawodników");
+  });
 });
 
 test.describe("sorting heads", () => {

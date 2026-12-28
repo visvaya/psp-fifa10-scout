@@ -12,6 +12,7 @@ import { useFocusAfterRemoval } from "./use-focus-after-removal.ts";
 import { Face } from "./player-face.tsx";
 import { NOTES_TEXT } from "./text-notes.ts";
 import { Icon } from "./icon.tsx";
+import { MessageBox } from "./message-box.tsx";
 
 /** The note's first line and when it last changed. */
 const NoteBody = ({ note }: { readonly note: PlayerNote }): JSX.Element => (
@@ -117,9 +118,11 @@ const NotesList = (props: {
   const { list, empty, removedAt } = useFocusAfterRemoval();
   if (notes.length === 0)
     return (
-      <p ref={empty} tabIndex={-1}>
-        {NOTES_TEXT.empty}
-      </p>
+      <MessageBox kind="neutral" icon="notes">
+        <p ref={empty} tabIndex={-1}>
+          {NOTES_TEXT.empty}
+        </p>
+      </MessageBox>
     );
   return (
     <ul ref={list} className="paper">

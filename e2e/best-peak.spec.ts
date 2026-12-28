@@ -290,9 +290,7 @@ test.describe("peak at the best position, phone", () => {
     await expectAlignedPeaks(cells);
     await expectNoHorizontalOverflow(page);
     // The best peak fits on the card too.
-    await page.getByRole("button", { name: /^Filtry/u }).click();
     await page.getByRole("searchbox", { name: "Szukaj zawodnika" }).fill("brozek");
-    await page.getByRole("button", { name: "Zamknij" }).click();
     await page.getByRole("button", { name: /^Paweł Brożek/u }).click();
     await expect(playerCard(page, "Paweł Brożek")).toBeVisible();
     await expectNoHorizontalOverflow(page);

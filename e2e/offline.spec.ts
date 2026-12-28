@@ -26,7 +26,10 @@ test("after one visit the app starts without a network", async ({ page, context 
   await page.goto("/");
   await offlineReady(page);
   // On the first visit too, once the worker is registered, the header offers the check.
-  await expect(page.getByRole("button", { name: "Sprawdź aktualizacje" })).toBeVisible();
+  const check = page.getByRole("button", { name: "Sprawdź aktualizacje" });
+  await expect(check).toBeVisible();
+  // Its arrow turns clockwise: the undo arrow mirrored.
+  await expect(check.locator("svg")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
 
   await context.setOffline(true);
   await page.reload();
